@@ -1,0 +1,140 @@
+# CyberShield local environment. Run from repo root:
+#   docker compose -f deployments/compose/docker-compose.yml --env-file .env up --build
+# (or simply `make up`)
+name: cybershield
+
+x-go-service: &go-service
+  restart: unless-stopped
+  env_file: ../../.env
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+    kafka: { condition: service_healthy }
+    opensearch: { condition: service_healthy }
+    kafka-init: { condition: service_completed_successfully }
+
+services:
+  # ---------- data stores ----------
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-cybershield}
+      POSTGRES_USER: ${POSTGRES_USER:-cybershield}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--appendonly", "no", "--maxmemory", "256mb", "--maxmemory-policy", "noeviction"]
+    ports: ["127.0.0.1:6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  kafka:
+    image: apache/kafka:3.8.1
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,HOST://:29092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,HOST://localhost:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT,HOST:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_NUM_PARTITIONS: 6
+      KAFKA_LOG_RETENTION_HOURS: 24
+    ports: ["127.0.0.1:29092:29092"]
+    volumes: [kafkadata:/var/lib/kafka/data]
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+
+  kafka-init:
+    image: apache/kafka:3.8.1
+    depends_on:
+      kafka: { condition: service_healthy }
+    entrypoint: ["/bin/bash", "/scripts/create-topics.sh"]
+    volumes: [./kafka/create-topics.sh:/scripts/create-topics.sh:ro]
+    restart: "no"
+
+  opensearch:
+    image: opensearchproject/opensearch:2.17.1
+    environment:
+      discovery.type: single-node
+      DISABLE_SECURITY_PLUGIN: "true"     # local only — see docs/threat-model.md
+      DISABLE_INSTALL_DEMO_CONFIG: "true"
+      OPENSEARCH_JAVA_OPTS: -Xms512m -Xmx512m
+    ulimits:
+      memlock: { soft: -1, hard: -1 }
+      nofile: { soft: 65536, hard: 65536 }
+    ports: ["127.0.0.1:9200:9200"]
+    volumes: [osdata:/usr/share/opensearch/data]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s >/dev/null"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+
+  # ---------- CyberShield services ----------
+  api:
+    <<: *go-service
+    build: { context: ../../backend, dockerfile: ../deployments/docker/go-service.Dockerfile, args: { SERVICE: api } }
+    environment: { API_HTTP_ADDR: ":8080" }
+    ports: ["127.0.0.1:8080:8080"]
+
+  ingestion:
+    <<: *go-service
+    build: { context: ../../backend, dockerfile: ../deployments/docker/go-service.Dockerfile, args: { SERVICE: ingestion } }
+    environment: { INGESTION_HTTP_ADDR: ":8081" }
+    ports: ["127.0.0.1:8081:8081"]
+
+  event-processor:
+    <<: *go-service
+    build: { context: ../../backend, dockerfile: ../deployments/docker/go-service.Dockerfile, args: { SERVICE: event-processor } }
+    environment: { EVENT_PROCESSOR_HTTP_ADDR: ":9101" }
+
+  detection-worker:
+    <<: *go-service
+    build: { context: ../../backend, dockerfile: ../deployments/docker/go-service.Dockerfile, args: { SERVICE: detection-worker } }
+    environment: { DETECTION_WORKER_HTTP_ADDR: ":9102" }
+
+  web:
+    build: { context: ../../web, dockerfile: ../deployments/docker/web.Dockerfile }
+    depends_on: [api]
+    ports: ["127.0.0.1:8088:8088"]
+
+  # ---------- observability ----------
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    volumes: [./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro]
+    ports: ["127.0.0.1:9090:9090"]
+
+  grafana:
+    image: grafana/grafana:11.3.1
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes: [./grafana/provisioning:/etc/grafana/provisioning:ro]
+    depends_on: [prometheus]
+    ports: ["127.0.0.1:3000:3000"]
+
+volumes:
+  pgdata:
+  kafkadata:
+  osdata:

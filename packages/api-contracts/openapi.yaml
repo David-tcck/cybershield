@@ -1,0 +1,780 @@
+openapi: 3.1.0
+info:
+  title: CyberShield API
+  version: 0.1.0
+  description: |
+    Portfolio / educational reference implementation.
+    User endpoints use a session cookie (`cs_session`) plus `X-CSRF-Token` on
+    mutating requests. Ingestion endpoints use a data-source bearer token.
+servers:
+  - url: http://localhost:8080
+    description: api (local)
+  - url: http://localhost:8081
+    description: ingestion (local)
+
+tags:
+  - name: auth
+  - name: dashboard
+  - name: ingestion
+  - name: events
+  - name: alerts
+  - name: incidents
+  - name: rules
+  - name: data-sources
+  - name: ai
+  - name: audit
+  - name: ops
+
+security:
+  - sessionCookie: []
+
+paths:
+  /health:
+    get:
+      tags: [ops]
+      security: []
+      summary: Liveness
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Health" } } } }
+  /ready:
+    get:
+      tags: [ops]
+      security: []
+      summary: Readiness (dependency checks)
+      responses:
+        "200": { description: Ready, content: { application/json: { schema: { $ref: "#/components/schemas/Health" } } } }
+        "503": { description: Not ready, content: { application/json: { schema: { $ref: "#/components/schemas/Health" } } } }
+  /metrics:
+    get:
+      tags: [ops]
+      security: []
+      summary: Prometheus metrics (text exposition format)
+      responses:
+        "200": { description: OK, content: { text/plain: { schema: { type: string } } } }
+
+  /api/v1/auth/login:
+    post:
+      tags: [auth]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, minLength: 1, maxLength: 256 }
+      responses:
+        "200": { description: Signed in; sets cs_session cookie, content: { application/json: { schema: { $ref: "#/components/schemas/Me" } } } }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /api/v1/auth/logout:
+    post:
+      tags: [auth]
+      responses:
+        "204": { description: Signed out }
+  /api/v1/auth/me:
+    get:
+      tags: [auth]
+      responses:
+        "200": { description: Current user, content: { application/json: { schema: { $ref: "#/components/schemas/Me" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /api/v1/dashboard/summary:
+    get:
+      tags: [dashboard]
+      parameters: [{ $ref: "#/components/parameters/From" }, { $ref: "#/components/parameters/To" }]
+      responses:
+        "200":
+          description: Summary
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total_events: { type: integer }
+                  active_alerts_by_severity: { type: object, additionalProperties: { type: integer } }
+                  incidents_by_status: { type: object, additionalProperties: { type: integer } }
+                  generated_at: { type: string, format: date-time }
+  /api/v1/dashboard/event-trends:
+    get:
+      tags: [dashboard]
+      parameters:
+        - { $ref: "#/components/parameters/From" }
+        - { $ref: "#/components/parameters/To" }
+        - { name: interval, in: query, schema: { type: string, enum: [1m, 5m, 1h, 1d] } }
+      responses:
+        "200":
+          description: Buckets
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  buckets:
+                    type: array
+                    items: { type: object, properties: { ts: { type: string, format: date-time }, count: { type: integer } } }
+  /api/v1/dashboard/top-sources:
+    get:
+      tags: [dashboard]
+      parameters:
+        - { $ref: "#/components/parameters/From" }
+        - { $ref: "#/components/parameters/To" }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 10 } }
+      responses:
+        "200":
+          description: Top source IPs and event types
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  src_ips: { type: array, items: { $ref: "#/components/schemas/TermCount" } }
+                  event_types: { type: array, items: { $ref: "#/components/schemas/TermCount" } }
+  /api/v1/dashboard/recent-alerts:
+    get:
+      tags: [dashboard]
+      responses:
+        "200": { description: Recent alerts, content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: "#/components/schemas/Alert" } } } } } } }
+
+  /api/v1/ingest/events:
+    post:
+      tags: [ingestion]
+      security: [{ sourceToken: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/IngestEvent" } } }
+      responses:
+        "202": { description: Accepted, content: { application/json: { schema: { $ref: "#/components/schemas/IngestResult" } } } }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "413": { description: Payload too large }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "503": { description: Pipeline unavailable; retry later }
+  /api/v1/ingest/events/batch:
+    post:
+      tags: [ingestion]
+      security: [{ sourceToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [events]
+              properties:
+                events: { type: array, minItems: 1, maxItems: 1000, items: { $ref: "#/components/schemas/IngestEvent" } }
+      responses:
+        "202":
+          description: Per-item results (partial acceptance possible)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  accepted: { type: integer }
+                  rejected: { type: integer }
+                  results: { type: array, items: { $ref: "#/components/schemas/IngestResult" } }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /api/v1/events:
+    get:
+      tags: [events]
+      parameters:
+        - { $ref: "#/components/parameters/From" }
+        - { $ref: "#/components/parameters/To" }
+        - { name: event_type, in: query, schema: { type: string } }
+        - { name: severity, in: query, schema: { $ref: "#/components/schemas/Severity" } }
+        - { name: src_ip, in: query, schema: { type: string } }
+        - { name: dst_ip, in: query, schema: { type: string } }
+        - { name: username, in: query, schema: { type: string } }
+        - { name: action, in: query, schema: { type: string } }
+        - { name: q, in: query, schema: { type: string, maxLength: 256 } }
+        - { $ref: "#/components/parameters/Page" }
+        - { $ref: "#/components/parameters/PageSize" }
+        - { name: sort, in: query, schema: { type: string, enum: [occurred_at, -occurred_at], default: -occurred_at } }
+      responses:
+        "200": { description: Page of events, content: { application/json: { schema: { $ref: "#/components/schemas/EventPage" } } } }
+  /api/v1/events/{eventId}:
+    get:
+      tags: [events]
+      parameters: [{ name: eventId, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { description: Event, content: { application/json: { schema: { $ref: "#/components/schemas/SecurityEvent" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/v1/events/{eventId}/related:
+    get:
+      tags: [events]
+      parameters: [{ name: eventId, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200":
+          description: Related alerts/incidents
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  alerts: { type: array, items: { $ref: "#/components/schemas/Alert" } }
+                  incidents: { type: array, items: { $ref: "#/components/schemas/Incident" } }
+
+  /api/v1/alerts:
+    get:
+      tags: [alerts]
+      parameters:
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/AlertStatus" } }
+        - { name: severity, in: query, schema: { $ref: "#/components/schemas/Severity" } }
+        - { name: rule_id, in: query, schema: { type: string, format: uuid } }
+        - { name: assignee_id, in: query, schema: { type: string, format: uuid } }
+        - { name: src_ip, in: query, schema: { type: string } }
+        - { $ref: "#/components/parameters/From" }
+        - { $ref: "#/components/parameters/To" }
+        - { name: q, in: query, schema: { type: string } }
+        - { $ref: "#/components/parameters/Page" }
+        - { $ref: "#/components/parameters/PageSize" }
+        - { name: sort, in: query, schema: { type: string, enum: [last_seen, -last_seen, severity, -severity], default: -last_seen } }
+      responses:
+        "200": { description: Page, content: { application/json: { schema: { $ref: "#/components/schemas/AlertPage" } } } }
+  /api/v1/alerts/{alertId}:
+    parameters: [{ $ref: "#/components/parameters/AlertId" }]
+    get:
+      tags: [alerts]
+      responses:
+        "200": { description: Alert detail, content: { application/json: { schema: { $ref: "#/components/schemas/AlertDetail" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      tags: [alerts]
+      description: Analyst/Admin only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status: { $ref: "#/components/schemas/AlertStatus" }
+                severity: { $ref: "#/components/schemas/Severity" }
+      responses:
+        "200": { description: Updated, content: { application/json: { schema: { $ref: "#/components/schemas/Alert" } } } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { description: Invalid status transition }
+  /api/v1/alerts/{alertId}/notes:
+    parameters: [{ $ref: "#/components/parameters/AlertId" }]
+    post:
+      tags: [alerts]
+      requestBody: { $ref: "#/components/requestBodies/Note" }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Note" } } } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/alerts/{alertId}/assign:
+    parameters: [{ $ref: "#/components/parameters/AlertId" }]
+    post:
+      tags: [alerts]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, properties: { assignee_id: { type: [string, "null"], format: uuid } } } } }
+      responses:
+        "200": { description: Assigned, content: { application/json: { schema: { $ref: "#/components/schemas/Alert" } } } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/alerts/{alertId}/link-incident:
+    parameters: [{ $ref: "#/components/parameters/AlertId" }]
+    post:
+      tags: [alerts]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [incident_id], properties: { incident_id: { type: string, format: uuid } } } } }
+      responses:
+        "204": { description: Linked }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/v1/incidents:
+    get:
+      tags: [incidents]
+      parameters:
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/IncidentStatus" } }
+        - { name: severity, in: query, schema: { $ref: "#/components/schemas/Severity" } }
+        - { name: owner_id, in: query, schema: { type: string, format: uuid } }
+        - { $ref: "#/components/parameters/Page" }
+        - { $ref: "#/components/parameters/PageSize" }
+      responses:
+        "200": { description: Page, content: { application/json: { schema: { $ref: "#/components/schemas/IncidentPage" } } } }
+    post:
+      tags: [incidents]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, severity]
+              properties:
+                title: { type: string, maxLength: 200 }
+                description: { type: string, maxLength: 10000 }
+                severity: { $ref: "#/components/schemas/Severity" }
+                owner_id: { type: string, format: uuid }
+                alert_ids: { type: array, items: { type: string, format: uuid } }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Incident" } } } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/incidents/{incidentId}:
+    parameters: [{ $ref: "#/components/parameters/IncidentId" }]
+    get:
+      tags: [incidents]
+      responses:
+        "200": { description: Incident detail, content: { application/json: { schema: { $ref: "#/components/schemas/IncidentDetail" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      tags: [incidents]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: { type: string }
+                description: { type: string }
+                severity: { $ref: "#/components/schemas/Severity" }
+                status: { $ref: "#/components/schemas/IncidentStatus" }
+                owner_id: { type: [string, "null"], format: uuid }
+      responses:
+        "200": { description: Updated, content: { application/json: { schema: { $ref: "#/components/schemas/Incident" } } } }
+        "409": { description: Invalid status transition }
+  /api/v1/incidents/{incidentId}/alerts:
+    parameters: [{ $ref: "#/components/parameters/IncidentId" }]
+    post:
+      tags: [incidents]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [alert_ids], properties: { alert_ids: { type: array, minItems: 1, items: { type: string, format: uuid } } } } } }
+      responses:
+        "204": { description: Linked }
+  /api/v1/incidents/{incidentId}/alerts/{alertId}:
+    parameters: [{ $ref: "#/components/parameters/IncidentId" }, { $ref: "#/components/parameters/AlertId" }]
+    delete:
+      tags: [incidents]
+      responses:
+        "204": { description: Unlinked }
+  /api/v1/incidents/{incidentId}/notes:
+    parameters: [{ $ref: "#/components/parameters/IncidentId" }]
+    post:
+      tags: [incidents]
+      requestBody: { $ref: "#/components/requestBodies/Note" }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Note" } } } }
+
+  /api/v1/rules:
+    get:
+      tags: [rules]
+      responses:
+        "200": { description: Rules, content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: "#/components/schemas/DetectionRule" } } } } } } }
+    post:
+      tags: [rules]
+      description: Admin only.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/DetectionRuleInput" } } } }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/DetectionRule" } } } }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/rules/{ruleId}:
+    parameters: [{ $ref: "#/components/parameters/RuleId" }]
+    get:
+      tags: [rules]
+      responses:
+        "200": { description: Rule, content: { application/json: { schema: { $ref: "#/components/schemas/DetectionRule" } } } }
+    patch:
+      tags: [rules]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/DetectionRuleInput" } } } }
+      responses:
+        "200": { description: Updated (version incremented), content: { application/json: { schema: { $ref: "#/components/schemas/DetectionRule" } } } }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/rules/{ruleId}/test:
+    parameters: [{ $ref: "#/components/parameters/RuleId" }]
+    post:
+      tags: [rules]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [events], properties: { events: { type: array, maxItems: 1000, items: { $ref: "#/components/schemas/IngestEvent" } } } } } }
+      responses:
+        "200":
+          description: Evaluation result (no alert is created)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  matched: { type: boolean }
+                  groups:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        aggregation_value: { type: string }
+                        count: { type: integer }
+                        fired: { type: boolean }
+                        evidence_event_ids: { type: array, items: { type: string } }
+                  explanation: { type: string }
+  /api/v1/rules/{ruleId}/enable:
+    parameters: [{ $ref: "#/components/parameters/RuleId" }]
+    post: { tags: [rules], responses: { "200": { description: Enabled, content: { application/json: { schema: { $ref: "#/components/schemas/DetectionRule" } } } } } }
+  /api/v1/rules/{ruleId}/disable:
+    parameters: [{ $ref: "#/components/parameters/RuleId" }]
+    post: { tags: [rules], responses: { "200": { description: Disabled, content: { application/json: { schema: { $ref: "#/components/schemas/DetectionRule" } } } } } }
+
+  /api/v1/data-sources:
+    get:
+      tags: [data-sources]
+      responses:
+        "200": { description: Sources, content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: "#/components/schemas/DataSource" } } } } } } }
+    post:
+      tags: [data-sources]
+      description: Admin only. The plaintext token is returned exactly once.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [name, type], properties: { name: { type: string }, type: { type: string }, description: { type: string } } } } }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/DataSourceWithToken" } } } }
+  /api/v1/data-sources/{sourceId}:
+    parameters: [{ $ref: "#/components/parameters/SourceId" }]
+    get:
+      tags: [data-sources]
+      responses: { "200": { description: Source, content: { application/json: { schema: { $ref: "#/components/schemas/DataSource" } } } } }
+    patch:
+      tags: [data-sources]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { name: { type: string }, description: { type: string } } } } } }
+      responses: { "200": { description: Updated, content: { application/json: { schema: { $ref: "#/components/schemas/DataSource" } } } } }
+  /api/v1/data-sources/{sourceId}/rotate-token:
+    parameters: [{ $ref: "#/components/parameters/SourceId" }]
+    post:
+      tags: [data-sources]
+      responses: { "200": { description: New token (shown once), content: { application/json: { schema: { $ref: "#/components/schemas/DataSourceWithToken" } } } } }
+  /api/v1/data-sources/{sourceId}/revoke-token:
+    parameters: [{ $ref: "#/components/parameters/SourceId" }]
+    post:
+      tags: [data-sources]
+      responses: { "200": { description: Revoked, content: { application/json: { schema: { $ref: "#/components/schemas/DataSource" } } } } }
+
+  /api/v1/ai/alerts/{alertId}/summary:
+    parameters: [{ $ref: "#/components/parameters/AlertId" }]
+    post:
+      tags: [ai]
+      responses:
+        "200": { description: AI answer, content: { application/json: { schema: { $ref: "#/components/schemas/AIAnswer" } } } }
+        "503": { description: AI provider unavailable or disabled }
+  /api/v1/ai/incidents/{incidentId}/summary:
+    parameters: [{ $ref: "#/components/parameters/IncidentId" }]
+    post:
+      tags: [ai]
+      responses:
+        "200": { description: AI answer, content: { application/json: { schema: { $ref: "#/components/schemas/AIAnswer" } } } }
+  /api/v1/ai/incidents/{incidentId}/report:
+    parameters: [{ $ref: "#/components/parameters/IncidentId" }]
+    post:
+      tags: [ai]
+      responses:
+        "200": { description: Markdown report draft, content: { application/json: { schema: { $ref: "#/components/schemas/AIAnswer" } } } }
+  /api/v1/ai/chat:
+    post:
+      tags: [ai]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [message]
+              properties:
+                conversation_id: { type: string, format: uuid }
+                context_type: { type: string, enum: [alert, incident, event, none] }
+                context_id: { type: string }
+                message: { type: string, maxLength: 4000 }
+      responses:
+        "200": { description: AI answer, content: { application/json: { schema: { $ref: "#/components/schemas/AIAnswer" } } } }
+
+  /api/v1/audit-logs:
+    get:
+      tags: [audit]
+      description: Admin only.
+      parameters:
+        - { name: actor_id, in: query, schema: { type: string, format: uuid } }
+        - { name: action, in: query, schema: { type: string } }
+        - { name: target_type, in: query, schema: { type: string } }
+        - { $ref: "#/components/parameters/From" }
+        - { $ref: "#/components/parameters/To" }
+        - { $ref: "#/components/parameters/Page" }
+        - { $ref: "#/components/parameters/PageSize" }
+      responses:
+        "200": { description: Page, content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: "#/components/schemas/AuditLog" } }, page: { $ref: "#/components/schemas/PageInfo" } } } } } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+components:
+  securitySchemes:
+    sessionCookie: { type: apiKey, in: cookie, name: cs_session }
+    sourceToken: { type: http, scheme: bearer, description: "Data-source ingestion token (csk_...)" }
+  parameters:
+    From: { name: from, in: query, schema: { type: string, format: date-time } }
+    To: { name: to, in: query, schema: { type: string, format: date-time } }
+    Page: { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+    PageSize: { name: page_size, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+    AlertId: { name: alertId, in: path, required: true, schema: { type: string, format: uuid } }
+    IncidentId: { name: incidentId, in: path, required: true, schema: { type: string, format: uuid } }
+    RuleId: { name: ruleId, in: path, required: true, schema: { type: string, format: uuid } }
+    SourceId: { name: sourceId, in: path, required: true, schema: { type: string, format: uuid } }
+  requestBodies:
+    Note:
+      required: true
+      content: { application/json: { schema: { type: object, required: [body], properties: { body: { type: string, minLength: 1, maxLength: 10000 } } } } }
+  responses:
+    ValidationError: { description: Validation error, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    Unauthorized: { description: Not authenticated, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    Forbidden: { description: Not permitted, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    NotFound: { description: Not found, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    RateLimited: { description: Too many requests, headers: { Retry-After: { schema: { type: integer } } }, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string, examples: [VALIDATION_ERROR, UNAUTHENTICATED, FORBIDDEN, NOT_FOUND, RATE_LIMITED, CONFLICT, INTERNAL, AI_PROVIDER_UNAVAILABLE] }
+            message: { type: string }
+            details: { type: array, items: { type: object, properties: { field: { type: string }, issue: { type: string } } } }
+            request_id: { type: string }
+    Health:
+      type: object
+      properties:
+        status: { type: string, enum: [ok, degraded, down] }
+        service: { type: string }
+        version: { type: string }
+        checks: { type: object, additionalProperties: { type: object, properties: { status: { type: string }, error: { type: string } } } }
+    Role: { type: string, enum: [admin, analyst, viewer] }
+    Severity: { type: string, enum: [critical, high, medium, low, info] }
+    AlertStatus: { type: string, enum: [new, in_progress, resolved, false_positive] }
+    IncidentStatus: { type: string, enum: [open, investigating, contained, resolved, closed] }
+    Me:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string }
+        display_name: { type: string }
+        role: { $ref: "#/components/schemas/Role" }
+        csrf_token: { type: string }
+    PageInfo:
+      type: object
+      properties: { page: { type: integer }, page_size: { type: integer }, total: { type: integer } }
+    TermCount: { type: object, properties: { term: { type: string }, count: { type: integer } } }
+    IngestEvent:
+      type: object
+      required: [event_type]
+      properties:
+        event_id: { type: string, maxLength: 128, description: "Optional; used for idempotency" }
+        event_type: { type: string, examples: [auth.login.failure, auth.login.success, net.connection, access.denied] }
+        occurred_at: { type: string, format: date-time }
+        severity: { $ref: "#/components/schemas/Severity" }
+        src_ip: { type: string }
+        src_port: { type: integer, minimum: 0, maximum: 65535 }
+        dst_ip: { type: string }
+        dst_port: { type: integer, minimum: 0, maximum: 65535 }
+        username: { type: string, maxLength: 256 }
+        action: { type: string, maxLength: 64 }
+        protocol: { type: string, maxLength: 16 }
+        message: { type: string, maxLength: 8192 }
+        attributes: { type: object, additionalProperties: true }
+      additionalProperties: true
+    IngestResult:
+      type: object
+      properties:
+        event_id: { type: string }
+        status: { type: string, enum: [accepted, duplicate, rejected] }
+        error: { $ref: "#/components/schemas/Error/properties/error" }
+    SecurityEvent:
+      type: object
+      properties:
+        event_id: { type: string }
+        source_id: { type: string, format: uuid }
+        schema_version: { type: integer }
+        event_type: { type: string }
+        occurred_at: { type: string, format: date-time }
+        received_at: { type: string, format: date-time }
+        severity: { $ref: "#/components/schemas/Severity" }
+        src_ip: { type: string }
+        src_port: { type: integer }
+        dst_ip: { type: string }
+        dst_port: { type: integer }
+        username: { type: string }
+        action: { type: string }
+        protocol: { type: string }
+        message: { type: string }
+        attributes: { type: object, additionalProperties: true }
+        raw_payload: { type: string, description: "Original payload as JSON text; render as text only" }
+    EventPage:
+      type: object
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/SecurityEvent" } }
+        page: { $ref: "#/components/schemas/PageInfo" }
+    Alert:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        fingerprint: { type: string }
+        rule_id: { type: string, format: uuid }
+        rule_name: { type: string }
+        rule_version: { type: integer }
+        title: { type: string }
+        description: { type: string }
+        severity: { $ref: "#/components/schemas/Severity" }
+        status: { $ref: "#/components/schemas/AlertStatus" }
+        first_seen: { type: string, format: date-time }
+        last_seen: { type: string, format: date-time }
+        occurrence_count: { type: integer }
+        assignee: { type: [object, "null"], properties: { id: { type: string }, display_name: { type: string } } }
+        source_entities: { type: object, additionalProperties: true }
+    AlertDetail:
+      allOf:
+        - $ref: "#/components/schemas/Alert"
+        - type: object
+          properties:
+            matched_values: { type: object, additionalProperties: true }
+            rule_explanation: { type: string }
+            evidence_event_ids: { type: array, items: { type: string } }
+            notes: { type: array, items: { $ref: "#/components/schemas/Note" } }
+            incidents: { type: array, items: { $ref: "#/components/schemas/Incident" } }
+            history: { type: array, items: { $ref: "#/components/schemas/AuditLog" } }
+    AlertPage:
+      type: object
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Alert" } }
+        page: { $ref: "#/components/schemas/PageInfo" }
+    Incident:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        description: { type: string }
+        severity: { $ref: "#/components/schemas/Severity" }
+        status: { $ref: "#/components/schemas/IncidentStatus" }
+        owner: { type: [object, "null"], properties: { id: { type: string }, display_name: { type: string } } }
+        linked_alert_count: { type: integer }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        resolved_at: { type: [string, "null"], format: date-time }
+    IncidentDetail:
+      allOf:
+        - $ref: "#/components/schemas/Incident"
+        - type: object
+          properties:
+            alerts: { type: array, items: { $ref: "#/components/schemas/Alert" } }
+            notes: { type: array, items: { $ref: "#/components/schemas/Note" } }
+            timeline:
+              type: array
+              items:
+                type: object
+                properties:
+                  ts: { type: string, format: date-time }
+                  kind: { type: string, enum: [event, alert, note, status_change, link] }
+                  ref_id: { type: string }
+                  summary: { type: string }
+    IncidentPage:
+      type: object
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Incident" } }
+        page: { $ref: "#/components/schemas/PageInfo" }
+    Note:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        author: { type: object, properties: { id: { type: string }, display_name: { type: string } } }
+        body: { type: string }
+        created_at: { type: string, format: date-time }
+    DetectionRuleInput:
+      type: object
+      required: [name, rule_type, event_type, aggregation_key, window_seconds, threshold, severity]
+      properties:
+        name: { type: string, maxLength: 120 }
+        description: { type: string, maxLength: 2000 }
+        rule_type: { type: string, enum: [threshold, distinct_count] }
+        event_type: { type: string }
+        conditions:
+          type: array
+          items:
+            type: object
+            required: [field, op, value]
+            properties:
+              field: { type: string }
+              op: { type: string, enum: [eq, neq, in, contains, cidr] }
+              value: {}
+        aggregation_key: { type: string, enum: [src_ip, username, dst_ip, source_id] }
+        distinct_field: { type: string, description: "Required for distinct_count, e.g. dst_port" }
+        window_seconds: { type: integer, minimum: 1, maximum: 86400 }
+        threshold: { type: integer, minimum: 1 }
+        severity: { $ref: "#/components/schemas/Severity" }
+        cooldown_seconds: { type: integer, minimum: 0, maximum: 86400, default: 300 }
+        enabled: { type: boolean, default: true }
+    DetectionRule:
+      allOf:
+        - $ref: "#/components/schemas/DetectionRuleInput"
+        - type: object
+          properties:
+            id: { type: string, format: uuid }
+            version: { type: integer }
+            explanation: { type: string, description: "Plain-language description of the rule" }
+            last_triggered_at: { type: [string, "null"], format: date-time }
+            alert_count: { type: integer }
+            updated_at: { type: string, format: date-time }
+    DataSource:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        type: { type: string }
+        description: { type: string }
+        status: { type: string, enum: [active, revoked] }
+        token_prefix: { type: string }
+        last_event_at: { type: [string, "null"], format: date-time }
+        events_received: { type: integer }
+        error_count: { type: integer }
+    DataSourceWithToken:
+      allOf:
+        - $ref: "#/components/schemas/DataSource"
+        - type: object
+          properties:
+            token: { type: string, description: "Shown once; store securely" }
+    AIAnswer:
+      type: object
+      required: [summary, confirmed_evidence, possible_interpretation, recommended_steps, uncertainty, evidence_refs, notice]
+      properties:
+        conversation_id: { type: string, format: uuid }
+        summary: { type: string }
+        confirmed_evidence: { type: array, items: { type: string } }
+        possible_interpretation: { type: array, items: { type: string } }
+        recommended_steps: { type: array, items: { type: string } }
+        uncertainty: { type: array, items: { type: string } }
+        evidence_refs:
+          type: array
+          items:
+            type: object
+            properties:
+              type: { type: string, enum: [event, alert, incident, knowledge] }
+              id: { type: string }
+              label: { type: string }
+        notice: { type: string, const: "AI-generated; verify before acting." }
+        model: { type: object, properties: { provider: { type: string }, name: { type: string }, input_tokens: { type: integer }, output_tokens: { type: integer } } }
+    AuditLog:
+      type: object
+      properties:
+        id: { type: integer }
+        actor: { type: [object, "null"], properties: { id: { type: string }, display_name: { type: string } } }
+        action: { type: string }
+        target_type: { type: string }
+        target_id: { type: string }
+        before_summary: { type: object, additionalProperties: true }
+        after_summary: { type: object, additionalProperties: true }
+        created_at: { type: string, format: date-time }

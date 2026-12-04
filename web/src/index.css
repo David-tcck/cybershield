@@ -1,0 +1,63 @@
+@import 'tailwindcss';
+
+/* Design tokens (PRD §6.5). Dark-first; .light on <html> switches palette. */
+@theme {
+  --color-bg: #0b0f14;
+  --color-surface: #11161d;
+  --color-elevated: #18202a;
+  --color-border: #243040;
+  --color-text: #e6edf3;
+  --color-muted: #8b98a8;
+  --color-primary: #38bdf8;
+  --color-primary-fg: #04121c;
+  --color-success: #22c55e;
+  --color-warning: #f59e0b;
+  --color-danger: #ef4444;
+  --color-info: #60a5fa;
+
+  --color-sev-critical: #f43f5e;
+  --color-sev-high: #f97316;
+  --color-sev-medium: #eab308;
+  --color-sev-low: #3b82f6;
+  --color-sev-info: #94a3b8;
+
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+html.light {
+  --color-bg: #f6f8fa;
+  --color-surface: #ffffff;
+  --color-elevated: #ffffff;
+  --color-border: #d0d7de;
+  --color-text: #1f2328;
+  --color-muted: #59636e;
+  --color-primary: #0969da;
+  --color-primary-fg: #ffffff;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Visible focus for keyboard users everywhere (PRD §6.4). */
+:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

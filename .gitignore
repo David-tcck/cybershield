@@ -1,0 +1,21 @@
+# secrets
+.env
+.env.*
+!.env.example
+
+# go
+/backend/bin/
+*.test
+coverage.out
+
+# web
+/web/node_modules/
+/web/dist/
+/web/coverage/
+/web/test-results/
+/web/playwright-report/
+
+# os / editors
+.DS_Store
+.idea/
+.vscode/
