@@ -1,0 +1,13 @@
+        <section id="i-scale"><h2>Mở rộng và chịu lỗi</h2>
+          <p>Mỗi tầng hỏng theo một kiểu khác nhau. Thử từng kịch bản ở bảng điều khiển để thấy.</p>
+          <table>
+            <thead><tr><th>Nút thắt</th><th>Hỏng thế nào</th><th>Làm gì</th></tr></thead>
+            <tbody>
+              <tr><td>Hàng xóm ồn ào</td><td>Một tenant chiếm phần lớn sức xử lý, mọi tenant khác chậm theo dù không làm gì.</td><td>Bật quota theo tenant ở Tyk. Giới hạn ở ingress không giúp được vì nó tính theo địa chỉ IP.</td></tr>
+              <tr><td>Pod blocky quá tải</td><td>Request xếp hàng rồi hỏng.</td><td>Tự co giãn hoặc thêm pod. Vì là monolith nên phải nhân cả khối, không tăng riêng phần đang bận được.</td></tr>
+              <tr><td>Pool kết nối cạn</td><td>Pool dùng chung nên mọi tenant cùng chờ.</td><td>Tăng pool, đặt trần thời gian truy vấn, tìm truy vấn thiếu chỉ mục.</td></tr>
+              <tr><td>Tìm kiếm vector dồn dập</td><td>Truy vấn vector nặng hơn nhiều lần nên chiếm hết sức chứa Postgres.</td><td>Giới hạn số truy vấn vector đồng thời, nhớ tạm kết quả hay lặp lại.</td></tr>
+              <tr><td>LiteLLM chết</td><td>Mọi tính năng AI chết. Phần còn lại của sản phẩm vẫn sống.</td><td>Chạy nhiều bản sao, có chuỗi dự phòng, và để giao diện vẫn mở được khi phần AI hỏng.</td></tr>
+            </tbody>
+          </table>
+        </section>

@@ -1,0 +1,55 @@
+import { serviceSpec } from './_service-kit.mjs';
+
+export default serviceSpec({
+  key: 'media-server', name: 'media-server', port: 8123, deploy: 'botticelli-media-server',
+  group: 'Tri thức và tệp',
+  title: 'media-server: phục vụ nội dung từ kho đối tượng theo phiên',
+  subject: 'service cấp phiên truy cập rồi phục vụ nội dung từ S3 theo cookie',
+  stackLine: 'Hono, S3, cookie, NATS',
+  lead: 'Bên trong <b>media-server</b>: cấp phiên truy cập cho một người dùng, rồi phục vụ nội dung từ kho đối tượng theo cookie. Đây cũng là chỗ khóa API <code>sk-…</code> của phiên bản 1 vẫn được blocky nội soi. <b>Mọi con số là giả định, chưa đo.</b>',
+  introSub: 'Mô phỏng nội bộ · service đang chạy · Hono trên Bun, kho đối tượng S3, xác thực bằng cookie',
+  rps: 300, rpsMax: 30000, pods: 4, perPod: 150, dbPool: 8, qPerWork: 0.6, evtPerWork: 0.4, callPerWork: 1.2,
+  pipeline: ['caller', 'http', 'auth', 'app', 'bus', 'out', 'obs'],
+  routes: ['/api/v1/media', '/api/v1/internal/media', '/api/v1/internal/session', '/api/v1/internal/transfer'],
+  tables: [],
+  pub: ['ai.blockbrain.file-storage.object-stored.v1'],
+  sub: [],
+  calls: ['kho đối tượng S3', 'blocky (nội soi khóa sk-…)', 'OpenFGA'],
+  callers: [
+    '<b>Trình duyệt người dùng</b>: tải ảnh, tệp đính kèm và trang tài liệu gốc.',
+    '<b>knowledge-service</b>: lấy tệp để nạp, và hỏi siêu dữ liệu ở chặng kiểm băm.',
+    '<b>Hệ thống dùng khóa sk-…</b>: đường xác thực này vẫn qua blocky.',
+  ],
+  appRole: 'media-server đứng giữa người dùng và kho đối tượng. Nó cấp một phiên truy cập cho một người dùng với một tài nguyên, rồi phục vụ nội dung theo cookie của phiên đó. Nhờ vậy trình duyệt không bao giờ cầm thông tin đăng nhập của kho đối tượng, và quyền được kiểm ở mỗi lần phục vụ.',
+  appSub: 'phiên truy cập, phục vụ nội dung',
+  appHow: [
+    'Cấp phiên truy cập cho một người dùng với một tài nguyên cụ thể.',
+    'Kiểm phiên rồi phục vụ nội dung theo cookie, nên trình duyệt không cầm khóa của kho đối tượng.',
+    'Có đường truyền tệp riêng cho việc tải lên nhiều phần.',
+    'Công bố sự kiện khi một đối tượng đã được lưu.',
+    'Vẫn dùng hàm nội soi khóa API của blocky cho khóa dạng sk-…, nên đây là một phụ thuộc còn sống vào phiên bản 1.',
+  ],
+  appUse: [
+    'Hiện một trang tài liệu gốc kèm trích dẫn trong câu trả lời của agent.',
+    'Tải lên một tệp lớn bằng nhiều phần.',
+    'Phục vụ ảnh đính kèm trong cuộc trò chuyện.',
+  ],
+  appIssues: [
+    ['Khóa API phiên bản 1 phụ thuộc blocky', 'Hàm nội soi khóa sk-… nằm ở blocky, nên cắt blocky là mọi khóa API phiên bản 1 ngừng xác thực được.', 'Chuyển sang gateway-auth trước, giữ hai đường song song, chỉ cắt khi đã hết người gọi. Đây là một trong những phụ thuộc còn sống được liệt kê trong quy tắc atrio-v1-safety.'],
+    ['Phiên hết hạn giữa lúc đang xem', 'Phiên ngắn hạn, người dùng mở tài liệu lâu thì ảnh hỏng giữa chừng.', 'Gia hạn phiên khi còn hoạt động, và báo lỗi rõ ràng để giao diện xin phiên mới.'],
+    ['Tệp rất lớn đi qua bộ nhớ', 'Phục vụ tệp lớn mà tải hết vào bộ nhớ là cách nhanh nhất làm chết bản chạy.', 'Truyền theo dòng thay vì tải hết, và đặt trần cho kích thước mỗi phần.'],
+  ],
+  appIo: {
+    in: [['Yêu cầu cấp phiên', 'Kèm người dùng và tài nguyên'], ['Yêu cầu nội dung', 'Kèm cookie phiên']],
+    out: [['Cookie phiên', 'Ngắn hạn, gắn với một tài nguyên'], ['Dòng nội dung', 'Ảnh, tệp, trang tài liệu'], ['Sự kiện object-stored', 'Khi một đối tượng đã lưu']],
+    examples: [
+      { title: 'Cấp phiên rồi lấy nội dung', in: 'POST /api/v1/internal/session\n{ "userId": "usr_19b4", "objectId": "obj_90ad" }', out: 'Set-Cookie: ms_session=<mã giả lập>; HttpOnly; Secure\n{ "expiresIn": 600 }' },
+    ],
+  },
+  introOverview: '<b>media-server</b> quản lý và phục vụ nội dung từ kho đối tượng S3. Nó cấp phiên truy cập cho một người dùng với một tài nguyên, rồi phục vụ nội dung theo cookie của phiên đó.',
+  introProblem: 'Tệp nằm trong kho đối tượng, nhưng trình duyệt không được phép cầm khóa của kho đó. Cần một lớp đứng giữa, kiểm quyền ở mỗi lần phục vụ và cấp quyền truy cập hẹp, ngắn hạn, gắn với đúng một tài nguyên.',
+  introNotThis: 'nó không hiểu nội dung tệp (files giữ tệp, knowledge-service hiểu nội dung).',
+  introArch: 'Hono trên Bun, cổng 8123. Xác thực bằng cookie cho đường trình duyệt, và bằng khóa API cho đường máy gọi máy. Đường khóa API vẫn đi qua hàm nội soi của blocky, chưa chuyển sang gateway-auth.',
+  introScale: 'Đây là service có số lời gọi cao nhưng mỗi lời gọi nhẹ, trừ khi tệp lớn. Nút thắt thật là băng thông và bộ nhớ khi truyền tệp lớn, nên truyền theo dòng là bắt buộc chứ không phải tối ưu.',
+  introStatus: 'Service đang chạy. Phụ thuộc vào blocky cho việc nội soi khóa <code>sk-…</code> vẫn còn, và nó nằm trong danh sách các phụ thuộc còn sống của quy tắc atrio-v1-safety. Đường JWT không bị ảnh hưởng.',
+});

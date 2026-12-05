@@ -1,0 +1,58 @@
+import { serviceSpec } from './_service-kit.mjs';
+
+export default serviceSpec({
+  key: 'workflows', name: 'workflows', port: 4083, deploy: 'botticelli-workflows',
+  group: 'Lõi sản phẩm',
+  title: 'workflows: đồ thị các bước chạy bền',
+  subject: 'service giữ và chạy workflow nhiều bước, có phê duyệt, biến và bí mật',
+  stackLine: 'Hono, Drizzle, Postgres, Restate, OpenFGA',
+  lead: 'Bên trong <b>workflows</b>: đồ thị gồm nút và cạnh, chạy bền trên Restate, có bước dừng chờ người phê duyệt, có biến và bí mật riêng, và phân quyền theo người lẫn theo nhóm. <b>Mọi con số là giả định, chưa đo.</b>',
+  introSub: 'Mô phỏng nội bộ · service đang chạy · Hono trên Bun, Drizzle, PostgreSQL, Restate, OpenFGA',
+  rps: 60, rpsMax: 8000, pods: 3, perPod: 45, dbPool: 20, qPerWork: 3.0, evtPerWork: 0.9, callPerWork: 1.4,
+  routes: ['/api/v1/workflows', '/api/v1/workflows/:workflowId/nodes', '/api/v1/workflows/:workflowId/edges', '/api/v1/workflows/:workflowId/allowed-users', '/api/v1/workflows/:workflowId/allowed-groups', '/api/v1/workflows/:workflowId/completion-webhook', '/api/v1/workflows/:workflowId/doctor', '/api/v1/workflow-approvals', '/api/v1/workflow-secrets', '/api/v1/workflow-variables', '/api/v1/workflow-settings', '/api/v1/workflow-permissions', '/_internal/workers'],
+  tables: ['workflows', 'workflow_triggers', 'workflow_completion_webhooks', 'workflow_authz_sweeps', 'owned', 'other'],
+  pub: ['ai.blockbrain.workflows.workflow-created.v1'],
+  sub: [],
+  calls: ['mastra-operators', 'knowledge-service', 'sandboxes', 'OpenFGA', 'Restate'],
+  callers: [
+    '<b>frontend</b>: người dùng dựng đồ thị trên canvas và bấm chạy.',
+    '<b>Bộ lập lịch và webhook</b>: kích hoạt một lần chạy mà không có người ngồi chờ.',
+    '<b>mastra-operators</b>: agent nhờ một workflow làm một việc dài.',
+  ],
+  clientLib: '@botticelli/client-workflow',
+  fgaObject: 'workflow', fgaRelation: 'can_run',
+  appRole: 'workflows giữ định nghĩa đồ thị và chạy nó. Một workflow là các nút nối bằng cạnh, mỗi nút là một việc: tra tri thức, gọi agent, gọi API, chạy mã, hoặc dừng chờ người phê duyệt. Restate làm cho một lần chạy bền, nên hỏng giữa chừng thì chạy tiếp đúng chỗ chứ không chạy lại từ đầu.',
+  appSub: 'đồ thị bước, lần chạy, phê duyệt',
+  appHow: [
+    'Lưu đồ thị dưới dạng nút và cạnh, cùng bố cục để vẽ lại trên canvas.',
+    'Một lần chạy đi qua các nút theo cạnh, trạng thái từng bước lưu lại được.',
+    'Nút phê duyệt dừng lần chạy cho tới khi có người bấm đồng ý.',
+    'Biến và bí mật của workflow lưu riêng, bí mật không bao giờ trả về nguyên giá trị.',
+    'Phân quyền theo người dùng và theo nhóm, hỏi OpenFGA, và có tác vụ quét lại quyền định kỳ.',
+    'Có webhook báo xong, gọi về hệ thống của khách hàng khi một lần chạy kết thúc.',
+    'Có điểm cuối doctor để chẩn đoán một workflow bị hỏng cấu hình.',
+  ],
+  appUse: [
+    'Chạy định kỳ một việc tổng hợp rồi gửi kết quả đi.',
+    'Bắt một bước nhạy cảm phải có người phê duyệt trước khi đi tiếp.',
+    'Nối một sự kiện từ hệ thống khách hàng vào một chuỗi xử lý.',
+  ],
+  appIssues: [
+    ['Một lần chạy kẹt ở bước phê duyệt', 'Không ai bấm đồng ý nên lần chạy treo vô hạn và giữ tài nguyên.', 'Đặt hạn cho bước phê duyệt và báo cho người có quyền, hết hạn thì kết thúc với trạng thái rõ ràng.'],
+    ['Bí mật lọt vào log', 'Biến và bí mật đi qua nhiều bước, in ra log là rò.', 'Che bí mật ở lớp ghi log và không bao giờ ghi nguyên giá trị biến.'],
+    ['Quyền cũ còn sót sau khi đổi nhóm', 'Quan hệ quyền lưu ở OpenFGA, đổi nhóm mà không dọn thì quyền cũ còn.', 'Có tác vụ quét lại quyền, và nghe sự kiện gỡ thành viên từ access.'],
+  ],
+  appIo: {
+    in: [['Định nghĩa workflow', 'Nút, cạnh, biến, bí mật'], ['Kích hoạt', 'Theo lịch, theo webhook, hoặc do người bấm']],
+    out: [['Trạng thái từng bước', 'Lưu lại để xem lại và chạy tiếp'], ['Webhook báo xong', 'Gọi về hệ thống khách hàng'], ['Sự kiện workflow-created', 'Cho bối cảnh khác biết']],
+    examples: [
+      { title: 'Chạy một workflow hai bước', in: 'POST /api/v1/workflows/wf_3b7a/runs\n{ "input": { "kbId": "kb_55a1" } }', out: '{ "runId": "run_91c2", "status": "running",\n  "steps": [ { "id": "n1", "type": "kb_search", "state": "done" }, { "id": "n2", "type": "approval", "state": "waiting" } ] }' },
+    ],
+  },
+  introOverview: '<b>workflows</b> giữ và chạy các đồ thị bước mà người dùng dựng trên canvas. Nó là một trong hai nơi dùng Restate, nên một lần chạy là bền: hỏng giữa chừng thì chạy tiếp đúng chỗ.',
+  introProblem: 'Nhiều việc trong doanh nghiệp là chuỗi nhiều bước, kéo dài hàng phút hoặc hàng ngày, và có bước cần người duyệt. Một lời gọi HTTP bình thường không chịu được chuyện đó: nó hết hạn, nó không nhớ đã làm tới đâu, và nó không dừng chờ ai được.',
+  introNotThis: 'nó không chạy agent (mastra-operators làm việc đó) và không cấp môi trường chạy mã (sandboxes làm việc đó).',
+  introArch: 'Hono trên Bun với Drizzle và Postgres, cổng 4083. Dùng Restate cho tính bền của một lần chạy, OpenFGA cho phân quyền theo người và theo nhóm. Giao diện canvas nằm ở thư viện <code>libs/workflow-ui</code>, không nằm trong service này.',
+  introScale: 'Tải của workflows không giống tải của một API thường: một lần chạy sống lâu và chiếm chỗ, nên số lần chạy đồng thời mới là thứ cần nhìn, chứ không phải số request mỗi giây. Bước phê duyệt là chỗ dễ kẹt nhất, vì nó chờ người chứ không chờ máy.',
+  introStatus: 'Service đang chạy. Bản đồ kiến trúc sống của phần workflow, gồm cả giao diện canvas và agent dựng workflow, do agent <code>workflow-explainer</code> trong repo giữ.',
+});

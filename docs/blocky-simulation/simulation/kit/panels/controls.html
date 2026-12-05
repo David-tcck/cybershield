@@ -1,0 +1,22 @@
+<div id="controls" class="panel" role="region" aria-label="Điều khiển mô phỏng">
+  <h1>{{TITLE}}</h1>
+  <p class="muted">{{LEAD}}</p>
+
+  <h2>Kịch bản</h2>
+  <div id="scenarios"></div>
+
+  <h2>{{LOAD_TITLE}}</h2>
+  <label>{{LOAD_LABEL}} <b id="vRps"></b></label>
+  <input id="rps" type="range" min="0" max="1000" step="1" aria-label="{{LOAD_LABEL}}">
+<!-- @include system/controls.html -->
+
+<!-- @include-glob modules/*/controls.html -->
+
+  <button id="reset">Xóa hàng đợi và bộ đếm</button>
+
+  <h2>Giải thích từng phần</h2>
+  <p class="muted">Bấm vào một khối trong cảnh 3D, hoặc chọn ở đây:</p>
+  <div class="chips" id="chips"></div>
+  <p class="muted" style="margin-top:8px">Kéo chuột để xoay, cuộn để phóng to. Bấm vào tiêu đề từng mục để thu gọn. Phím tắt: I mở giới thiệu dự án, T đổi giao diện sáng tối, 1 đến 6 ẩn hiện, phím cách tạm dừng, H ẩn tất cả.</p>
+  <p class="muted"><a href="{{HUB_HREF}}" style="color:var(--primary)">← Danh sách mọi mô phỏng của repo</a></p>
+</div>

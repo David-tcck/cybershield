@@ -1,0 +1,12 @@
+        <section id="sec-scale">
+          <h2>Mở rộng và chịu lỗi</h2>
+          <p>Các nút thắt nhìn thấy trong mô phỏng này:</p>
+          <ul>
+          <li><b>Bộ chạy agent</b> là nơi tốn nhất. Mỗi lượt gọi nhiều service, nên một service chậm kéo cả lượt chậm theo.</li>
+          <li><b>Pool kết nối database</b>: tải cao thì truy vấn xếp hàng rồi hỏng.</li>
+          <li><b>LiteLLM</b> là điểm hỏng đơn: nó chết thì mọi tính năng AI dừng cùng lúc.</li>
+          <li><b>Chính sách mạng chặn mặc định</b>: một service chưa nằm trong danh sách cho phép của OpenFGA sẽ timeout 10 giây, chứ không bị từ chối ngay. Triệu chứng giống hệt sự cố của OpenFGA.</li>
+          <li><b>Một tenant ồn ào</b>: tính toán dùng chung nên một tổ chức gọi nhiều làm chậm mọi tổ chức khác, cho tới khi quota ở Tyk cắt bớt.</li>
+          </ul>
+          <p>Nguyên tắc chịu lỗi đã ghi trong repo: mọi lời chờ một phụ thuộc bên ngoài phải có hạn thời gian và khởi động ở trạng thái suy giảm, không bao giờ treo vô hạn. Quy tắc này sinh ra sau một sự cố thật: thiếu một khóa cấu hình làm client cờ tính năng không bao giờ đồng bộ xong, và mọi request treo.</p>
+        </section>

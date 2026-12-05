@@ -1,0 +1,15 @@
+        <section id="i-stack"><h2>Công nghệ và lý do chọn</h2>
+          <table>
+            <thead><tr><th>Thành phần</th><th>Công nghệ</th><th>Vì sao</th></tr></thead>
+            <tbody>
+              <tr><td>Ứng dụng</td><td>Python 3.11, FastAPI</td><td>Chọn từ đầu dự án. Hiện là monolith nên không tách scale được từng phần.</td></tr>
+              <tr><td>Dữ liệu nghiệp vụ</td><td>MongoDB</td><td>Mỗi tenant một database cho cách ly mạnh và dễ dọn khi tenant rời đi.</td></tr>
+              <tr><td>Tìm kiếm</td><td>PostgreSQL kèm vector và tìm kiếm toàn văn</td><td>Giữ tìm theo ý nghĩa và tìm theo từ khóa trong cùng một nơi, không phải dựng thêm hệ thống tìm kiếm riêng.</td></tr>
+              <tr><td>Hàng đợi nạp tài liệu</td><td>Redis</td><td>Đã có sẵn, đủ cho khối lượng công việc nạp tài liệu.</td></tr>
+              <tr><td>Định danh</td><td>Zitadel</td><td>Đặt ngoài ứng dụng để nhiều mặt tiền dùng chung một lần đăng nhập.</td></tr>
+              <tr><td>Cổng vào</td><td>Tyk</td><td>Chỗ duy nhất biết tenant trước khi request chạm vào pod.</td></tr>
+              <tr><td>LLM</td><td>LiteLLM proxy</td><td>Cửa duy nhất để quy được chi phí về từng tenant. Đánh đổi là một điểm hỏng đơn lẻ.</td></tr>
+              <tr><td>Log</td><td>Alloy, Loki, Grafana</td><td>Loki chỉ đánh chỉ mục nhãn nên rẻ hơn hẳn ở khối lượng này.</td></tr>
+            </tbody>
+          </table>
+        </section>

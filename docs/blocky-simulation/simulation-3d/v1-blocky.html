@@ -1,0 +1,2295 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blockbrain v1 (blocky) trên một cụm Kubernetes: mô phỏng 3D</title>
+<style>
+  :root { --bg:#0b0f14; --panel:rgba(17,22,29,.92); --border:#243040; --text:#e6edf3; --muted:#8b98a8; --primary:#38bdf8; --ok:#22c55e; --warn:#f59e0b; --bad:#ef4444;
+          --elev:#18202a; --sunken:#0e141b; --accent-bg:#0f2a3a; --modal:#0f141b; --code:#93c5fd; --backdrop:rgba(4,7,10,.82); color-scheme:dark; }
+  body.light { --bg:#eef2f6; --panel:rgba(255,255,255,.95); --border:#cbd5e1; --text:#1b2430; --muted:#566373; --primary:#0b6bcb; --ok:#15803d; --warn:#b45309; --bad:#c62828;
+          --elev:#e8edf3; --sunken:#f5f7fa; --accent-bg:#dbeafb; --modal:#ffffff; --code:#0b4f9e; --backdrop:rgba(30,40,55,.5); color-scheme:light; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--text); font:13px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; overflow:hidden; }
+  canvas { display:block; }
+  .panel { position:fixed; background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:12px 14px; backdrop-filter: blur(6px); }
+  #controls { top:12px; left:12px; width:300px; max-height:calc(100% - 24px); overflow:auto; }
+  #stats { top:12px; right:12px; width:290px; }
+  #story { bottom:12px; left:324px; right:314px; min-height:64px; }
+  h1 { font-size:15px; margin:0 0 2px; }
+  h2 { font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:12px 0 6px; }
+  p { margin:4px 0; }
+  .muted { color:var(--muted); font-size:12px; }
+  label { display:block; margin:8px 0 2px; font-size:12px; color:var(--muted); }
+  label b { color:var(--text); float:right; font-variant-numeric:tabular-nums; }
+  label.check { display:flex; gap:8px; align-items:flex-start; color:var(--text); cursor:pointer; }
+  label.check input { margin-top:2px; accent-color:var(--primary); }
+  input[type=range] { width:100%; accent-color:var(--primary); }
+  button { background:var(--elev); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:6px 8px; font:inherit; cursor:pointer; text-align:left; width:100%; margin-top:5px; }
+  button:hover, button:focus-visible { border-color:var(--primary); outline:none; }
+  button.active { border-color:var(--primary); background:var(--accent-bg); }
+  .row { display:flex; justify-content:space-between; gap:8px; padding:2px 0; font-variant-numeric:tabular-nums; }
+  .row span:first-child { color:var(--muted); }
+  .ok { color:var(--ok); } .warn { color:var(--warn); } .bad { color:var(--bad); }
+  .bar { height:8px; background:var(--elev); border-radius:4px; overflow:hidden; margin:3px 0 6px; }
+  .bar i { display:block; height:100%; width:0; background:var(--ok); }
+  .legend span { display:inline-block; margin-right:10px; white-space:nowrap; }
+  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:4px; vertical-align:-1px; }
+  #detail { top:12px; right:12px; width:var(--dw, 410px); max-height:calc(100% - 24px); overflow:auto; z-index:5; display:none; }
+  #detail.open { display:block; }
+  body.detail-open #story { right:calc(var(--dw, 410px) + 24px); }
+  #detail h1 { font-size:17px; padding-right:34px; }
+  #detail h2 { color:var(--primary); margin-top:16px; }
+  #detail ul { margin:4px 0; padding-left:18px; }
+  #detail li { margin:4px 0; }
+  #detail .tag { display:inline-block; font-size:11px; color:var(--muted); border:1px solid var(--border); border-radius:999px; padding:1px 8px; margin-bottom:6px; }
+  #detail .issue { border:1px solid var(--border); border-radius:8px; padding:8px 10px; margin:6px 0; background:var(--sunken); }
+  #detail .issue b { display:block; color:var(--warn); margin-bottom:2px; }
+  #detail .issue span { color:var(--text); }
+  #detail .issue em { font-style:normal; color:var(--ok); font-weight:600; }
+  #detail code { font:12px ui-monospace,Menlo,monospace; color:var(--code); word-break:break-all; }
+  #detail .live { border-left:3px solid var(--primary); padding:6px 10px; background:var(--accent-bg); border-radius:0 6px 6px 0; margin:8px 0; }
+  #closeDetail { position:absolute; top:8px; right:8px; width:30px; text-align:center; margin:0; padding:4px 0; }
+  .chips { display:flex; flex-wrap:wrap; gap:5px; }
+  .chips button { width:auto; margin:0; padding:3px 8px; font-size:12px; border-radius:999px; }
+  #bar { top:12px; left:12px; right:12px; margin:0 auto; width:fit-content; padding:6px 8px; display:flex; flex-wrap:wrap; gap:5px; justify-content:center; z-index:6; max-width:calc(100% - 24px); }
+  #bar button { width:auto; margin:0; padding:4px 10px; font-size:12px; border-radius:999px; white-space:nowrap; }
+  #bar button[aria-pressed=true] { border-color:var(--primary); background:var(--accent-bg); }
+  #bar button[aria-pressed=false] { color:var(--muted); }
+  #bar .sep { width:1px; background:var(--border); margin:2px 3px; }
+  body.no-controls #controls, body.no-stats #stats, body.no-story #story, body.detail-open #stats { display:none; }
+  body.no-controls #story { left:12px; }
+  body.no-stats:not(.detail-open) #story { right:12px; }
+  #controls, #stats, #detail { top:var(--top, 58px); max-height:calc(100% - var(--top, 58px) - 12px); }
+  h2.sec { cursor:pointer; user-select:none; display:flex; justify-content:space-between; align-items:center; border-radius:4px; }
+  h2.sec:hover, h2.sec:focus-visible { color:var(--text); outline:none; }
+  h2.sec::after { content:'▾'; font-size:12px; }
+  h2.sec.closed::after { content:'▸'; }
+  .sec-hidden { display:none !important; }
+  #intro { position:fixed; inset:0; z-index:20; background:var(--backdrop); display:none; align-items:center; justify-content:center; padding:20px; }
+  #intro.open { display:flex; }
+  .intro-box { width:min(1180px,100%); height:min(900px,100%); background:var(--modal); border:1px solid var(--border); border-radius:14px; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 30px 80px rgba(0,0,0,.6); }
+  .intro-box header { display:flex; justify-content:space-between; gap:16px; align-items:flex-start; padding:18px 22px; border-bottom:1px solid var(--border); }
+  .intro-box header h1 { font-size:19px; line-height:1.3; }
+  #closeIntro { width:34px; text-align:center; margin:0; flex:none; }
+  .intro-body { display:flex; min-height:0; flex:1; }
+  #introToc { width:250px; flex:none; overflow:auto; padding:14px 10px; border-right:1px solid var(--border); }
+  #introToc a { display:block; padding:5px 10px; border-radius:6px; color:var(--muted); text-decoration:none; font-size:13px; }
+  #introToc a:hover, #introToc a:focus-visible, #introToc a.on { color:var(--text); background:var(--elev); outline:none; }
+  #introText { overflow:auto; padding:6px 30px 40px; flex:1; font-size:14px; line-height:1.65; scroll-behavior:smooth; }
+  #introText section { max-width:820px; padding-top:18px; }
+  #introText h2 { font-size:18px; text-transform:none; letter-spacing:0; color:var(--text); margin:14px 0 8px; padding-bottom:6px; border-bottom:1px solid var(--border); }
+  #introText h3 { font-size:14px; color:var(--primary); margin:16px 0 4px; }
+  #introText p { margin:8px 0; }
+  #introText ul, #introText ol { margin:6px 0; padding-left:22px; }
+  #introText li { margin:5px 0; }
+  #introText table { width:100%; border-collapse:collapse; margin:10px 0; font-size:13px; }
+  #introText th, #introText td { text-align:left; vertical-align:top; padding:7px 10px; border:1px solid var(--border); }
+  #introText th { background:var(--elev); color:var(--muted); font-weight:600; }
+  #introText code { font:12.5px ui-monospace,Menlo,monospace; color:var(--code); }
+  #introText button { width:auto; display:inline-block; margin:0 0 0 4px; padding:1px 9px; font-size:12px; border-radius:999px; color:var(--primary); }
+  .cards { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin:12px 0; }
+  .cards div { border:1px solid var(--border); border-radius:8px; padding:10px 12px; background:var(--sunken); }
+  .cards b { display:block; color:var(--primary); margin-bottom:3px; }
+  .cards span { font-size:13px; color:var(--muted); }
+  @media (max-width: 860px) { #introToc { display:none; } .cards { grid-template-columns:1fr; } #introText { padding:6px 16px 30px; } }
+  #err { position:fixed; inset:0; display:none; align-items:center; justify-content:center; text-align:center; padding:24px; }
+  @media (max-width: 980px) { #story, body.detail-open #story { left:12px; right:12px; } #stats { display:none; } #controls { width:250px; max-height:55%; } #detail { left:12px; width:auto; top:auto; bottom:12px; max-height:60%; } }
+
+  /* ---------- Review theo module ---------- */
+  .review { border-top:1px solid var(--border); margin-top:18px; padding-top:4px; }
+  .review textarea { width:100%; box-sizing:border-box; resize:vertical; min-height:84px; padding:8px 10px; border-radius:8px; border:1px solid var(--border); background:var(--sunken); color:var(--text); font:inherit; line-height:1.45; }
+  .review textarea:focus-visible { outline:2px solid var(--primary); outline-offset:1px; }
+  .review-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:8px; }
+  .review-actions button { width:auto; margin:0; }
+  #rvCopy, #rvOvCopy { border-color:var(--primary); color:var(--primary); }
+  #rvPath { font-size:11px; margin-top:6px; word-break:break-all; }
+  #chips button.has-review::after { content:""; display:inline-block; width:6px; height:6px; margin-left:6px; border-radius:50%; background:var(--warn); vertical-align:middle; }
+
+  /* ---------- Thu gọn trong bảng chi tiết, context của module ---------- */
+  #detail .fold { width:auto; margin:8px 0 0; padding:3px 10px; font-size:12px; }
+  #detail h2.sec { cursor:pointer; }
+  #ctxBody ul { margin:6px 0; padding-left:18px; }
+  #ctxBody code, #ctxMd { font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:11.5px; }
+  #ctxFull { margin-top:8px; }
+  #ctxFull summary { cursor:pointer; color:var(--primary); }
+  #ctxMd { white-space:pre-wrap; word-break:break-word; background:var(--sunken); border:1px solid var(--border); border-radius:8px; padding:10px; max-height:340px; overflow:auto; color:var(--text); }
+
+  /* ---------- Sửa trực tiếp bằng Claude (chỉ khi trang chạy trong Claude) ---------- */
+  #rvFix { border-color:var(--ok); color:var(--ok); font-weight:600; }
+  #rvProposal { border:1px solid var(--primary); border-radius:8px; padding:4px 12px 12px; margin-top:10px; background:var(--sunken); }
+  #rvProposal h3 { color:var(--primary); font-size:13px; margin:10px 0 2px; }
+  #rvPropBody h4 { margin:10px 0 2px; font-size:12px; color:var(--warn); text-transform:uppercase; letter-spacing:.04em; }
+  #rvPropBody ul { margin:4px 0; padding-left:18px; }
+  #rvPropBody p { margin:4px 0; }
+  #rvApply { border-color:var(--ok); color:var(--ok); font-weight:600; }
+  #rvCloud { margin-top:8px; }
+
+  /* ---------- Kéo dãn chiều rộng bảng chi tiết (và ô review bên trong) ---------- */
+  #dGrip { position:fixed; top:var(--top, 58px); bottom:12px; right:calc(var(--dw, 410px) + 8px); width:10px; z-index:6; cursor:ew-resize; display:none; touch-action:none; border-radius:5px; }
+  body.detail-open #dGrip { display:block; }
+  #dGrip::after { content:""; position:absolute; left:4px; top:50%; width:3px; height:44px; margin-top:-22px; border-radius:2px; background:var(--border); }
+  #dGrip:hover::after, #dGrip:focus-visible::after, #dGrip.drag::after { background:var(--primary); height:72px; margin-top:-36px; }
+  #dGrip:focus-visible { outline:2px solid var(--primary); }
+  body.resizing { user-select:none; cursor:ew-resize; }
+  @media (max-width: 980px) { #dGrip { display:none !important; } }
+
+  /* ---------- Đầu vào, đầu ra, ví dụ ---------- */
+  #detail dl.io { margin:6px 0; }
+  #detail dl.io dt { font-weight:600; color:var(--text); margin-top:8px; }
+  #detail dl.io dd { margin:2px 0 0 0; padding-left:10px; border-left:2px solid var(--border); color:var(--text); }
+  #detail .ex { border:1px solid var(--border); border-radius:8px; padding:8px 10px; margin:8px 0; background:var(--sunken); }
+  #detail .ex > b { display:block; margin-bottom:4px; }
+  #detail .exl { display:block; margin:8px 0 3px; font-size:11px; font-weight:600; letter-spacing:.05em; text-transform:uppercase; color:var(--primary); }
+  #detail .ex pre { margin:0; padding:8px 10px; border-radius:6px; border:1px solid var(--border); background:var(--bg, transparent); color:var(--code); font:12px/1.5 ui-monospace,Menlo,monospace; white-space:pre-wrap; overflow-wrap:anywhere; max-height:320px; overflow:auto; }
+  #introText .note { border-left:3px solid var(--warn); background:var(--sunken); padding:8px 12px; border-radius:0 6px 6px 0; margin:10px 0; }
+</style>
+</head>
+<body>
+<div id="err"><div><h1>Không tải được thư viện 3D</h1><p class="muted">File này cần kết nối Internet để tải three.js từ cdn.jsdelivr.net. Hãy kiểm tra mạng rồi mở lại.</p></div></div>
+
+<div id="bar" class="panel" role="toolbar" aria-label="Ẩn hiện các phần">
+  <button id="openIntro" title="Phím I" style="border-color:var(--primary);color:var(--primary)">Giới thiệu dự án</button>
+  <span class="sep"></span>
+  <button data-toggle="controls" aria-pressed="true" title="Phím 1">Điều khiển</button>
+  <button data-toggle="stats" aria-pressed="true" title="Phím 2">Chỉ số</button>
+  <button data-toggle="story" aria-pressed="true" title="Phím 3">Diễn giải</button>
+  <span class="sep"></span>
+  <button data-toggle="labels" aria-pressed="true" title="Phím 4">Nhãn</button>
+  <button data-toggle="particles" aria-pressed="true" title="Phím 5">Hạt</button>
+  <button data-toggle="grid" aria-pressed="true" title="Phím 6">Lưới nền</button>
+  <span class="sep"></span>
+  <button data-toggle="running" aria-pressed="true" title="Phím cách">Đang chạy</button>
+  <button id="themeBtn" title="Phím T">Giao diện: Tối</button>
+  <span class="sep"></span>
+  <button id="rvAll" title="Sao chép prompt gồm mọi ghi chú review, chia theo module">Review: 0</button>
+  <button id="hideAll" title="Phím H">Ẩn tất cả bảng</button>
+</div>
+
+<div id="controls" class="panel" role="region" aria-label="Điều khiển mô phỏng">
+  <h1>Blockbrain v1 (blocky) trên một cụm Kubernetes</h1>
+  <p class="muted">Đường đi của một request qua một cụm: Ingress → Tyk → Zitadel → phân giải tenant → pod blocky → MongoDB và PostgreSQL → LiteLLM. <b>Một cụm phục vụ rất nhiều tenant, không phải một.</b> Tính toán dùng chung, dữ liệu tách riêng. <b>blocky đang deprecated và được rút ruột dần sang các service riêng. Mọi con số dưới đây là giả định, chưa đo.</b></p>
+
+  <h2>Kịch bản</h2>
+  <div id="scenarios"></div>
+
+  <h2>Tải vào cụm</h2>
+  <label>Request mỗi giây (mọi tenant) <b id="vRps"></b></label>
+  <input id="rps" type="range" min="0" max="1000" step="1" aria-label="Request mỗi giây (mọi tenant)">
+  <label>Số tenant trên cụm <b data-val="tenants"></b></label>
+  <input type="range" data-param="tenants" min="1" max="1200" step="1" data-rebuild aria-label="Số tenant trên cụm">
+  <label>Tỉ lệ lưu lượng của một tenant ồn ào <b data-val="hot" data-unit="%"></b></label>
+  <input type="range" data-param="hot" min="0" max="90" step="1" aria-label="Tỉ lệ lưu lượng của một tenant ồn ào">
+
+  <h2>Ingress</h2>
+  <label>Trần request mỗi giây cho cả cụm <b data-val="rateLimit"></b></label>
+  <input type="range" data-param="rateLimit" min="100" max="6000" step="100" aria-label="Trần request mỗi giây cho cả cụm">
+  <h2>Tyk</h2>
+  <label>Quota mỗi tenant, đặt 0 để tắt <b data-val="quota"></b></label>
+  <input type="range" data-param="quota" min="0" max="1200" step="50" aria-label="Quota mỗi tenant">
+  <h2>Zitadel</h2>
+  <label>Tỉ lệ nhớ tạm kết quả nội soi <b data-val="authCache" data-unit="%"></b></label>
+  <input type="range" data-param="authCache" min="0" max="99" step="1" aria-label="Tỉ lệ nhớ tạm kết quả nội soi">
+  <h2>Pod blocky</h2>
+  <label>Số pod <b data-val="pods"></b></label>
+  <input type="range" data-param="pods" min="1" max="40" step="1" aria-label="Số pod blocky">
+  <label>Worker mỗi pod <b data-val="workers"></b></label>
+  <input type="range" data-param="workers" min="1" max="12" step="1" aria-label="Số worker mỗi pod">
+  <label>Tỉ lệ trả từ bộ nhớ tạm <b data-val="cacheHit" data-unit="%"></b></label>
+  <input type="range" data-param="cacheHit" min="0" max="80" step="1" aria-label="Tỉ lệ trả từ bộ nhớ tạm">
+  <label class="check"><input type="checkbox" data-param="auto"> Tự co giãn số pod theo tải</label>
+  <h2>MongoDB</h2>
+  <label>Kết nối trong pool, mỗi pod <b data-val="mongoPool"></b></label>
+  <input type="range" data-param="mongoPool" min="2" max="80" step="1" aria-label="Số kết nối trong pool Mongo mỗi pod">
+  <h2>PostgreSQL</h2>
+  <label>Kết nối trong pool, mỗi pod <b data-val="pgPool"></b></label>
+  <input type="range" data-param="pgPool" min="2" max="60" step="1" aria-label="Số kết nối trong pool Postgres mỗi pod">
+  <label>Tỉ lệ truy vấn là tìm kiếm vector <b data-val="vectorShare" data-unit="%"></b></label>
+  <input type="range" data-param="vectorShare" min="0" max="100" step="1" aria-label="Tỉ lệ truy vấn là tìm kiếm vector">
+  <h2>LiteLLM</h2>
+  <label>Tỉ lệ request cần gọi mô hình <b data-val="llmShare" data-unit="%"></b></label>
+  <input type="range" data-param="llmShare" min="0" max="100" step="1" aria-label="Tỉ lệ request cần gọi mô hình">
+  <label class="check"><input type="checkbox" data-param="litellmUp"> LiteLLM đang sống</label>
+  <h2>textract</h2>
+  <label>Tài liệu nạp mỗi phút <b data-val="uploads"></b></label>
+  <input type="range" data-param="uploads" min="0" max="600" step="2" aria-label="Số tài liệu nạp mỗi phút">
+  <h2>Alloy và Loki</h2>
+  <label>Dòng log mỗi request <b data-val="linesPerReq"></b></label>
+  <input type="range" data-param="linesPerReq" min="1" max="60" step="1" aria-label="Số dòng log mỗi request">
+
+  <button id="reset">Xóa hàng đợi và bộ đếm</button>
+
+  <h2>Giải thích từng phần</h2>
+  <p class="muted">Bấm vào một khối trong cảnh 3D, hoặc chọn ở đây:</p>
+  <div class="chips" id="chips"></div>
+  <p class="muted" style="margin-top:8px">Kéo chuột để xoay, cuộn để phóng to. Bấm vào tiêu đề từng mục để thu gọn. Phím tắt: I mở giới thiệu dự án, T đổi giao diện sáng tối, 1 đến 6 ẩn hiện, phím cách tạm dừng, H ẩn tất cả.</p>
+  <p class="muted"><a href="index.html" style="color:var(--primary)">← Danh sách mọi mô phỏng của repo</a></p>
+</div>
+<div id="stats" class="panel" role="region" aria-label="Chỉ số" aria-live="off">
+  <h2 style="margin-top:0">Toàn cụm (mỗi giây)</h2>
+  <div class="row"><span>Request vào</span><b id="sIn"></b></div>
+  <div class="row"><span>Trả về thành công</span><b id="sServed"></b></div>
+  <div class="row"><span>Bị chặn hoặc hỏng</span><b id="sFail"></b></div>
+  <div class="row"><span>Độ trễ xếp hàng</span><b id="sWait"></b></div>
+
+  <h2>Ingress</h2>
+  <div class="row"><span>Chặn vì vượt trần</span><b id="sBlocked"></b></div>
+  <h2>Tyk</h2>
+  <div class="row"><span>Chặn vì vượt quota tenant</span><b id="sQuota"></b></div>
+  <h2>Zitadel</h2>
+  <div class="row"><span>Loại vì token hỏng</span><b id="sUnauth"></b></div>
+  <div class="row"><span>Lượt nội soi thật</span><b id="sIntro"></b></div>
+  <h2>Tenant</h2>
+  <div class="row"><span>Tenant trên cụm</span><b id="sTenants"></b></div>
+  <div class="row"><span>Không phân giải được</span><b id="sMiss"></b></div>
+  <h2>Pod blocky</h2>
+  <div class="row"><span>Pod × worker</span><b id="sPods"></b></div>
+  <div class="row"><span>Sức xử lý</span><b id="sCap"></b></div>
+  <div class="row"><span>Mức sử dụng</span><b id="sUtil"></b></div>
+  <div class="row"><span>Trả từ bộ nhớ tạm</span><b id="sCached"></b></div>
+  <div class="bar"><i id="barPool"></i></div>
+  <h2>MongoDB</h2>
+  <div class="row"><span>Truy vấn mỗi giây</span><b id="sMongoQ"></b></div>
+  <div class="row"><span>Sức chứa pool</span><b id="sMongoCap"></b></div>
+  <div class="bar"><i id="barMongo"></i></div>
+  <h2>PostgreSQL</h2>
+  <div class="row"><span>Truy vấn quy đổi mỗi giây</span><b id="sPgQ"></b></div>
+  <div class="row"><span>Sức chứa pool</span><b id="sPgCap"></b></div>
+  <div class="bar"><i id="barPg"></i></div>
+  <h2>LiteLLM</h2>
+  <div class="row"><span>Lượt gọi mỗi giây</span><b id="sLlm"></b></div>
+  <h2>textract</h2>
+  <div class="row"><span>Tài liệu đang nạp</span><b id="sIngest"></b></div>
+  <h2>Alloy và Loki</h2>
+  <div class="row"><span>Dòng log mỗi giây</span><b id="sLog"></b></div>
+
+  <h2>Tổng từ lúc bắt đầu</h2>
+  <div class="row"><span>Đã phục vụ</span><b id="tServed"></b></div>
+  <div class="row"><span>Bị chặn hoặc hỏng</span><b id="tFail"></b></div>
+  <div class="row"><span>Lượt gọi LLM</span><b id="tLlm"></b></div>
+
+  <h2>Chú giải</h2>
+  <p class="legend muted"><span><i class="dot" style="background:#38bdf8"></i>request thường</span><span><i class="dot" style="background:#f97316"></i>có gọi LLM</span><span><i class="dot" style="background:#ef4444"></i>bị chặn hoặc hỏng</span><span><i class="dot" style="background:#a78bfa"></i>trả từ cache</span><span><i class="dot" style="background:#22c55e"></i>dòng log đi ra Alloy</span></p>
+  <p class="muted" id="scale"></p>
+</div>
+<aside id="detail" class="panel" role="dialog" aria-labelledby="dTitle" tabindex="-1">
+  <button id="closeDetail" aria-label="Đóng phần giải thích">✕</button>
+  <span class="tag" id="dTag"></span>
+  <h1 id="dTitle"></h1>
+  <button id="dFold" class="fold">Thu gọn tất cả</button>
+  <div id="dBody"></div>
+  <section class="review ctx" aria-label="Context của module">
+    <h2 data-sec="d:ctx">Context của module này</h2>
+    <div id="ctxBody"></div>
+    <details id="ctxFull"><summary>Xem toàn bộ CONTEXT.md</summary><pre id="ctxMd"></pre></details>
+  </section>
+  <section class="review" aria-labelledby="rvTitle">
+    <h2 id="rvTitle" data-sec="d:review">Review và prompt sửa module này</h2>
+    <p class="muted">Ghi điều cần sửa. Ghi chú tự lưu trong trình duyệt. Bấm “Sao chép prompt” rồi dán vào một phiên Claude đang mở thư mục dự án. Phiên đó chỉ sửa đúng thư mục của module này.</p>
+    <textarea id="rvText" data-review rows="5" aria-labelledby="rvTitle" placeholder="Ví dụ: thêm vấn đề “một tenant tải lên hàng loạt” và cách xử lý, sửa lại phần use case cho ngắn hơn…"></textarea>
+    <label class="check"><input type="checkbox" id="rvFull"> Kèm toàn bộ CONTEXT.md trong prompt (dùng khi phiên Claude không đọc được file dự án)</label>
+    <div class="review-actions">
+      <button id="rvFix" hidden>Sửa ngay bằng Claude</button>
+      <button id="rvStop" hidden>Dừng</button>
+      <button id="rvCopy" data-review-copy>Sao chép prompt</button>
+      <button id="rvClear">Xóa ghi chú</button>
+      <span id="rvStatus" class="muted" role="status"></span>
+    </div>
+    <p class="muted" id="rvCloud" role="status" hidden></p>
+    <div id="rvProposal" hidden>
+      <h3>Đề xuất của Claude</h3>
+      <p class="muted" id="rvPropNote"></p>
+      <div id="rvPropBody"></div>
+      <div class="review-actions">
+        <button id="rvApply">Áp dụng</button>
+        <button id="rvDiscard">Bỏ đề xuất</button>
+      </div>
+    </div>
+    <div class="review-actions"><button id="rvRestore" hidden>Khôi phục nội dung gốc của module</button></div>
+    <p class="muted" id="rvPath"></p>
+  </section>
+</aside>
+<div id="dGrip" role="separator" aria-orientation="vertical" aria-label="Kéo để đổi chiều rộng bảng chi tiết" tabindex="0" title="Kéo để đổi chiều rộng. Bấm đúp để về mặc định. Phím ← → cũng dùng được."></div>
+<div id="intro" role="dialog" aria-modal="true" aria-labelledby="introTitle" tabindex="-1">
+  <div class="intro-box">
+    <header>
+      <div>
+        <h1 id="introTitle">Blockbrain v1 (blocky) trên một cụm Kubernetes: kiến trúc hiện tại và các nút thắt</h1>
+        <p class="muted">Mô phỏng nội bộ · hệ thống đang chạy · Python FastAPI, MongoDB, PostgreSQL với pgvector, Redis, LiteLLM, Kubernetes</p>
+      </div>
+      <button id="closeIntro" aria-label="Đóng phần giới thiệu">✕</button>
+    </header>
+    <div class="intro-body">
+      <nav aria-label="Mục lục" id="introToc"></nav>
+      <article id="introText">
+
+        <section id="i-overview"><h2>Tổng quan</h2>
+          <p><b>blocky</b> là backend v1 của nền tảng chatbot doanh nghiệp gắn knowledge base. Người dùng của các công ty khách hàng tạo bot, nạp tài liệu, hỏi đáp và nhận câu trả lời có trích dẫn nguồn. Trang này mô phỏng đường đi của một request qua <b>một cụm Kubernetes</b>, để thấy nhanh kiến trúc hiện tại và các nút thắt của nó.</p>
+          <div class="note"><b>Trạng thái.</b> blocky <b>đang deprecated</b>. Logic của nó đang được tách dần sang các service riêng, và phần lớn domain hiện ở trạng thái chạy song song chứ chưa cắt hẳn. Đây là kiến trúc đang trên đường rút lui, không phải kiến trúc đích. <b>Mọi con số về lưu lượng, sức xử lý, kích thước pool và độ trễ trong trang này là giả định để minh họa, chưa đo.</b> Repo không chứa số đo nào về những thứ đó.</div>
+          <table>
+            <thead><tr><th>Câu hỏi</th><th>Trả lời</th></tr></thead>
+            <tbody>
+              <tr><td>Sản phẩm làm gì</td><td>Chatbot doanh nghiệp gắn knowledge base: tạo bot, nạp tài liệu, hỏi đáp có trích dẫn nguồn.</td></tr>
+              <tr><td>Tenant là ai</td><td>Công ty khách hàng. Một tổ chức trong Zitadel tương ứng một tenant.</td></tr>
+              <tr><td>Một cụm phục vụ bao nhiêu tenant</td><td><b>Rất nhiều, không phải một.</b> Xem mục kế tiếp.</td></tr>
+              <tr><td>Chạy ở đâu</td><td>Bốn cụm Kubernetes trên ba nền hạ tầng khác nhau.</td></tr>
+              <tr><td>Công nghệ chính</td><td>Python 3.11, FastAPI, MongoDB, PostgreSQL kèm vector, Redis, S3.</td></tr>
+            </tbody>
+          </table>
+        </section>
+        <section id="i-multitenancy"><h2>Một cụm phục vụ rất nhiều tenant, không phải một</h2>
+          <p>Đây là điều dễ hiểu nhầm nhất, và nó đổi hẳn cách đọc toàn bộ sơ đồ. Ranh giới của một cụm là <b>môi trường và chủ quyền dữ liệu</b>, không phải khách hàng.</p>
+          <p>Bên trong một cụm: <b>tính toán dùng chung, dữ liệu tách riêng.</b></p>
+          <table>
+            <thead><tr><th>Tầng</th><th>Cách tách tenant</th><th>Mạnh hay yếu</th></tr></thead>
+            <tbody>
+              <tr><td>Pod blocky</td><td><b>Không tách.</b> Mọi tenant dùng chung cùng tập pod và cùng hàng chờ.</td><td>Không có hàng rào nào</td></tr>
+              <tr><td>MongoDB</td><td>Mỗi tenant một <b>database</b> riêng trong cùng một cụm Mongo.</td><td>Mạnh: nhầm database thì không có dữ liệu để đọc</td></tr>
+              <tr><td>PostgreSQL</td><td>Mỗi tenant một <b>schema</b>, chung một database. Chọn schema bằng <code>SET LOCAL search_path</code> ở đầu mỗi giao dịch.</td><td>Yếu hơn: phụ thuộc kỷ luật mã, không có Row Level Security</td></tr>
+              <tr><td>Log</td><td>Mỗi dòng log tự động mang nhãn tenant.</td><td>Đủ để tra cứu</td></tr>
+            </tbody>
+          </table>
+          <p>Hai hệ quả đáng chú ý, và mô phỏng dựng ra đúng để thấy chúng:</p>
+          <ul>
+            <li><b>Hàng xóm ồn ào.</b> Một tenant nặng tải làm chậm mọi tenant khác, vì họ dùng chung pod. Hạ tầng không ngăn được. Lớp duy nhất trên đường đi phân biệt được tenant trước khi chạm vào pod là <button data-goto="tyk">quota ở Tyk</button>.</li>
+            <li><b>Cách ly Postgres là quy ước, không phải hàng rào.</b> Chính mã nguồn cảnh báo rằng lệnh đặt schema không có tác dụng ở chế độ autocommit. Sai một đường code là đọc nhầm dữ liệu của công ty khác. <button data-goto="postgres">Xem chi tiết</button></li>
+          </ul>
+        </section>
+        <section id="i-clusters"><h2>Bốn cụm, ba nền hạ tầng</h2>
+          <p>Kiến trúc bên trong bốn cụm giống nhau về hình dạng. Thứ khác nhau là quy mô, nhà cung cấp hạ tầng, công cụ chính sách mạng, và danh sách service có mặt.</p>
+          <table>
+            <thead><tr><th>Cụm</th><th>Hạ tầng</th><th>Chính sách mạng</th><th>Ghi chú</th></tr></thead>
+            <tbody>
+              <tr><td><code>prod</code></td><td>AWS</td><td>Cilium</td><td>Production chính</td></tr>
+              <tr><td><code>stackit</code></td><td>STACKIT</td><td><b>Calico</b></td><td>Production chủ quyền dữ liệu EU. Nhỏ hơn và <b>thiếu một số service</b></td></tr>
+              <tr><td><code>staging</code></td><td>AWS</td><td>Cilium</td><td>Môi trường QA</td></tr>
+              <tr><td><code>htz-dev</code></td><td>Hetzner</td><td>Cilium</td><td>Môi trường dev</td></tr>
+            </tbody>
+          </table>
+          <div class="note"><b>Quy mô.</b> Ước lượng gián tiếp khoảng <b>735 tenant trên prod</b> và <b>66 trên STACKIT</b>, tính đến cuối tháng 11 năm 2026. Con số này suy ra từ số team trong hệ thống quản lý mô hình, mỗi tenant một team, nên nó là <b>cận dưới chứ không phải số chính thức</b>, và đã cũ.</div>
+          <p>Việc có hai production trên hai nhà cung cấp khác nhau là điểm thường được hỏi nhất trong một cuộc audit: STACKIT là cloud Đức, dựng riêng cho yêu cầu chủ quyền dữ liệu EU. Nó không phải bản sao của prod, vài service đơn giản là không được triển khai ở đó, nên một số thao tác quản trị trả về lỗi.</p>
+        </section>
+        <section id="i-users"><h2>Ai gọi vào blocky</h2>
+          <p>blocky không phục vụ một giao diện duy nhất. Cùng một API được gọi từ nhiều mặt tiền, và phần lớn chúng <b>không cập nhật cùng lúc với backend</b>.</p>
+          <ul>
+            <li><b>v1-frontend</b>, web app Next.js, mặt tiền chính.</li>
+            <li><b>Web component nhúng</b>, chạy trong trang của chính khách hàng.</li>
+            <li><b>Bốn add-in Office</b> (Excel, Word, PowerPoint, Outlook), cài theo bản đã ghim nên bản cũ vẫn gọi mãi.</li>
+            <li><b>Ứng dụng di động</b>, đọc cả hai thế hệ luồng SSE.</li>
+          </ul>
+          <p>Hệ quả cho người sửa backend: đổi tên một sự kiện hay bỏ một trường không gây lỗi ồn ào, client chỉ lặng lẽ ngừng phản ứng. <button data-goto="client">Xem trên mô phỏng</button></p>
+        </section>
+        <section id="i-flow"><h2>Đường đi chung của một request</h2>
+          <ol>
+            <li><b>Người dùng</b> gửi request kèm bearer token. <button data-goto="client">Xem</button></li>
+            <li><b>Ingress</b> chặn phần vượt giới hạn tốc độ. Chặn ở đây rẻ nhất, chưa pod nào bị đánh thức. <button data-goto="ingress">Xem</button></li>
+            <li><b>Tyk</b> định tuyến, và là nơi duy nhất đặt được quota theo tenant. <button data-goto="tyk">Xem</button></li>
+            <li><b>Zitadel</b> kiểm token và trả về ngữ cảnh người dùng. <button data-goto="auth">Xem</button></li>
+            <li><b>Phân giải tenant</b> biến token thành tên database và tên schema. <button data-goto="tenant">Xem</button></li>
+            <li><b>Pod blocky</b> xử lý, dùng chung cho mọi tenant. <button data-goto="blocky">Xem</button></li>
+            <li><b>MongoDB</b> và <b>PostgreSQL</b> trả dữ liệu, mỗi tenant một database và một schema. <button data-goto="mongo">Mongo</button> <button data-goto="postgres">Postgres</button></li>
+            <li><b>LiteLLM</b> gọi mô hình, nếu request cần sinh câu trả lời. <button data-goto="litellm">Xem</button></li>
+          </ol>
+          <p>Hai luồng quan trọng nhất đi trên khung này được tách riêng ở hai mục ngay sau: tải tài liệu lên, và đặt một câu hỏi.</p>
+          <p>Hai nhánh chạy ngoài đường đi này: <button data-goto="textract">textract</button> nạp tài liệu bất đồng bộ, và <button data-goto="telemetry">Alloy và Loki</button> mang log ra khỏi cụm.</p>
+        </section>
+        <section id="i-flow-upload"><h2>Luồng 1: người dùng tải một tài liệu lên</h2>
+          <p class="muted">Trong repo không có thành phần nào tên là "AIE". Phần máy đọc tài liệu và trả lời câu hỏi nằm ở hai chỗ: <b>textract</b> (nạp tài liệu, chạy nền) và các chuỗi QA trong <b>blocky</b> (trả lời câu hỏi). Tên dưới đây là tên thật trong code.</p>
+          <ol>
+            <li><b>Trình duyệt gửi file</b> tới <code>POST /files/v2</code> của blocky, kèm tên knowledge base và thư mục. File lớn đi đường multipart: xin phiên tải, đẩy từng phần, rồi báo hoàn tất. <button data-goto="blocky">Xem blocky</button></li>
+            <li><b>blocky đẩy file lên S3 và trả lời ngay</b>. Nó chỉ tạo bản ghi tài liệu rồi trả về danh sách id với trạng thái "đã bắt đầu tải". Người dùng không phải chờ hết quá trình xử lý.</li>
+            <li><b>Job vào Redis</b>. Mỗi loại việc một hàng đợi riêng: tách chữ, quét prompt injection, nhúng vector, đồng bộ OneNote. <button data-goto="textract">Xem textract</button></li>
+            <li><b>Bộ chia lượt đứng trước các hàng đợi</b>. textract không cho job chạy thẳng: một bộ cân bằng trên Redis rút job từ hàng chờ của từng tenant và chỉ thả vào hàng chạy tối đa một số job nhất định. Đây là chỗ giữ cho một tenant tải lên năm trăm file không làm nghẽn mọi tenant khác.</li>
+            <li><b>Worker tách chữ</b>: đọc file, OCR khi trang là ảnh, cắt thành chunk, quét prompt injection.</li>
+            <li><b>Worker nhúng vector</b>: gọi model embedding qua LiteLLM, theo lô. <button data-goto="litellm">Xem LiteLLM</button></li>
+            <li><b>Ghi kết quả vào hai nơi</b>: phần chữ của từng chunk vào MongoDB của tenant, vector vào PostgreSQL pgvector trong schema của tenant (hoặc vào chỉ mục vector của Atlas, tùy cấu hình tenant). <button data-goto="mongo">Mongo</button> <button data-goto="postgres">Postgres</button></li>
+            <li><b>Trạng thái tài liệu chạy qua bốn mức</b>: PENDING, RUNNING, PROCESSED, EMBEDDING. Giao diện hỏi lại trạng thái này để vẽ thanh tiến trình.</li>
+          </ol>
+          <p>Hỏng thì sao: job không xử lý được rơi vào hàng đợi chết, job treo quá lâu bị một bộ theo dõi riêng nhặt ra. Cả hai đều chạy trong textract, không nằm trên đường đi của request.</p>
+          <p class="muted">Điểm cần nhớ: người dùng thấy "tải xong" từ bước 2, nhưng tài liệu chỉ trả lời được câu hỏi sau bước 7. Khoảng giữa hai mốc đó là nơi mọi khiếu nại "file của tôi không tìm thấy" sinh ra.</p>
+        </section>
+        <section id="i-flow-question"><h2>Luồng 2: người dùng đặt một câu hỏi</h2>
+          <p class="muted">Đường đi của một câu hỏi vào knowledge base, từ <code>POST /cortex/completions/v2/user-input</code> tới dòng chữ chạy ra màn hình. Câu trả lời đi về theo SSE, nên người dùng thấy từng chữ một chứ không chờ cả câu.</p>
+          <ol>
+            <li><b>Lấy lịch sử hội thoại</b> từ MongoDB của tenant và cắt cho vừa cửa sổ ngữ cảnh. <button data-goto="mongo">Xem Mongo</button></li>
+            <li><b>Viết lại câu hỏi</b>. Một lần gọi model biến "câu hỏi + lịch sử" thành một câu hỏi đứng được một mình, để bước tìm kiếm không phụ thuộc vào đại từ trong câu trước. Bước này có thử lại khi model trả về dạng sai. <button data-goto="litellm">Xem LiteLLM</button></li>
+            <li><b>Tìm song song, nhiều cách cùng lúc</b>:
+              <ul>
+                <li>tìm theo vector: nhúng câu hỏi thành vector rồi so trong pgvector hoặc Atlas,</li>
+                <li>tìm theo từ khóa: BM25, có bản tự viết cho những cụm PostgreSQL không cài được extension tìm kiếm,</li>
+                <li>tìm trong sự kiện SharePoint khi bot có bật,</li>
+                <li>gọi sang knowledge-service (v2) khi tenant được bật cờ.</li>
+              </ul>
+            </li>
+            <li><b>Gộp kết quả rồi xếp hạng lại</b> bằng FlashRank. Bước này chạy ngay trong pod blocky, không gọi model, nên không tốn tiền LLM nhưng tốn CPU của pod. <button data-goto="blocky">Xem blocky</button></li>
+            <li><b>Dựng ngữ cảnh và prompt</b> từ các chunk còn lại sau khi xếp hạng.</li>
+            <li><b>Gọi model sinh câu trả lời theo luồng</b>, đẩy từng token ra SSE cho trình duyệt.</li>
+            <li><b>Gắn trích dẫn và lưu lại</b>: ánh xạ đoạn trích về tài liệu nguồn, ghi tin nhắn vào MongoDB của tenant.</li>
+          </ol>
+          <p>Một câu hỏi đi qua LiteLLM ít nhất ba lần, không phải một: viết lại câu hỏi, nhúng câu hỏi thành vector, sinh câu trả lời. Đó là lý do LiteLLM chậm thì cả phòng chat chậm theo, dù database vẫn khỏe. <button data-goto="litellm">Xem LiteLLM</button></p>
+          <p class="muted">Lưu ý về phạm vi: đây là đường chat cổ điển của blocky. Các lượt chat của add-in Office và của agent đi sang mastra-operators, không qua chuỗi này. Mô phỏng này chỉ vẽ phần blocky.</p>
+        </section>
+        <section id="i-stack"><h2>Công nghệ và lý do chọn</h2>
+          <table>
+            <thead><tr><th>Thành phần</th><th>Công nghệ</th><th>Vì sao</th></tr></thead>
+            <tbody>
+              <tr><td>Ứng dụng</td><td>Python 3.11, FastAPI</td><td>Chọn từ đầu dự án. Hiện là monolith nên không tách scale được từng phần.</td></tr>
+              <tr><td>Dữ liệu nghiệp vụ</td><td>MongoDB</td><td>Mỗi tenant một database cho cách ly mạnh và dễ dọn khi tenant rời đi.</td></tr>
+              <tr><td>Tìm kiếm</td><td>PostgreSQL kèm vector và tìm kiếm toàn văn</td><td>Giữ tìm theo ý nghĩa và tìm theo từ khóa trong cùng một nơi, không phải dựng thêm hệ thống tìm kiếm riêng.</td></tr>
+              <tr><td>Hàng đợi nạp tài liệu</td><td>Redis</td><td>Đã có sẵn, đủ cho khối lượng công việc nạp tài liệu.</td></tr>
+              <tr><td>Định danh</td><td>Zitadel</td><td>Đặt ngoài ứng dụng để nhiều mặt tiền dùng chung một lần đăng nhập.</td></tr>
+              <tr><td>Cổng vào</td><td>Tyk</td><td>Chỗ duy nhất biết tenant trước khi request chạm vào pod.</td></tr>
+              <tr><td>LLM</td><td>LiteLLM proxy</td><td>Cửa duy nhất để quy được chi phí về từng tenant. Đánh đổi là một điểm hỏng đơn lẻ.</td></tr>
+              <tr><td>Log</td><td>Alloy, Loki, Grafana</td><td>Loki chỉ đánh chỉ mục nhãn nên rẻ hơn hẳn ở khối lượng này.</td></tr>
+            </tbody>
+          </table>
+        </section>
+        <section id="i-data"><h2>Dữ liệu nằm ở đâu</h2>
+          <table>
+            <thead><tr><th>Kho</th><th>Giữ gì</th><th>Tách tenant bằng</th></tr></thead>
+            <tbody>
+              <tr><td>MongoDB, database của tenant</td><td>Hội thoại, bot, ghi chú, cấu hình, người dùng</td><td>Một database mỗi tenant</td></tr>
+              <tr><td>MongoDB, database <code>master</code></td><td>Sổ đăng ký tenant và dữ liệu dùng chung</td><td>Không tách, đây là nơi tra ra tenant</td></tr>
+              <tr><td>PostgreSQL</td><td>Đoạn văn, vector, chỉ mục tìm kiếm</td><td>Một schema mỗi tenant</td></tr>
+              <tr><td>Redis</td><td>Hàng đợi nạp tài liệu</td><td>Không tách, dùng chung</td></tr>
+              <tr><td>S3</td><td>File gốc người dùng tải lên</td><td>Theo đường dẫn có tên tenant</td></tr>
+            </tbody>
+          </table>
+          <div class="note"><b>Dữ liệu cá nhân trong log.</b> Mọi dòng log của blocky tự động mang <code>tenant</code>, <code>user_id</code> và <b><code>user_email</code></b>. Địa chỉ email là dữ liệu cá nhân, và nó đang nằm trong mọi dòng log gửi ra Loki. Trong một cuộc audit đây là một phát hiện, không phải một tiện ích. <button data-goto="telemetry">Xem chi tiết</button></div>
+        </section>
+        <section id="i-scale"><h2>Mở rộng và chịu lỗi</h2>
+          <p>Mỗi tầng hỏng theo một kiểu khác nhau. Thử từng kịch bản ở bảng điều khiển để thấy.</p>
+          <table>
+            <thead><tr><th>Nút thắt</th><th>Hỏng thế nào</th><th>Làm gì</th></tr></thead>
+            <tbody>
+              <tr><td>Hàng xóm ồn ào</td><td>Một tenant chiếm phần lớn sức xử lý, mọi tenant khác chậm theo dù không làm gì.</td><td>Bật quota theo tenant ở Tyk. Giới hạn ở ingress không giúp được vì nó tính theo địa chỉ IP.</td></tr>
+              <tr><td>Pod blocky quá tải</td><td>Request xếp hàng rồi hỏng.</td><td>Tự co giãn hoặc thêm pod. Vì là monolith nên phải nhân cả khối, không tăng riêng phần đang bận được.</td></tr>
+              <tr><td>Pool kết nối cạn</td><td>Pool dùng chung nên mọi tenant cùng chờ.</td><td>Tăng pool, đặt trần thời gian truy vấn, tìm truy vấn thiếu chỉ mục.</td></tr>
+              <tr><td>Tìm kiếm vector dồn dập</td><td>Truy vấn vector nặng hơn nhiều lần nên chiếm hết sức chứa Postgres.</td><td>Giới hạn số truy vấn vector đồng thời, nhớ tạm kết quả hay lặp lại.</td></tr>
+              <tr><td>LiteLLM chết</td><td>Mọi tính năng AI chết. Phần còn lại của sản phẩm vẫn sống.</td><td>Chạy nhiều bản sao, có chuỗi dự phòng, và để giao diện vẫn mở được khi phần AI hỏng.</td></tr>
+            </tbody>
+          </table>
+        </section>
+        <section id="i-ops"><h2>Triển khai và giám sát</h2>
+          <ul>
+            <li>Triển khai bằng Helm và ArgoCD, cấu hình nằm ở một repo hạ tầng riêng, không nằm trong repo mã nguồn.</li>
+            <li>Mỗi môi trường có cấu hình riêng. Chính sách mạng viết bằng Cilium ở AWS và Hetzner, bằng Calico ở STACKIT, nên sửa phải sửa cả hai dạng.</li>
+            <li>Bí mật lấy từ Infisical. Cờ tính năng lấy từ Unleash, đánh giá theo tenant và theo vai trò.</li>
+            <li>Log đi stdout, qua Alloy, vào Loki, xem trên Grafana. <b>Có hai Grafana riêng</b>, một cho môi trường dev, một cho production, để tách quyền đọc.</li>
+            <li>Traces đi cùng một agent Alloy rồi sang Tempo, nên không phải dựng đường riêng.</li>
+          </ul>
+          <div class="note"><b>Hỏi nhầm Grafana là lỗi hay gặp.</b> Log production đã chuyển sang Grafana riêng. Truy vấn ở Grafana cũ trả về <b>rỗng mà không báo lỗi</b>, trông y hệt như thật sự không có log.</div>
+        </section>
+        <section id="i-status"><h2>Hiện trạng: blocky đang được rút ruột</h2>
+          <p>blocky là monolith v1 và đã được đánh dấu deprecated. Logic đang chuyển dần sang các service riêng theo từng domain. Phần lớn domain ở trạng thái <b>chạy song song</b>: cả blocky lẫn service mới cùng tồn tại, thường sau một cờ tính năng, và chỉ một phần lưu lượng đã cắt sang.</p>
+          <table>
+            <thead><tr><th>Domain</th><th>Service tiếp quản</th><th>Trạng thái</th></tr></thead>
+            <tbody>
+              <tr><td>Hồ sơ tenant</td><td><code>tenants</code></td><td>Một phần</td></tr>
+              <tr><td>Nhóm, vai trò, quyền</td><td><code>access</code></td><td>Một phần</td></tr>
+              <tr><td>Chat và hội thoại</td><td><code>mastra-operators</code></td><td>Một phần, hai thế hệ luồng cũ vẫn sống</td></tr>
+              <tr><td>Nạp tài liệu và knowledge graph</td><td><code>knowledge-service</code></td><td>Một phần, phần tìm kiếm cố ý giữ lại ở blocky</td></tr>
+              <tr><td>Phục vụ file và ảnh</td><td><code>media-server</code></td><td>Một phần, auth khóa API vẫn gọi ngược về blocky</td></tr>
+              <tr><td>Xác thực bằng khóa <code>sk-</code></td><td>chưa có</td><td>Chưa di cư</td></tr>
+              <tr><td>Thanh toán, thông báo, sinh ảnh, giọng nói</td><td>chưa có</td><td>Chưa di cư</td></tr>
+            </tbody>
+          </table>
+          <p>Quy tắc hiện hành của repo: <b>không thêm tính năng mới vào blocky</b>, chỉ sửa lỗi nghiêm trọng. Việc mới thuộc về service riêng của domain đó.</p>
+        </section>
+        <section id="i-unknown"><h2>Những điều trang này chưa biết</h2>
+          <p>Nói rõ để không ai đọc nhầm mô phỏng thành số liệu thật.</p>
+          <ul>
+            <li><b>Không có số đo nào về lưu lượng.</b> Repo không chứa request mỗi giây, độ trễ p95, hay kích thước pool thật. Mọi hằng số trong mô hình là giả định, có ghi chú trong mã.</li>
+            <li><b>Số tenant là ước lượng gián tiếp</b> và đã cũ một tháng, suy ra từ số team trong hệ thống quản lý mô hình.</li>
+            <li><b>Số pod, số worker và cấu hình tự co giãn thật</b> nằm ở repo hạ tầng, không nằm trong repo mã nguồn.</li>
+            <li><b>Thời gian lưu log</b> chỉ tìm được cho một luồng cụ thể, không đại diện cho chính sách chung.</li>
+            <li><b>Sơ đồ này chỉ vẽ blocky và hạ tầng của nó.</b> Cùng cụm còn chạy khoảng hai mươi service của nền tảng v2, cố ý để ngoài cho dễ đọc.</li>
+          </ul>
+          <p>Muốn mô phỏng sát thực tế hơn thì cần số đo thật từ Grafana cho các tham số trên. Khi có, sửa giá trị mặc định trong <code>model.js</code> của từng module và bỏ ghi chú giả định.</p>
+        </section>
+        <section class="review" id="rvOverview" aria-labelledby="rvOvTitle">
+          <h2 id="rvOvTitle" data-nonumber>Review phần giới thiệu chung</h2>
+          <p class="muted">Ghi điều cần sửa trong phần giới thiệu (thư mục <code>systems/v1-blocky/modules/00-overview/</code>), rồi sao chép prompt và dán vào một phiên Claude.</p>
+          <textarea id="rvOvText" rows="4" aria-labelledby="rvOvTitle" placeholder="Ví dụ: mục Luồng 2 cần nói rõ hơn chỗ xếp hạng lại, mục Quy mô viết ngắn lại…"></textarea>
+          <div class="review-actions">
+            <button id="rvOvCopy">Sao chép prompt</button>
+            <span id="rvOvStatus" class="muted" role="status"></span>
+          </div>
+          <p class="muted" id="rvOvCloud" hidden></p>
+        </section>
+      </article>
+    </div>
+  </div>
+</div>
+
+<div id="story" class="panel" role="status" aria-live="polite">
+  <h2 style="margin-top:0">Chuyện gì đang xảy ra</h2>
+  <div id="storyText"></div>
+</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script>window.addEventListener('error', function (e) { if (e.target && e.target.tagName === 'SCRIPT') document.getElementById('err').style.display = 'flex'; }, true);</script>
+<script type="module">
+// ── kit/js/0-imports.js ──
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ── systems/v1-blocky/system.js ──
+/* ======================================================================
+   HỆ THỐNG: Blockbrain v1 (blocky) trên một cụm Kubernetes
+   File này là phần RIÊNG của hệ thống. Kit (docs/simulation/kit/) đọc nó qua SYS
+   và không biết gì về blocky.
+
+   MỌI CON SỐ LÀ GIẢ ĐỊNH. Repo không chứa số đo throughput, độ trễ hay kích thước pool.
+   ====================================================================== */
+const SYS = {
+  key: 'v1-blocky',
+  group: 'Nền tảng phiên bản 1',
+  title: 'Blockbrain v1 (blocky) trên một cụm Kubernetes',
+  subject: 'backend v1 của nền tảng chatbot doanh nghiệp gắn knowledge base, chạy nhiều tenant trên một cụm Kubernetes',
+  stackLine: 'FastAPI, MongoDB, PostgreSQL, LiteLLM',
+  introTitle: 'Blockbrain v1 (blocky) trên một cụm Kubernetes: kiến trúc hiện tại và các nút thắt',
+  statusNote: 'blocky là hệ thống v1 đang được rút ruột dần sang các service riêng. Mọi con số ở đây là giả định, không phải số đo.',
+  order: ['client', 'ingress', 'tyk', 'auth', 'tenant', 'blocky', 'mongo', 'postgres', 'litellm', 'textract', 'telemetry'],
+  params: { rps: 400, tenants: 735, hot: 0 },
+  rpsMax: 50000,
+  camera: { pos: [-6, 96, 172], target: [-6, 2, 0] },
+  x: { client: -88, ingress: -70, tyk: -56, auth: -42, tenant: -28, blocky: -6, mongo: 22, pg: 42, llm: 64, tex: -28, tel: 10 },
+  lanes: { max: 8, hot: true, countOf: () => P.tenants, barX: () => X.blocky },
+  // Trường riêng của dòng chảy f, ngoài các trường chung kit đã đặt.
+  flow: () => ({ unauth: 0, tenantMiss: 0, cached: 0, hotShare: 0, llmFail: 0, ingest: 0, logLines: 0, mongoQ: 0, pgQ: 0, cap: 0 }),
+  scaleText: (r) => `Mỗi hạt ≈ ${fmt(Math.max(1, P.rps / spawnRate()))} request. Vẽ ${V} làn đại diện cho ${nf.format(P.tenants)} tenant; làn ngoài cùng là tenant ồn ào.`,
+  defaultStory: (r) => `<p><b class="ok">Cụm theo kịp tải.</b> ${fmt(r.inn)} request/giây từ ${nf.format(P.tenants)} tenant dùng chung ${r.pods} pod blocky. ${fmt(r.cached)}/giây trả từ cache, phần còn lại xuống Mongo (một database mỗi tenant) và Postgres (một schema mỗi tenant). Độ trễ xếp hàng: ${fmtWait(r.wait)}.</p>`,
+  text: {
+    LEAD: 'Đường đi của một request qua một cụm: Ingress → Tyk → Zitadel → phân giải tenant → pod blocky → MongoDB và PostgreSQL → LiteLLM. <b>Một cụm phục vụ rất nhiều tenant, không phải một.</b> Tính toán dùng chung, dữ liệu tách riêng. <b>blocky đang deprecated và được rút ruột dần sang các service riêng. Mọi con số dưới đây là giả định, chưa đo.</b>',
+    LOAD_TITLE: 'Tải vào cụm',
+    LOAD_LABEL: 'Request mỗi giây (mọi tenant)',
+    STATS_TITLE: 'Toàn cụm (mỗi giây)',
+    IN_LABEL: 'Request vào',
+    INTRO_SUB: 'Mô phỏng nội bộ · hệ thống đang chạy · Python FastAPI, MongoDB, PostgreSQL với pgvector, Redis, LiteLLM, Kubernetes',
+    LEGEND: '<span><i class="dot" style="background:#38bdf8"></i>request thường</span><span><i class="dot" style="background:#f97316"></i>có gọi LLM</span><span><i class="dot" style="background:#ef4444"></i>bị chặn hoặc hỏng</span><span><i class="dot" style="background:#a78bfa"></i>trả từ cache</span><span><i class="dot" style="background:#22c55e"></i>dòng log đi ra Alloy</span>',
+  },
+  rules: [
+    'Chỉ sửa trong thư mục của module. Cần sửa kit/, systems/v1-blocky/system.js, build.mjs hoặc module khác thì dừng lại, nói rõ lý do, chờ đồng ý.',
+    'Không sửa trực tiếp docs/simulation-3d/v1-blocky.html (file sinh ra). Sửa xong chạy: node docs/simulation/build.mjs --only v1-blocky',
+    'Mô phỏng này vẽ hệ thống ĐANG CHẠY: Kubernetes, Cloudflare, Tyk, Zitadel, blocky, MongoDB, PostgreSQL, Redis, LiteLLM, textract, Alloy, Loki, Grafana. Không thêm thành phần repo không có. Phần nào mới là đề xuất thì phải ghi rõ là đề xuất.',
+    'Mọi con số sức xử lý và lưu lượng là giả định. Không bịa benchmark hay sự cố. Dữ liệu ví dụ là giả lập. Không đưa secret, tên miền nội bộ hay dữ liệu thật của tenant vào file.',
+    'Mỗi số liệu và mỗi ví dụ phải nói rõ thuộc tenant nào. Không đưa user_email vào ví dụ. Dữ liệu của STACKIT không rời STACKIT.',
+    'Nội dung và giao diện viết bằng tiếng Việt. Màu dùng biến CSS để đúng ở cả giao diện sáng và tối. Không dùng gạch dài hay chấm phẩy làm dấu ngăn câu.',
+    'Không đổi tên hoặc bỏ trường của dòng chảy f mà module khác đang đọc nếu chưa hỏi.',
+  ],
+};
+// Tỉ lệ dùng chung giữa vài module của hệ thống này (giả định).
+const RATE = { unauth: 0.02, tenantMiss: 0.001 };
+// ── kit/js/1-state.js ──
+/* ======================================================================
+   TRẠNG THÁI DÙNG CHUNG VÀ CÁC ĐIỂM ĐĂNG KÝ (kit)
+   File này KHÔNG biết hệ thống nào đang được vẽ. Mọi thứ riêng của một hệ thống
+   nằm trong systems/<khóa>/system.js, đọc qua biến SYS.
+   Mỗi module trong modules/ tự đăng ký phần của mình vào các mảng dưới đây.
+
+   MỌI CON SỐ TRONG MỌI MÔ PHỎNG CỦA BỘ NÀY LÀ GIẢ ĐỊNH, KHÔNG PHẢI SỐ ĐO.
+   ====================================================================== */
+const P = { ...SYS.params };          // tham số điều khiển; module thêm bằng Object.assign(P, {...})
+const S = { r: {}, tot: { served: 0, blocked: 0, failed: 0, llm: 0 } };
+
+const STAGES = [];       // (f) => void   — một tầng của mô hình; chạy theo thứ tự thư mục modules/01-…, 02-…
+const RESETS = [];       // () => void    — xóa trạng thái riêng của khối khi đổi kịch bản
+const HUDS = [];         // (r) => void   — cập nhật các ô số liệu của khối
+const STORIES = [];      // (r) => [{ level: 'main' | 'note', html }]  — câu diễn giải của khối
+const THEME_HOOKS = [];  // (t) => void   — đổi màu vật thể 3D của khối khi đổi giao diện
+const SCENARIOS = [];
+const LANE_NODES = [];   // { key, title, sub, color, x: () => số, dx? } — khối đặt trên mỗi làn
+
+const INFO = {}, SHORT = {};      // nội dung giải thích; mỗi khối gán INFO.<khóa> và SHORT.<khóa>
+const MODULE_DIRS = {"overview":"00-overview","client":"01-client","ingress":"02-ingress","tyk":"03-tyk","auth":"04-auth","tenant":"05-tenant","blocky":"06-blocky","mongo":"07-mongo","postgres":"08-postgres","litellm":"09-litellm","textract":"10-textract","telemetry":"11-telemetry"};
+const MODULE_FILES = {"overview":["intro/010-overview.html","intro/020-multitenancy.html","intro/030-clusters.html","intro/040-users.html","intro/050-flow.html","intro/052-flow-upload.html","intro/054-flow-question.html","intro/060-stack.html","intro/070-data.html","intro/080-scale.html","intro/090-ops.html","intro/100-status.html","intro/110-unknown.html"],"client":["info.js","io.js","scene.js"],"ingress":["controls.html","info.js","io.js","model.js","scene.js","stats.html","ui.js"],"tyk":["controls.html","info.js","io.js","model.js","scene.js","stats.html","ui.js"],"auth":["controls.html","info.js","io.js","model.js","scene.js","stats.html","ui.js"],"tenant":["info.js","io.js","model.js","scene.js","stats.html","ui.js"],"blocky":["controls.html","info.js","io.js","model.js","scene.js","stats.html","ui.js"],"mongo":["controls.html","info.js","io.js","model.js","scene.js","stats.html","ui.js"],"postgres":["controls.html","info.js","io.js","model.js","scene.js","stats.html","ui.js"],"litellm":["controls.html","info.js","io.js","model.js","scene.js","stats.html","ui.js"],"textract":["controls.html","info.js","io.js","model.js","scene.js","stats.html","ui.js"],"telemetry":["controls.html","info.js","io.js","model.js","scene.js","stats.html","ui.js"]};
+const MODULE_PARAMS = {"overview":[],"client":[],"ingress":["rateLimit"],"tyk":["quota"],"auth":["authCache"],"tenant":[],"blocky":["pods","workers","cacheHit","auto"],"mongo":["mongoPool"],"postgres":["pgPool","vectorShare"],"litellm":["llmShare","litellmUp"],"textract":["uploads"],"telemetry":["linesPerReq"]};
+const CONTEXT_MD = "# CONTEXT: mô phỏng 3D \"Blockbrain v1 (blocky) trên một cụm Kubernetes\" (đọc trước khi sửa bất cứ thứ gì)\n\nTrang này mô phỏng đường đi của một request qua một cụm Kubernetes chạy blocky, backend v1 của\nnền tảng chatbot doanh nghiệp gắn knowledge base. Mục tiêu là hình dung nhanh kiến trúc hiện tại\nvà các nút thắt của nó.\n\nFile sinh ra là `docs/simulation-3d/v1-blocky.html`, **không sửa tay**. Sửa trong\n`docs/simulation/systems/v1-blocky/` rồi chạy:\n\n```\nnode docs/simulation/build.mjs --only v1-blocky   # build + kiểm tra tĩnh\nnode docs/simulation/verify.mjs v1-blocky         # mở bằng Chrome thật và kiểm tra\nnode docs/simulation/build.mjs --check            # chỉ kiểm tra, mọi trang\n```\n\nTrang này là một trong các hệ thống của bộ mô phỏng. Trang nền tảng là `docs/simulation-3d.html`,\nvà trang chủ liệt kê mọi hệ thống là `docs/simulation-3d/index.html`.\n\n## 0. Tên gọi\n\nDùng đúng tên trong repo, không đặt tên mới:\n\n- **Blockbrain** là tên sản phẩm. **blocky** là tên package backend v1 (`packages/blocky`).\n- **Không có thành phần nào tên là \"AIE\"**. Phần \"máy AI\" nằm ở hai chỗ khác nhau:\n  **textract** nạp tài liệu (bóc chữ, cắt đoạn, tạo vector), còn các chuỗi QA trong **blocky**\n  trả lời câu hỏi (viết lại câu hỏi, tìm, xếp hạng lại, sinh câu trả lời).\n- Hai luồng đó được viết chi tiết ở hai mục giới thiệu\n  `systems/v1-blocky/modules/00-overview/intro/052-flow-upload.html` và `054-flow-question.html`.\n- Văn bản người đọc không dùng gạch dài, gạch ngang dài hay dấu chấm phẩy làm dấu ngăn câu.\n  Thay bằng dấu hai chấm, dấu chấm, dấu phẩy hoặc ngoặc đơn.\n\n## 1. Hai điều phải giữ đúng trong mọi lần sửa\n\n**Một cụm phục vụ rất nhiều tenant, không phải một.** Ranh giới của cụm là môi trường và chủ quyền\ndữ liệu. Bên trong một cụm: pod blocky dùng chung cho mọi tenant, chỉ dữ liệu là tách riêng\n(Mongo một database mỗi tenant, Postgres một schema mỗi tenant). Đừng vẽ hay viết ngược lại.\n\n**Mọi con số là giả định.** Repo không chứa số đo nào về request mỗi giây, độ trễ, hay kích thước\npool. Mọi hằng số trong `model.js` phải có chú thích \"GIẢ ĐỊNH\". Chỉ được ghi là số đo khi người\ndùng cung cấp số thật kèm điều kiện đo.\n\n## 2. Cách làm việc: review trong trình duyệt, rồi sửa đúng một module\n\n1. Mở `docs/simulation-3d/v1-blocky.html`, bấm vào một khối, đọc bảng chi tiết.\n2. Ghi ghi chú vào ô review ở cuối bảng (tự lưu trong trình duyệt).\n3. Bấm \"Sao chép prompt\", dán vào một phiên AI mới.\n4. Phiên đó chỉ được sửa thư mục của module đó, rồi chạy lại build.\n\n## 3. Bản đồ module\n\nThứ tự thư mục quyết định thứ tự tầng của mô hình và chiều trái sang phải của cảnh 3D.\n\n| Thư mục | Khóa | Là gì |\n|---|---|---|\n| `01-client` | `client` | Người dùng và các mặt tiền gọi vào |\n| `02-ingress` | `ingress` | Cloudflare và Ingress controller, giới hạn tốc độ |\n| `03-tyk` | `tyk` | API gateway, quota theo tenant |\n| `04-auth` | `auth` | Zitadel, kiểm token và nội soi |\n| `05-tenant` | `tenant` | Phân giải tenant thành database và schema |\n| `06-blocky` | `blocky` | Pod blocky, monolith FastAPI dùng chung |\n| `07-mongo` | `mongo` | MongoDB, một database mỗi tenant |\n| `08-postgres` | `postgres` | PostgreSQL, một schema mỗi tenant, tìm kiếm vector |\n| `09-litellm` | `litellm` | LiteLLM, cửa duy nhất ra mọi LLM |\n| `10-textract` | `textract` | Nạp tài liệu, bất đồng bộ |\n| `11-telemetry` | `telemetry` | Alloy, Loki, Grafana |\n| `00-overview` | không có khóa | Chỉ chứa các mục giới thiệu |\n\n## 4. Mỗi file trong một module làm gì\n\n| File | Bắt buộc | Nội dung |\n|---|---|---|\n| `info.js` | có | `SHORT.\u003ckhóa>` và `INFO.\u003ckhóa>` với các trường `title`, `tag`, `role`, `how[]`, `use[]`, `issues[[tên, nguyên nhân, cách xử lý]]`, `stack`, `live(r)` |\n| `io.js` | có | `INFO.\u003ckhóa>.io` với `in`, `out`, `examples`. Thụt lề đúng hai dấu cách, build kiểm tra điều này |\n| `scene.js` | có | Khối 3D, gọi `box()`, `link()`, có thể đẩy vào `LANE_NODES` |\n| `model.js` | nếu cần | `Object.assign(P, {...})` khai tham số, `STAGES.push(...)` thêm một tầng |\n| `ui.js` | nếu cần | `HUDS.push(...)` cập nhật số liệu, `STORIES.push(...)` trả câu diễn giải |\n| `controls.html` | nếu cần | Thanh trượt và công tắc, chỉ cần `data-param`, không viết JS |\n| `stats.html` | nếu cần | Các dòng số liệu, `ui.js` của chính module điền giá trị |\n| `intro/NNN-id.html` | nếu cần | Một `\u003csection>` của bảng giới thiệu |\n\n## 5. Hợp đồng dòng chảy `f` giữa các module\n\nMỗi tầng nhận `f` và sửa nó. Thêm trường mới thì **phải ghi vào bảng này**.\n\n| Trường | Do tầng nào đặt | Nghĩa |\n|---|---|---|\n| `inn` | lõi | Request mỗi giây tới cụm |\n| `rest` | mọi tầng | Phần còn đi tiếp |\n| `blocked` | ingress, tyk | Bị chặn vì giới hạn tốc độ hoặc quota |\n| `quotaHit` | tyk | Phần bị quota tenant chặn |\n| `unauth` | auth | Token hỏng hoặc hết hạn |\n| `introspect` | auth | Lượt thật sự gọi sang Zitadel |\n| `tenantMiss` | tenant | Không phân giải được tenant |\n| `hotShare` | tenant | Phần lưu lượng của tenant ồn ào |\n| `pods`, `cap`, `util`, `overflow` | blocky | Số pod sau co giãn, sức xử lý, mức dùng, phần quá tải |\n| `cached` | blocky | Trả từ bộ nhớ tạm, không xuống database |\n| `db` | blocky | Phần thật sự xuống database, các tầng sau dùng |\n| `mongoQ`, `mongoCap`, `mongoOver` | mongo | Truy vấn, sức chứa pool, phần vượt |\n| `pgQ`, `pgCap`, `pgOver` | postgres | Như trên, truy vấn vector tính nặng gấp 5 |\n| `llm`, `llmFail` | litellm | Lượt gọi mô hình, và phần hỏng khi LiteLLM chết |\n| `ingest` | textract | Công việc nạp tài liệu mỗi giây |\n| `logLines` | telemetry | Dòng log mỗi giây |\n| `failed`, `wait` | nhiều tầng | Cộng dồn phần hỏng và độ trễ xếp hàng |\n| `served` | lõi | Đặt sau mọi tầng, bằng `rest` |\n\nLõi còn cho dùng: `P` (tham số), `S` (trạng thái, `S.laneQ` là mức chiếm chỗ từng làn tenant),\n`V` và `MAX_LANES` (số làn), `X` (tọa độ), `box()`, `link()`, `label()`, `fmt()`, `nf`, `cls()`,\n`setBar()`, `fmtWait()`, `cRed`, `cGreen`.\n\n## 6. Quy tắc nội dung\n\n- Không bịa benchmark, khách hàng hay sự cố. Dữ liệu ví dụ dùng tên miền `.example`.\n- Không đưa mật khẩu, khóa, tên miền nội bộ hay dữ liệu người dùng thật vào file.\n- Mỗi mục trong `issues` phải có nguyên nhân và cách xử lý làm được thật.\n- Không dùng dấu gạch ngang dài hay dấu chấm phẩy làm dấu ngăn trong câu tiếng Việt.\n- Viết câu ngắn, cụ thể.\n\n## 7. Đã chốt và còn mở\n\n**Đã chốt:** phạm vi chỉ blocky và hạ tầng của nó, không vẽ khoảng hai mươi service v2 chạy cùng\ncụm. Mọi số liệu là giả định.\n\n**Còn mở:** số đo thật từ Grafana cho request mỗi giây, số pod, kích thước pool, độ trễ p95. Khi\ncó, sửa giá trị mặc định trong `model.js` của từng module và bỏ chú thích giả định.\n\n## 8. Cấu trúc thư mục\n\n```\ndocs/simulation-3d/v1-blocky.html   file sinh ra, không sửa tay\ndocs/simulation/\n  build.mjs                         ghép và kiểm tra tĩnh\n  verify.mjs                        mở từng trang bằng Chrome thật\n  gen.mjs                           sinh thư mục systems/ từ specs/\n  kit/                              lõi và khung trang dùng chung cho mọi hệ thống\n  systems/v1-blocky/\n    CONTEXT.md                      file này\n    system.js                       khai báo hệ thống (tham số, camera, trục x)\n    scene.js, scenarios.js          khung cảnh chung và các kịch bản\n    controls.html, stats.html       phần điều khiển và bảng số\n    modules/NN-\u003ckhóa>/              mỗi thành phần một thư mục\n```\n\n`v1-blocky` là hệ thống duy nhất viết tay. Mọi hệ thống khác sinh ra từ `specs/\u003ckhóa>.mjs`,\nnên sửa trong `systems/` của chúng sẽ bị ghi đè.";
+const ORDER = SYS.order;
+
+function addScenario(key, label, values) { SCENARIOS.push({ key, label, values }); }
+
+function resetState() {
+  S.tot = { served: 0, blocked: 0, failed: 0, llm: 0 };
+  for (const fn of RESETS) fn();
+}
+
+// Một khung hình của mô hình. `f` là dòng chảy đi qua các tầng (hợp đồng giữa các module,
+// xem CONTEXT.md của hệ thống). Các trường chung do kit đặt:
+//   f.inn     đơn vị tải mỗi giây đi vào hệ thống
+//   f.rest    phần còn đi tiếp sau tầng trước
+//   f.blocked bị chặn trước khi vào xử lý
+//   f.failed  hỏng vì hết chỗ hoặc phụ thuộc chết
+//   f.served  xử lý xong, kit đặt sau mọi tầng
+//   f.wait    độ trễ xếp hàng, tính bằng giây
+// Các trường riêng của từng hệ thống do SYS.flow() khai báo.
+function step(dt) {
+  const f = { dt, inn: P.rps, rest: P.rps, blocked: 0, served: 0, failed: 0, wait: 0, llm: 0, ...SYS.flow() };
+  for (const stage of STAGES) stage(f);
+  f.served = Math.max(0, f.rest);
+  S.tot.served += f.served * dt;
+  S.tot.blocked += (f.blocked + (f.unauth || 0)) * dt;
+  S.tot.failed += f.failed * dt;
+  S.tot.llm += f.llm * dt;
+  S.r = f;
+}
+// ── kit/js/2-helpers.js ──
+/* ---------- Hàm tiện ích dùng chung (lõi) ---------- */
+const $ = (id) => document.getElementById(id);
+// Ô số liệu chỉ có ở một số hệ thống: dùng opt() để build biết đây là tùy chọn, không phải id thiếu.
+const opt = (id) => document.getElementById(id);
+const nf = new Intl.NumberFormat('vi-VN');
+const fmt = (n) => n >= 1e6 ? nf.format(+(n / 1e6).toFixed(2)) + ' triệu' : nf.format(Math.round(n));
+const fmtWait = (w) => w < 0.01 ? 'dưới 10 ms' : w < 1 ? Math.round(w * 1000) + ' ms' : w < 120 ? w.toFixed(1) + ' giây' : Math.round(w / 60) + ' phút';
+const escHtml = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const cls = (el, level) => { el.className = level; };
+// Thanh mức đầy: f từ 0 đến 1, tự đổi màu xanh → vàng → đỏ
+function setBar(id, f) {
+  const el = $(id); el.style.width = Math.min(100, f * 100) + '%';
+  el.style.background = f > 0.8 ? 'var(--bad)' : f > 0.3 ? 'var(--warn)' : 'var(--ok)';
+}
+// ── kit/js/3-scene-core.js ──
+/* ======================================================================
+   CẢNH 3D — KIT: renderer, camera, nhãn, box(), làn, động cơ hạt.
+   Không chứa gì riêng của một hệ thống: tọa độ lấy từ SYS.x, cách sinh hạt do
+   systems/<khóa>/scene.js định nghĩa bằng hàm spawnRequest().
+   ====================================================================== */
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ antialias: true }); }
+catch (e) { document.getElementById('err').style.display = 'flex'; document.querySelector('#err h1').textContent = 'Trình duyệt không hỗ trợ WebGL'; throw e; }
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b0f14);
+scene.fog = new THREE.Fog(0x0b0f14, 220, 460);
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 600);
+const CAM = SYS.camera || { pos: [-6, 96, 172], target: [-6, 2, 0] };
+camera.position.set(...CAM.pos);
+const orbit = new OrbitControls(camera, renderer.domElement);
+orbit.target.set(...CAM.target); orbit.enableDamping = true; orbit.maxDistance = 420; orbit.minDistance = 20;
+scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+const sun = new THREE.DirectionalLight(0xffffff, 1.1); sun.position.set(20, 60, 40); scene.add(sun);
+let grid = new THREE.GridHelper(240, 48, 0x1c2633, 0x141b24); grid.position.y = -6; scene.add(grid);
+
+const THEME = { dark: { bg: 0x0b0f14, grid1: 0x1c2633, grid2: 0x141b24, text: '#e6edf3', sub: '#8b98a8' },
+                light: { bg: 0xeef2f6, grid1: 0xb6c2d0, grid2: 0xd5dde6, text: '#0f1720', sub: '#3d4856' } };
+let theme = 'dark';
+function drawLabel(sp) {
+  const { text, sub } = sp.userData, c = sp.material.map.image, g = c.getContext('2d');
+  g.clearRect(0, 0, c.width, c.height);
+  const fit = (t, size, weight) => { do { g.font = `${weight} ${size}px system-ui,sans-serif`; size -= 2; } while (g.measureText(t).width > 496 && size > 14); };
+  g.textAlign = 'center';
+  fit(text, 40, 600); g.fillStyle = THEME[theme].text; g.fillText(text, 256, 50);
+  if (sub) { fit(sub, 26, 400); g.fillStyle = THEME[theme].sub; g.fillText(sub, 256, 92); }
+  sp.material.map.needsUpdate = true;
+}
+function label(text, sub) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 128;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, fog: false }));
+  sp.userData.text = text; sp.userData.sub = sub; drawLabel(sp);
+  sp.scale.set(26, 6.5, 1); return sp;
+}
+const clickable = [];
+let labelTier = 0;      // nhãn so le hai tầng, vì các khối đứng gần nhau
+const cGreen = new THREE.Color(0x22c55e), cRed = new THREE.Color(0xef4444);
+const pick = (obj, key) => { obj.userData.key = key; clickable.push(obj); return obj; };
+function box(key, name, sub, x, y, z, w, h, d, color) {
+  const m = pick(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color, transparent: true, opacity: 0.55, roughness: 0.5 })), key);
+  m.position.set(x, y, z); scene.add(m);
+  m.add(new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), new THREE.LineBasicMaterial({ color })));
+  const lift = (labelTier++ % 2) * 7;      // so le để nhãn của hai khối cạnh nhau không chồng
+  const l = pick(label(name, sub), key); l.position.set(x, y + h / 2 + 4 + lift, z); scene.add(l);
+  return m;
+}
+// Vị trí các thành phần theo trục X (trái → phải là chiều một đơn vị tải đi). Do hệ thống khai báo.
+const X = SYS.x;
+const link = (a, b) => { const g = new THREE.BufferGeometry().setFromPoints([a, b]); scene.add(new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0x334155 }))); };
+const v = (x, y, z) => new THREE.Vector3(x, y, z);
+
+/* ---------- Làn song song. Hệ thống nào không cần thì đặt SYS.lanes = null. ---------- */
+const LANES = SYS.lanes || null;                      // { max, countOf: () => số, barX: () => số, hot?: bool }
+const MAX_LANES = LANES ? LANES.max : 1;
+let V = MAX_LANES, laneZ = [0], laneGroup = new THREE.Group(); scene.add(laneGroup);
+let laneBars = [], laneClickable = [];
+const laneMat = new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.95 });
+S.laneQ = new Array(MAX_LANES).fill(0);
+function buildLanes() {
+  laneGroup.clear(); laneBars = []; laneClickable = [];
+  if (!LANES) { V = 1; laneZ = [0]; S.laneQ = [0]; return; }
+  V = Math.max(1, Math.min(MAX_LANES, LANES.countOf()));
+  laneZ = Array.from({ length: V }, (_, i) => (i - (V - 1) / 2) * 5.2);
+  for (let i = 0; i < V; i++) {
+    const z = laneZ[i];
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(1, 0.9, 3.6), new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.95 }));
+    bar.position.set(LANES.barX(), -9.5, z); laneGroup.add(bar); laneBars.push(bar);
+    for (const n of LANE_NODES) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(n.w || 3.4, n.h || 3.4, 5.2), new THREE.MeshStandardMaterial({ color: n.color, transparent: true, opacity: 0.5 }));
+      m.userData.key = n.key; laneClickable.push(m);
+      m.position.set(n.x() + (n.dx || 0), 0, z); laneGroup.add(m);
+    }
+  }
+  S.laneQ = new Array(MAX_LANES).fill(0);
+}
+function paintLanes() {
+  if (!LANES) return;
+  for (let i = 0; i < laneBars.length; i++) {
+    const fill = Math.min(1, S.laneQ[i] || 0);
+    const b = laneBars[i];
+    b.scale.x = Math.max(0.04, fill) * 16;
+    b.position.x = LANES.barX() - 8 + b.scale.x / 2;
+    b.material.color.set(fill > 0.8 ? 0xef4444 : fill > 0.35 ? 0xf59e0b : 0x22c55e);
+  }
+}
+// Làn nào cho một đơn vị tải: làn 0 là làn "ồn ào" nếu hệ thống có khái niệm đó.
+function pickLane() {
+  if (!LANES) return 0;
+  const hot = LANES.hot && Math.random() < (P.hot || 0) / 100;
+  return hot ? 0 : (V > 1 ? 1 + Math.floor(Math.random() * (V - 1)) : 0);
+}
+
+/* ---------- Hạt = một nhóm đơn vị tải đi qua hệ thống ---------- */
+const MAXP = 3500, COLORS = { ok: 0x38bdf8, llm: 0xf97316, rej: 0xef4444, cache: 0xa78bfa, write: 0x22c55e };
+const pMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.42, 8, 6), new THREE.MeshBasicMaterial(), MAXP);
+pMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); pMesh.frustumCulled = false; scene.add(pMesh);
+const parts = Array.from({ length: MAXP }, () => ({ alive: false, pts: null, seg: 0, pos: new THREE.Vector3(), lane: 0, queued: [] }));
+const dummy = new THREE.Object3D(), col = new THREE.Color();
+let cursor = 0;
+function spawn(pts, kind, lane, queued) {
+  for (let n = 0; n < MAXP; n++) {
+    const p = parts[cursor = (cursor + 1) % MAXP];
+    if (p.alive) continue;
+    p.alive = true; p.pts = pts; p.seg = 0; p.pos.copy(pts[0]); p.lane = lane || 0; p.queued = queued || [];
+    pMesh.setColorAt(cursor, col.set(COLORS[kind])); pMesh.instanceColor.needsUpdate = true;
+    return;
+  }
+}
+// Tỉ lệ một nhánh trong dòng chảy, dùng để quyết định số phận của một hạt.
+const share = (part, whole) => part / Math.max(1, whole);
+function moveParticles(dt) {
+  const base = 28;
+  for (let i = 0; i < MAXP; i++) {
+    const p = parts[i];
+    if (!p.alive) { dummy.position.set(0, -999, 0); dummy.updateMatrix(); pMesh.setMatrixAt(i, dummy.matrix); continue; }
+    let speed = base;
+    if (p.queued.includes(p.seg)) {          // đang trong tầng có hàng đợi: càng đầy càng chậm
+      const q = Math.min(1, S.laneQ[p.lane] || 0);
+      speed = base * Math.max(0.07, 1 - q * 0.95);
+    }
+    const target = p.pts[p.seg + 1], d = p.pos.distanceTo(target), stepLen = speed * dt;
+    if (stepLen >= d) { p.pos.copy(target); if (++p.seg >= p.pts.length - 1) p.alive = false; }
+    else p.pos.lerp(target, stepLen / d);
+    dummy.position.copy(p.pos); dummy.updateMatrix(); pMesh.setMatrixAt(i, dummy.matrix);
+  }
+  pMesh.instanceMatrix.needsUpdate = true;
+}
+// ── systems/v1-blocky/modules/02-ingress/model.js ──
+// Tầng mô hình: ingress chặn phần vượt giới hạn tốc độ. Chặn ở đây là chặn rẻ nhất.
+// GIẢ ĐỊNH: ngưỡng mặc định 2.000 request/giây cho cả cụm. Chưa có số đo thật.
+Object.assign(P, { rateLimit: 2000 });
+
+STAGES.push(function stageIngress(f) {
+  f.blocked = Math.max(0, f.rest - P.rateLimit);
+  f.rest -= f.blocked;
+});
+// ── systems/v1-blocky/modules/03-tyk/model.js ──
+// Tầng mô hình: quota theo tenant. Đặt 0 để tắt (mặc định, giống hiện trạng).
+// GIẢ ĐỊNH: quota áp cho tenant ồn ào trong mô phỏng. Chưa có quota thật nào được đo.
+Object.assign(P, { quota: 0 });
+
+STAGES.push(function stageTyk(f) {
+  f.quotaHit = 0;
+  if (P.quota > 0 && P.hot > 0) {
+    const hotRps = f.rest * P.hot / 100;
+    f.quotaHit = Math.max(0, hotRps - P.quota);
+    f.blocked += f.quotaHit;
+    f.rest -= f.quotaHit;
+  }
+});
+// ── systems/v1-blocky/modules/04-auth/model.js ──
+// Tầng mô hình: loại token hỏng, và đếm số lượt thật sự phải gọi sang Zitadel.
+// GIẢ ĐỊNH: 2% request mang token hỏng; nhớ tạm 85%. Chưa có số đo thật.
+Object.assign(P, { authCache: 85 });
+
+STAGES.push(function stageAuth(f) {
+  f.unauth = f.rest * RATE.unauth;
+  f.rest -= f.unauth;
+  f.introspect = f.rest * (1 - P.authCache / 100);
+});
+// ── systems/v1-blocky/modules/05-tenant/model.js ──
+// Tầng mô hình: gắn tenant cho từng request, và tính phần lưu lượng thuộc tenant ồn ào.
+// GIẢ ĐỊNH: 0,1% request không phân giải được tenant. Chưa có số đo thật.
+STAGES.push(function stageTenant(f) {
+  f.tenantMiss = f.rest * RATE.tenantMiss;
+  f.rest -= f.tenantMiss;
+  f.failed += f.tenantMiss;
+  f.hotShare = P.hot / 100;
+});
+// ── systems/v1-blocky/modules/06-blocky/model.js ──
+// Tầng mô hình: sức xử lý dùng chung, hàng chờ, bộ nhớ tạm, và mức chiếm chỗ theo từng làn tenant.
+// GIẢ ĐỊNH: mỗi worker xử lý khoảng 60 request/giây (phần lớn endpoint là đọc, nhiều cái trả từ cache). Repo không chứa số đo nào về việc này.
+Object.assign(P, { pods: 6, workers: 4, cacheHit: 25, auto: false });
+const PER_WORKER = 60;
+
+STAGES.push(function stageBlocky(f) {
+  const need = f.rest;
+  f.pods = P.auto ? Math.max(P.pods, Math.ceil(need / Math.max(1, P.workers * PER_WORKER))) : P.pods;
+  f.cap = f.pods * P.workers * PER_WORKER;
+  f.util = need / Math.max(1, f.cap);
+  f.overflow = Math.max(0, need - f.cap);
+  f.failed += f.overflow;
+  f.rest -= f.overflow;
+  f.wait += f.util > 0.7 ? Math.min(8, (f.util - 0.7) * 2.2) : 0.01;
+  f.cached = f.rest * P.cacheHit / 100;
+  f.db = f.rest - f.cached;
+
+  // Mức chiếm chỗ của từng làn tenant. Làn 0 là tenant ồn ào.
+  const share0 = (P.hot / 100) || (1 / V);
+  const shareOther = (1 - P.hot / 100) / Math.max(1, V - 1);
+  for (let i = 0; i < MAX_LANES; i++) S.laneQ[i] = Math.min(1, f.util * (i === 0 ? share0 : shareOther) * V);
+});
+
+RESETS.push(() => { for (let i = 0; i < MAX_LANES; i++) S.laneQ[i] = 0; });
+// ── systems/v1-blocky/modules/07-mongo/model.js ──
+// Tầng mô hình: pool kết nối Mongo dùng chung. Pool cạn thì mọi tenant cùng chờ.
+// GIẢ ĐỊNH: 1,6 truy vấn mỗi request, mỗi kết nối chịu khoảng 22 truy vấn/giây. Chưa có số đo thật.
+Object.assign(P, { mongoPool: 20 });
+const MONGO_QPR = 1.6, MONGO_PER_CONN = 22;
+
+STAGES.push(function stageMongo(f) {
+  f.mongoQ = f.db * MONGO_QPR;
+  f.mongoCap = f.pods * P.mongoPool * MONGO_PER_CONN;
+  f.mongoOver = Math.max(0, f.mongoQ - f.mongoCap);
+  if (f.mongoOver > 0) {
+    const lost = Math.min(f.rest, f.mongoOver / MONGO_QPR);
+    f.failed += lost; f.rest -= lost; f.db = Math.max(0, f.db - lost);
+    f.wait += Math.min(6, f.mongoOver / Math.max(1, f.mongoCap) * 2.5);
+  }
+});
+// ── systems/v1-blocky/modules/08-postgres/model.js ──
+// Tầng mô hình: pool Postgres, với truy vấn vector nặng hơn truy vấn thường nhiều lần.
+// GIẢ ĐỊNH: truy vấn vector nặng gấp 5 lần; mỗi kết nối chịu khoảng 30 truy vấn thường/giây. Chưa có số đo thật.
+Object.assign(P, { pgPool: 12, vectorShare: 20 });
+const PG_PER_CONN = 30, VECTOR_COST = 5;
+
+STAGES.push(function stagePostgres(f) {
+  const vec = f.db * P.vectorShare / 100;
+  f.pgQ = (f.db - vec) + vec * VECTOR_COST;
+  f.pgCap = f.pods * P.pgPool * PG_PER_CONN;
+  f.pgOver = Math.max(0, f.pgQ - f.pgCap);
+  if (f.pgOver > 0) {
+    const lost = Math.min(f.rest, f.pgOver / Math.max(1, VECTOR_COST));
+    f.failed += lost; f.rest -= lost; f.db = Math.max(0, f.db - lost);
+    f.wait += Math.min(6, f.pgOver / Math.max(1, f.pgCap) * 2.5);
+  }
+});
+// ── systems/v1-blocky/modules/09-litellm/model.js ──
+// Tầng mô hình: phần request cần tới LLM. Tắt công tắc để xem sự cố LiteLLM.
+// GIẢ ĐỊNH: 18% số request cần gọi mô hình. Chưa có số đo thật.
+Object.assign(P, { llmShare: 18, litellmUp: true });
+
+STAGES.push(function stageLitellm(f) {
+  const need = f.db * P.llmShare / 100;
+  if (P.litellmUp) { f.llm = need; f.llmFail = 0; }
+  else { f.llm = 0; f.llmFail = need; f.failed += need; f.rest = Math.max(0, f.rest - need); }
+});
+// ── systems/v1-blocky/modules/10-textract/model.js ──
+// Tầng mô hình: luồng nạp tài liệu, chạy song song chứ không nằm trên đường đi của request.
+// GIẢ ĐỊNH: mặc định 6 tài liệu mỗi phút trên cả cụm. Chưa có số đo thật.
+Object.assign(P, { uploads: 6 });
+
+STAGES.push(function stageTextract(f) {
+  f.ingest = P.uploads / 60;
+});
+// ── systems/v1-blocky/modules/11-telemetry/model.js ──
+// Tầng mô hình: số dòng log sinh ra. Không ảnh hưởng f.rest, vì log không nằm trên đường đi của request.
+// GIẢ ĐỊNH: mỗi request sinh khoảng 8 dòng log. Chưa có số đo thật.
+Object.assign(P, { linesPerReq: 8 });
+
+STAGES.push(function stageTelemetry(f) {
+  f.logLines = f.inn * P.linesPerReq;
+});
+// ── systems/v1-blocky/modules/01-client/scene.js ──
+// Khối 3D: nhóm client nằm ngoài cùng bên trái, đầu dòng chảy.
+box('client', 'Người dùng', 'web · widget · add-in · mobile', X.client, 0, 0, 3.4, 9, 40, 0x60a5fa);
+// ── systems/v1-blocky/modules/02-ingress/scene.js ──
+// Khối 3D: ingress ngay sau nhóm client.
+const ingressBox = box('ingress', 'Ingress', 'Cloudflare · giới hạn tốc độ', X.ingress, 0, 0, 3, 8, 38, 0x38bdf8);
+// ── systems/v1-blocky/modules/03-tyk/scene.js ──
+// Khối 3D: Tyk ngay sau ingress.
+const tykBox = box('tyk', 'Tyk', 'API gateway · quota theo tenant', X.tyk, 0, 0, 3, 8, 36, 0x818cf8);
+// ── systems/v1-blocky/modules/04-auth/scene.js ──
+// Khối 3D: Zitadel đứng ngoài đường chính, nối lên từ điểm kiểm token.
+const authBox = box('auth', 'Zitadel', 'kiểm token · nội soi', X.auth, 0, 0, 3, 8, 34, 0x34d399);
+box('auth', 'JWKS', 'kiểm chữ ký, không gọi mạng', X.auth, 17, -16, 7, 3.4, 6, 0x94a3b8);
+link(new THREE.Vector3(X.auth, 4, -12), new THREE.Vector3(X.auth, 15, -16));
+// ── systems/v1-blocky/modules/05-tenant/scene.js ──
+// Khối 3D: điểm phân giải tenant, và sổ đăng ký master.tenant đặt phía trên.
+const tenantBox = box('tenant', 'Phân giải tenant', 'token → database + schema', X.tenant, 0, 0, 3.2, 8, 34, 0xf472b6);
+box('tenant', 'master.tenant', 'sổ đăng ký mọi tenant', X.tenant, 17, 15, 9, 3.4, 6, 0x94a3b8);
+link(new THREE.Vector3(X.tenant, 4, 12), new THREE.Vector3(X.tenant, 15, 15));
+// ── systems/v1-blocky/modules/06-blocky/scene.js ──
+// Khối 3D: tập pod blocky dùng chung, đặt trên mọi làn tenant.
+const blockyBox = box('blocky', 'Pod blocky', 'FastAPI · dùng chung mọi tenant', X.blocky, 0, 0, 10, 10, 44, 0xfbbf24);
+// Không đẩy vào LANE_NODES: thanh mức chiếm chỗ của từng làn tenant do lõi vẽ ngay dưới khối này.
+// ── systems/v1-blocky/modules/07-mongo/scene.js ──
+// Khối 3D: MongoDB, vẽ kèm vài database tenant xếp chồng để thấy ý tưởng một tenant một database.
+const mongoBox = box('mongo', 'MongoDB', 'một database mỗi tenant', X.mongo, 0, 0, 7, 10, 40, 0x4ade80);
+box('mongo', 'master', 'sổ đăng ký tenant', X.mongo, 18, -17, 8, 3.2, 6, 0x94a3b8);
+link(new THREE.Vector3(X.mongo, 5, -14), new THREE.Vector3(X.mongo, 16, -17));
+// ── systems/v1-blocky/modules/08-postgres/scene.js ──
+// Khối 3D: PostgreSQL và lớp PgBouncer đứng trước nó.
+const pgBox = box('postgres', 'PostgreSQL', 'một schema mỗi tenant · vector', X.pg, 0, 0, 7, 10, 40, 0x22d3ee);
+box('postgres', 'PgBouncer', 'chế độ giao dịch', X.pg - 11, 14, 0, 6, 3.2, 10, 0x94a3b8);
+link(new THREE.Vector3(X.pg - 8, 12, 0), new THREE.Vector3(X.pg - 3, 5, 0));
+// ── systems/v1-blocky/modules/09-litellm/scene.js ──
+// Khối 3D: LiteLLM ở cuối đường, là cửa duy nhất đi ra ngoài.
+const llmBox = box('litellm', 'LiteLLM', 'cửa duy nhất ra mọi LLM', X.llm, 0, 0, 5, 10, 34, 0xf97316);
+box('litellm', 'Nhà cung cấp', 'OpenAI · Anthropic · Vertex', X.llm + 16, 16, 0, 10, 3.4, 12, 0x94a3b8);
+link(new THREE.Vector3(X.llm + 3, 5, 0), new THREE.Vector3(X.llm + 12, 14, 0));
+// ── systems/v1-blocky/modules/10-textract/scene.js ──
+// Khối 3D: textract nằm dưới đường chính, cho thấy nó là nhánh bất đồng bộ.
+const texBox = box('textract', 'textract', 'nạp tài liệu · bất đồng bộ', X.tex, -17, 22, 9, 5, 12, 0xa78bfa);
+link(new THREE.Vector3(X.tex, -13, 20), new THREE.Vector3(X.tex, -2, 14));
+// ── systems/v1-blocky/modules/11-telemetry/scene.js ──
+// Khối 3D: nhánh log chạy phía sau và thấp hơn đường chính, cho thấy nó tách khỏi dòng chảy của request.
+const alloyBox = box('telemetry', 'Alloy', 'một bản trên mỗi máy chủ', X.tel, -18, -30, 6, 4, 22, 0x22c55e);
+box('telemetry', 'Loki', 'chỉ mục nhãn · nén nội dung', X.tel + 26, -18, -30, 10, 4, 10, 0x94a3b8);
+box('telemetry', 'Grafana', 'hiển thị · cảnh báo · phân quyền', X.tel + 50, -18, -30, 11, 4, 10, 0x94a3b8);
+link(new THREE.Vector3(X.tel + 4, -18, -30), new THREE.Vector3(X.tel + 20, -18, -30));
+link(new THREE.Vector3(X.tel + 32, -18, -30), new THREE.Vector3(X.tel + 44, -18, -30));
+link(new THREE.Vector3(X.blocky, -5, 0), new THREE.Vector3(X.tel, -16, -28));
+// ── systems/v1-blocky/modules/01-client/info.js ──
+// Nội dung giải thích khi bấm vào module "client": tên ngắn (SHORT) và bảng chi tiết (INFO).
+SHORT.client = 'Người dùng';
+INFO.client = {
+  title: 'Người dùng và các mặt tiền gọi vào blocky', tag: 'Đang chạy · nhiều loại client',
+  role: 'blocky không chỉ phục vụ một giao diện. Cùng một API được gọi từ web app v1, từ web component nhúng trong trang của khách hàng, từ bốn add-in Office, và từ ứng dụng di động. Mỗi loại client giữ một hợp đồng riêng và không thể cập nhật cùng lúc với backend.',
+  how: [
+    'v1-frontend là web app Next.js, mặt tiền chính của sản phẩm.',
+    'Web component <code>&lt;blockbrain-main&gt;</code> chạy trong trang của chính khách hàng, gọi qua public-bot-gate.',
+    'Add-in Excel, Word, PowerPoint, Outlook gọi thẳng API và được cài theo bản đã ghim, nên một bản cũ vẫn gọi mãi.',
+    'Ứng dụng di động đọc cả hai thế hệ luồng SSE của blocky.',
+    'Mỗi request mang một bearer token của Zitadel và một tenant ngầm định theo tên miền.',
+    'Client không bao giờ tự chọn tenant: máy chủ suy ra từ token, client gửi gì cũng không được tin.',
+  ],
+  use: [
+    'Người dùng hỏi bot một câu và nhận câu trả lời có trích dẫn nguồn.',
+    'Nhân viên tải tài liệu lên knowledge base từ web app.',
+    'Khách hàng nhúng widget chat vào trang chủ của họ.',
+  ],
+  issues: [
+    ['Đổi tên một sự kiện SSE làm client ngoài repo đứng im', 'Client gắn một hàm xử lý cho mỗi tên sự kiện. Đổi tên thì không lỗi, nó chỉ ngừng phản ứng.', 'Phát tên mới song song tên cũ cho tới khi mọi client đã lên bản mới. Có bài kiểm tra hợp đồng giữ danh sách tên sự kiện.'],
+    ['Add-in đã ghim bản cũ vẫn gọi API theo cách cũ', 'Người quản trị cài theo đường dẫn phiên bản cố định, bản vá không tới được họ.', 'Chỉ thay đổi theo hướng cộng thêm. Trường mới để tùy chọn, không đổi nghĩa trường cũ.'],
+    ['Nhiều client cùng mở luồng SSE làm tốn kết nối', 'Mỗi tab mở một kết nối giữ lâu.', 'Đặt trần số kết nối mỗi người dùng, đóng luồng khi tab ẩn.'],
+  ],
+  stack: 'Next.js (v1-frontend), Lit web component, add-in Office, React Native, bearer token của Zitadel',
+  live: (r) => `${fmt(r.inn)} request/giây đang vào cụm từ ${nf.format(P.tenants)} tenant.${P.hot > 0 ? ` Trong đó ${P.hot}% đến từ một tenant duy nhất.` : ''}`,
+};
+// ── systems/v1-blocky/modules/02-ingress/info.js ──
+// Nội dung giải thích khi bấm vào module "ingress".
+SHORT.ingress = 'Ingress';
+INFO.ingress = {
+  title: 'Cloudflare và Ingress controller: cửa vào cụm', tag: 'Đang chạy · khác nhau theo cụm',
+  role: 'Mọi request từ Internet vào cụm đều qua đây trước. Đây là nơi chặn rẻ nhất: một request bị loại ở ingress không tốn một chút tài nguyên nào của blocky. Cấu hình khác nhau theo cụm, và đó là một nguồn bất ngờ.',
+  how: [
+    'Cloudflare đứng trước các host công khai, nhưng không phải host nào cũng được proxy.',
+    'Ingress controller trong cụm định tuyến theo tên miền của tenant về đúng service.',
+    'Giới hạn tốc độ đặt bằng annotation trên ingress, theo địa chỉ nguồn.',
+    'Chặn ở đây là chặn rẻ nhất: chưa chạm tới pod, chưa mở kết nối database.',
+    'Chính sách mạng trong cụm do Cilium lo ở AWS và Hetzner, do Calico lo ở STACKIT.',
+    'Giới hạn kích thước request của Cloudflare là 100 MB, từng là thứ duy nhất chặn các file quá lớn.',
+  ],
+  use: [
+    'Chặn một đợt quét tự động trước khi nó chạm vào blocky.',
+    'Định tuyến tên miền mới của một tenant vừa onboard.',
+    'Giảm tải khẩn cấp bằng cách siết giới hạn tốc độ.',
+  ],
+  issues: [
+    ['Host không được Cloudflare proxy nên không có lớp bảo vệ nào', 'Một số host công khai để ở chế độ không proxy, nên transform rule và WAF không chạy.', 'Rà lại danh sách host, bật proxy, hoặc chấp nhận và bù bằng header do chính service đặt.'],
+    ['Giới hạn tốc độ theo IP chặn nhầm cả văn phòng', 'Nhiều người dùng của một tenant đi chung một địa chỉ NAT.', 'Giới hạn theo tenant hoặc theo token thay vì theo IP, đặt ở Tyk chứ không ở ingress.'],
+    ['Hai cụm cấu hình khác nhau nên lỗi chỉ xuất hiện ở một nơi', 'Cilium và Calico viết chính sách khác cú pháp, dễ lệch khi sửa tay.', 'Sửa đồng thời mọi overlay môi trường trong một lần thay đổi, đừng sửa riêng cụm đang gặp lỗi.'],
+    ['Bỏ qua một giới hạn mà không biết nó đang bảo vệ gì', 'Giới hạn 100 MB bị coi là vật cản và bị đi vòng.', 'Trước khi nới một giới hạn, tìm xem phía sau nó cái gì đang được bảo vệ.'],
+  ],
+  stack: 'Cloudflare, Ingress controller trong Kubernetes, Cilium (AWS và Hetzner) hoặc Calico (STACKIT)',
+  live: (r) => `Giới hạn ${nf.format(P.rateLimit)} request/giây. Đang nhận ${fmt(r.inn)}/giây${r.blocked > 1 ? `, chặn ${fmt(r.blocked)}/giây vì vượt trần.` : ', chưa chạm trần.'}`,
+};
+// ── systems/v1-blocky/modules/03-tyk/info.js ──
+// Nội dung giải thích khi bấm vào module "tyk".
+SHORT.tyk = 'Tyk';
+INFO.tyk = {
+  title: 'Tyk: API gateway', tag: 'Đang chạy · nơi đặt quota theo tenant',
+  role: 'Tyk đứng giữa ingress và các service. Nó biết từng API là của service nào, nên đây là chỗ duy nhất trong đường đi có thể đặt giới hạn theo tenant thay vì theo địa chỉ IP. Trong mô phỏng này, bật quota là cách chữa đúng bệnh cho tình huống một tenant ồn ào.',
+  how: [
+    'Định nghĩa API được đồng bộ từ file đặc tả trong repo, không sửa tay trên giao diện.',
+    'Mỗi service backend là một API trong kho của Tyk, kèm đường dẫn và chính sách riêng.',
+    'Quota và giới hạn tốc độ đặt được theo khóa, nên tính được theo từng tenant.',
+    'Tyk biết tenant qua token, không qua địa chỉ nguồn, nên không chặn nhầm cả văn phòng.',
+    'Thêm service mới phải đăng ký ở cả Tyk lẫn bản đồ định tuyến của local gateway, nếu không nó vô hình.',
+    'Khi quota tắt, Tyk chỉ định tuyến chứ không bảo vệ gì.',
+  ],
+  use: [
+    'Đặt trần cho một tenant đang gây tải mà không ảnh hưởng tenant khác.',
+    'Thêm một service mới vào cổng vào chung.',
+    'Tạm khóa một API đang có sự cố mà không phải deploy lại service.',
+  ],
+  issues: [
+    ['Service mới không ai gọi được vì quên đăng ký', 'Tyk chỉ định tuyến những API có trong kho.', 'Đăng ký ở Tyk và ở bản đồ local gateway trong cùng một lần thay đổi.'],
+    ['Quota tắt nên một tenant làm chậm mọi tenant', 'Không ai đặt quota vì mặc định không có.', 'Bật quota theo tenant. Đây là lớp duy nhất phân biệt được tenant trước khi request chạm vào pod.'],
+    ['Quota đặt quá chặt làm tenant lớn bị 429 oan', 'Một con số áp cho mọi tenant bất kể quy mô.', 'Đặt quota theo gói dịch vụ của tenant, không dùng một con số chung.'],
+    ['Sửa tay trên giao diện Tyk rồi bị ghi đè', 'Đồng bộ từ repo sẽ ghi đè mọi thay đổi thủ công.', 'Luôn sửa trong file đặc tả rồi chạy đồng bộ.'],
+  ],
+  stack: 'Tyk Gateway, định nghĩa API đồng bộ từ repo, tyk-reconciler',
+  live: (r) => P.quota > 0 ? `Quota đang bật: ${nf.format(P.quota)} request/giây cho mỗi tenant.${r.quotaHit > 1 ? ` Đang chặn ${fmt(r.quotaHit)}/giây của tenant vượt mức.` : ''}` : 'Quota đang tắt. Tyk chỉ định tuyến, không giới hạn gì theo tenant.',
+};
+// ── systems/v1-blocky/modules/04-auth/info.js ──
+// Nội dung giải thích khi bấm vào module "auth".
+SHORT.auth = 'Zitadel';
+INFO.auth = {
+  title: 'Zitadel: xác thực và nội soi token', tag: 'Đang chạy · ngoài blocky',
+  role: 'Định danh không nằm trong blocky. Zitadel giữ người dùng, tổ chức và vai trò. Mỗi request mang một bearer token, và blocky phải biết token đó của ai. Đây cũng là lý do log đăng nhập không có trong log của blocky: việc đăng nhập xảy ra ở Zitadel.',
+  how: [
+    'Token dạng JWT được kiểm chữ ký bằng JWKS, nhanh và không cần gọi mạng.',
+    'JWT của Zitadel không có địa chỉ email, nên khi cần email phải gọi nội soi token qua HTTP.',
+    'Mỗi tổ chức trong Zitadel tương ứng một tenant.',
+    'Kết quả nội soi được nhớ tạm một lúc ngắn để không gọi Zitadel ở mọi request.',
+    'Khóa API dạng <code>sk-</code> đi một đường riêng, vẫn do blocky tự nội soi.',
+    'Token hỏng hoặc hết hạn bị loại ở đây, trước khi chạm vào dữ liệu của bất kỳ tenant nào.',
+  ],
+  use: [
+    'Đăng nhập một lần rồi dùng mọi mặt tiền.',
+    'Thu hồi quyền của một nhân viên vừa nghỉ việc.',
+    'Cấp khóa API cho tích hợp máy với máy.',
+  ],
+  issues: [
+    ['Zitadel chậm làm mọi request chậm theo', 'Nội soi token là một lượt gọi mạng đồng bộ nằm trên đường đi của request.', 'Nhớ tạm kết quả nội soi, và ưu tiên đường JWKS vốn không cần gọi mạng.'],
+    ['Nhớ tạm quá lâu làm việc thu hồi quyền bị trễ', 'Token đã bị thu hồi vẫn còn trong bộ nhớ tạm.', 'Giữ thời gian nhớ tạm ngắn. Đây là đánh đổi giữa tốc độ và độ trễ thu hồi, phải nói rõ con số.'],
+    ['Khóa sk- vẫn phải qua blocky dù mọi thứ khác đã chuyển đi', 'Đường nội soi khóa API chưa được di cư sang service mới.', 'Giữ nguyên cho tới khi có đường thay thế. Đây là một trong những thứ phải cắt trước khi tắt được blocky.'],
+    ['Thiếu email trong token làm code gọi nội soi ở chỗ không ngờ', 'Lập trình viên tưởng JWT có đủ thông tin.', 'Ghi rõ trong tài liệu rằng JWT không có email, và bọc việc lấy email vào một hàm duy nhất.'],
+  ],
+  stack: 'Zitadel, PyJWT và JWKS, nội soi token qua HTTP Basic',
+  live: (r) => `Loại ${fmt(r.unauth)} request/giây vì token hỏng hoặc hết hạn. Nhớ tạm ${P.authCache}%, nên còn ${fmt(r.introspect)}/giây thật sự gọi sang Zitadel.`,
+};
+// ── systems/v1-blocky/modules/05-tenant/info.js ──
+// Nội dung giải thích khi bấm vào module "tenant". Đây là khối quan trọng nhất của mô phỏng.
+SHORT.tenant = 'Phân giải tenant';
+INFO.tenant = {
+  title: 'Phân giải tenant: chỗ quyết định request đọc dữ liệu của ai', tag: 'Đang chạy · cách ly ở tầng ứng dụng',
+  role: 'Một cụm phục vụ rất nhiều tenant, không phải một. Pod blocky dùng chung cho mọi tenant, chỉ dữ liệu là tách riêng. Khối này là nơi mỗi request được gắn một tenant, và từ đó mọi truy vấn phía sau mới biết phải mở database nào và schema nào. Nếu khối này sai, request đọc nhầm dữ liệu của công ty khác.',
+  how: [
+    'Tenant suy ra từ token và tên miền, không bao giờ lấy từ nội dung request do client gửi.',
+    'Kết quả được đặt vào ngữ cảnh của request, sống đúng trong vòng đời request đó.',
+    'Mỗi truy vấn Mongo gọi lại ngữ cảnh để lấy tên database, rồi mới chọn database.',
+    'Mỗi giao dịch Postgres đặt <code>SET LOCAL search_path</code> về schema của tenant.',
+    'Sổ đăng ký tenant nằm trong database <code>master</code>, collection <code>tenant</code>.',
+    'Tên tenant cũng được gắn vào mọi dòng log, nên tra log theo tenant được ngay.',
+    'Đây là cách ly bằng quy ước trong mã, không phải hàng rào do hạ tầng dựng.',
+  ],
+  use: [
+    'Một request của công ty A chỉ nhìn thấy tài liệu của công ty A.',
+    'Onboard một tenant mới bằng cách tạo database và schema cho nó.',
+    'Tra log hoặc hóa đơn theo từng tenant.',
+  ],
+  issues: [
+    ['Cách ly phụ thuộc vào kỷ luật mã, không có hàng rào thật', 'Postgres dùng chung một database, tách bằng schema và <code>search_path</code>. Không có Row Level Security.', 'Bọc mọi truy cập dữ liệu sau một lớp duy nhất đã đặt sẵn ngữ cảnh. Về lâu dài, chuyển sang RLS để database tự chặn thay vì tin vào mã.'],
+    ['SET LOCAL không có tác dụng khi chạy ở chế độ autocommit', 'Chính mã nguồn đã cảnh báo điều này. Lệnh chỉ có hiệu lực trong một giao dịch.', 'Buộc mọi truy vấn có ngữ cảnh tenant phải nằm trong một giao dịch. Có bài kiểm tra chạy thử ở chế độ autocommit để bắt lỗi sớm.'],
+    ['Tác vụ nền không có ngữ cảnh request', 'Job chạy theo lịch không đi qua HTTP nên không có ngữ cảnh.', 'Job phải tự mang tên database trong dữ liệu công việc của nó, và lớp truy cập đọc từ đó.'],
+    ['Mỗi tenant một database làm số kết nối phình theo số tenant', 'Pool kết nối dùng chung nhưng mỗi database vẫn tốn tài nguyên riêng.', 'Theo dõi số database đang hoạt động, đặt trần số kết nối, và gộp tenant nhỏ nếu cần.'],
+    ['Không phân giải được tenant thì request không biết đi đâu', 'Tên miền chưa có trong sổ đăng ký, hoặc tổ chức trong token chưa được ánh xạ.', 'Trả lỗi rõ ràng thay vì rơi về một database mặc định. Rơi về mặc định là cách rò rỉ dữ liệu.'],
+  ],
+  stack: 'starlette-context giữ ngữ cảnh request, sổ đăng ký trong MongoDB <code>master.tenant</code>, schema Postgres tạo khi onboard',
+  live: (r) => `${nf.format(P.tenants)} tenant dùng chung ${P.pods} pod. ${fmt(r.rest)} request/giây đang được gắn tenant.${r.tenantMiss > 0.5 ? ` ${fmt(r.tenantMiss)}/giây không phân giải được.` : ''}`,
+};
+// ── systems/v1-blocky/modules/06-blocky/info.js ──
+// Nội dung giải thích khi bấm vào module "blocky".
+SHORT.blocky = 'Pod blocky';
+INFO.blocky = {
+  title: 'blocky: monolith FastAPI, dùng chung cho mọi tenant', tag: 'Đang chạy · đã deprecated',
+  role: 'Đây là trung tâm của v1: một ứng dụng Python làm gần như mọi việc, từ chat, knowledge base, quyền, nhóm, ghi chú tới xuất báo cáo. Mọi tenant trên cụm dùng chung đúng tập pod này. Nó đang được rút ruột dần sang các service riêng, nhưng phần lớn domain vẫn ở trạng thái chạy song song chứ chưa cắt hẳn.',
+  how: [
+    'FastAPI chạy nhiều worker trong mỗi pod, mỗi pod là một bản sao đầy đủ của toàn bộ ứng dụng.',
+    'Không có pod nào thuộc riêng một tenant: request của mọi tenant rơi vào cùng một hàng chờ.',
+    'Ngữ cảnh tenant đã được gắn từ khối trước, nên mỗi truy vấn biết mở database nào.',
+    'Một phần request trả được từ bộ nhớ tạm trong pod, không cần xuống database.',
+    'Khi số request vượt sức xử lý, phần dư phải chờ, và chờ quá lâu thì hỏng.',
+    'Tự co giãn thêm pod là cách duy nhất tăng sức chứa, vì không tách riêng được phần nặng.',
+    'Vì là monolith, không scale riêng được chat hay knowledge base, phải nhân cả khối.',
+    'Một câu hỏi vào knowledge base không phải một lệnh gọi model. Chuỗi xử lý chạy bảy bước: lấy lịch sử, viết lại câu hỏi bằng model, tìm song song nhiều cách, gộp, xếp hạng lại, dựng prompt, rồi mới sinh câu trả lời.',
+    'Bước xếp hạng lại chạy bằng FlashRank ngay trong pod, không gọi model. Nó tốn CPU của pod chứ không tốn tiền LLM.',
+    'Câu trả lời đi ra theo SSE, nên pod giữ kết nối mở suốt thời gian model sinh chữ.',
+  ],
+  use: [
+    'Trả lời một câu hỏi chat có trích dẫn nguồn.',
+    'Liệt kê tài liệu trong một knowledge base.',
+    'Kiểm tra quyền trước khi cho tải một file.',
+  ],
+  issues: [
+    ['Một tenant nặng tải làm chậm mọi tenant', 'Pod dùng chung, không có hàng chờ riêng cho từng tenant.', 'Đặt quota theo tenant ở Tyk. Về lâu dài, tách phần nặng ra service riêng để scale độc lập.'],
+    ['Scale không chọn lọc được', 'Monolith nên thêm pod là thêm cả khối, kể cả phần không bận.', 'Đây là một trong những lý do chính của việc tách service. Trong lúc chờ, tự co giãn theo mức sử dụng.'],
+    ['Một lệnh gọi chậm làm nghẽn cả worker', 'Lệnh gọi đồng bộ nằm trong hàm bất đồng bộ sẽ khóa vòng lặp sự kiện.', 'Để lệnh gọi chặn vào threadpool, hoặc viết hẳn bất đồng bộ. Đây là lỗi hay gặp nhất trong FastAPI.'],
+    ['Một câu hỏi giữ worker rất lâu', 'Luồng SSE mở suốt lúc model sinh chữ, và trước đó còn hai lần gọi model nữa.', 'Sức chứa tính theo số câu hỏi đang chạy, không theo số request mỗi giây. Một pod chịu ít câu hỏi chat hơn nhiều so với request đọc thường.'],
+    ['Xếp hạng lại ăn CPU của pod', 'FlashRank chạy tại chỗ trong tiến trình Python.', 'Nhìn vào CPU của pod khi chat chậm, đừng chỉ nhìn LiteLLM và database.'],
+    ['Khởi động lại pod làm mất bộ nhớ tạm', 'Bộ nhớ tạm nằm trong tiến trình.', 'Chấp nhận, hoặc chuyển phần quan trọng sang Redis dùng chung.'],
+    ['Thêm tính năng mới vào đây làm nợ kỹ thuật dày thêm', 'blocky là nơi dễ thêm nhất vì nó đã làm sẵn mọi thứ.', 'Quy tắc của repo: không thêm tính năng mới vào blocky, chỉ sửa lỗi nghiêm trọng. Việc mới thuộc về service riêng của domain đó.'],
+  ],
+  stack: 'Python 3.11, FastAPI, LangChain, chạy nhiều bản sao trong Kubernetes',
+  live: (r) => `${r.pods} pod × ${P.workers} worker ≈ ${fmt(r.cap)} request/giây. Đang dùng ${Math.round((r.util || 0) * 100)}% sức chứa.${r.overflow > 1 ? ` Quá tải, hỏng ${fmt(r.overflow)}/giây.` : ''}`,
+};
+// ── systems/v1-blocky/modules/07-mongo/info.js ──
+// Nội dung giải thích khi bấm vào module "mongo".
+SHORT.mongo = 'MongoDB';
+INFO.mongo = {
+  title: 'MongoDB: mỗi tenant một database riêng', tag: 'Đang chạy · cách ly ở mức database',
+  role: 'Phần lớn dữ liệu nghiệp vụ của v1 nằm ở đây: hội thoại, bot, ghi chú, cấu hình, người dùng. Điểm đáng chú ý nhất là cách tách tenant: không dùng chung bảng rồi lọc theo cột, mà mỗi tenant có hẳn một database riêng trong cùng một cụm MongoDB.',
+  how: [
+    'Một tiến trình MongoDB, rất nhiều database, mỗi tenant một cái.',
+    'Database <code>master</code> giữ sổ đăng ký tenant và các bảng dùng chung.',
+    'Mỗi truy vấn hỏi ngữ cảnh request để lấy tên database rồi mới mở collection.',
+    'Các database hệ thống như <code>admin</code>, <code>config</code>, <code>local</code> được loại khỏi danh sách tenant.',
+    'Pool kết nối dùng chung cho mọi database, nên số tenant tăng không tự nhân số kết nối lên.',
+    'Đây là cách ly mạnh hơn Postgres: nhầm database thì không có dữ liệu để đọc, chứ không đọc nhầm sang tenant khác.',
+  ],
+  use: [
+    'Đọc lịch sử hội thoại của một người dùng.',
+    'Lấy cấu hình của một bot.',
+    'Liệt kê các tenant đang hoạt động cho công việc quản trị.',
+  ],
+  issues: [
+    ['Pool kết nối cạn làm mọi tenant chờ', 'Pool dùng chung. Một truy vấn chậm giữ kết nối lâu, các request khác xếp hàng.', 'Tăng kích thước pool, đặt trần thời gian truy vấn, và tìm truy vấn thiếu chỉ mục.'],
+    ['Quét toàn bộ danh sách database làm chậm thao tác quản trị', 'Một số công việc duyệt hết mọi database để gom dữ liệu.', 'Chỉ chạy những việc đó theo lịch ngoài giờ cao điểm, không đặt trên đường đi của request.'],
+    ['Thiếu chỉ mục ở một tenant mà không thấy ở tenant khác', 'Mỗi database có bộ chỉ mục riêng, một tenant mới có thể thiếu.', 'Có bước kiểm tra và tạo chỉ mục khi onboard, chạy lại được bất cứ lúc nào.'],
+    ['Số database tăng theo số tenant làm tốn bộ nhớ metadata', 'Mỗi database tốn một phần tài nguyên cố định.', 'Theo dõi số database, dọn tenant đã rời đi, cân nhắc gộp tenant rất nhỏ.'],
+  ],
+  stack: 'MongoDB, truy cập bằng pymongo qua lớp bọc chọn database theo ngữ cảnh',
+  live: (r) => `${fmt(r.mongoQ)} truy vấn/giây trên ${nf.format(P.tenants)} database. Sức chứa pool ≈ ${fmt(r.mongoCap)}/giây.${r.mongoOver > 1 ? ' Pool đang cạn.' : ''}`,
+};
+// ── systems/v1-blocky/modules/08-postgres/info.js ──
+// Nội dung giải thích khi bấm vào module "postgres".
+SHORT.postgres = 'PostgreSQL';
+INFO.postgres = {
+  title: 'PostgreSQL: mỗi tenant một schema, chung một database', tag: 'Đang chạy · cách ly yếu hơn Mongo',
+  role: 'Đây là nơi tìm kiếm trong tài liệu: vector cho tìm theo ý nghĩa, toàn văn cho tìm theo từ khóa. Cách tách tenant ở đây khác Mongo và yếu hơn: chỉ một database, mỗi tenant một schema, và việc chọn đúng schema phụ thuộc vào một lệnh đặt ở đầu mỗi giao dịch.',
+  how: [
+    'Một database duy nhất, mỗi tenant một schema được tạo khi onboard.',
+    'Mỗi giao dịch đặt <code>SET LOCAL search_path</code> về schema của tenant rồi mới chạy truy vấn.',
+    'Cần các phần mở rộng vector, vectorscale và tìm kiếm toàn văn.',
+    'Truy vấn vector nặng hơn truy vấn thường nhiều lần, nên chúng quyết định sức chứa.',
+    'PgBouncer đứng trước ở chế độ giao dịch, nên lệnh DDL và migration phải đi đường riêng.',
+    'Không có Row Level Security: database không tự chặn, mã phải tự giữ kỷ luật.',
+  ],
+  use: [
+    'Tìm đoạn văn liên quan tới câu hỏi của người dùng.',
+    'Tìm theo từ khóa chính xác trong tài liệu.',
+    'Lưu kết quả xử lý tài liệu sau khi nạp.',
+  ],
+  issues: [
+    ['Cách ly phụ thuộc vào một lệnh có thể không chạy', 'Mã nguồn tự cảnh báo rằng <code>SET LOCAL</code> không có tác dụng ở chế độ autocommit. Khi đó truy vấn chạy trên schema mặc định.', 'Buộc mọi truy vấn có ngữ cảnh tenant nằm trong giao dịch. Thêm bài kiểm tra chạy ở chế độ autocommit để bắt lỗi trước khi lên production. Đích đến đúng là Row Level Security.'],
+    ['Truy vấn vector ăn hết sức chứa', 'Nặng hơn truy vấn thường nhiều lần, một đợt tìm kiếm dồn dập là đủ cạn pool.', 'Giới hạn số truy vấn vector đồng thời, đặt trần thời gian, và nhớ tạm kết quả tìm kiếm hay lặp lại.'],
+    ['Migration chạy qua PgBouncer thì hỏng', 'Chế độ giao dịch không giữ được trạng thái phiên mà DDL cần.', 'Trỏ migration thẳng vào máy chủ chính, không qua pooler. Cấu hình đã có sẵn một địa chỉ riêng cho việc này.'],
+    ['Thêm tenant là thêm schema, lâu dần rất nhiều schema', 'Mỗi tenant một schema trong cùng database.', 'Theo dõi số schema và kích thước từng cái. Dọn schema của tenant đã rời đi.'],
+    ['Thiếu phần mở rộng ở một môi trường', 'Vector và tìm kiếm toàn văn phải được cài sẵn.', 'Cài vào template của database để mọi database mới thừa hưởng, thay vì cài tay từng nơi.'],
+  ],
+  stack: 'PostgreSQL kèm vector, vectorscale và tìm kiếm toàn văn, PgBouncer ở chế độ giao dịch, migration bằng alembic',
+  live: (r) => `${fmt(r.pgQ)} truy vấn/giây, trong đó ${P.vectorShare}% là tìm kiếm vector. Sức chứa ≈ ${fmt(r.pgCap)}/giây.${r.pgOver > 1 ? ' Đang quá tải.' : ''}`,
+};
+// ── systems/v1-blocky/modules/09-litellm/info.js ──
+// Nội dung giải thích khi bấm vào module "litellm".
+SHORT.litellm = 'LiteLLM';
+INFO.litellm = {
+  title: 'LiteLLM: cửa duy nhất đi ra mọi nhà cung cấp LLM', tag: 'Đang chạy · điểm hỏng đơn lẻ có chủ ý',
+  role: 'Quy tắc của repo rất rõ: mọi lệnh gọi mô hình ngôn ngữ phải đi qua LiteLLM, cấm gọi thẳng tới nhà cung cấp. Đổi lại là kiểm soát được chi phí theo tenant, định tuyến theo bí danh mô hình, và xoay khóa tập trung. Cái giá phải trả là khi nó chết thì mọi tính năng AI chết theo.',
+  how: [
+    'Mọi service gọi LLM đều trỏ vào địa chỉ của LiteLLM, không dùng địa chỉ của nhà cung cấp.',
+    'Mỗi tenant có một team và một khóa ảo riêng, nên chi phí quy được về từng khách hàng.',
+    'Mỗi lệnh gọi mang theo thông tin quy trách nhiệm: tenant, người dùng, hội thoại, loại hành động.',
+    'Thiếu thông tin đó thì sự kiện rơi vào nhóm không xác định, và báo cáo tài chính sai mà không có cảnh báo nào.',
+    'Bí danh mô hình cho phép đổi nhà cung cấp phía sau mà không sửa mã gọi.',
+    'Có vài ngoại lệ được ghi thành tài liệu, chủ yếu là các giao thức thời gian thực LiteLLM chưa hỗ trợ.',
+    'Một câu hỏi chat đi qua đây ba lần: viết lại câu hỏi, nhúng câu hỏi thành vector, rồi sinh câu trả lời. Lưu lượng vào LiteLLM lớn hơn số câu hỏi người dùng gõ.',
+  ],
+  use: [
+    'Sinh câu trả lời cho một câu hỏi chat.',
+    'Tạo vector cho tài liệu vừa nạp.',
+    'Xem một tenant tiêu bao nhiêu tiền trong tháng.',
+  ],
+  issues: [
+    ['LiteLLM chết là mọi tính năng AI chết', 'Mọi đường ra đều đi qua một chỗ.', 'Chạy nhiều bản sao, có chuỗi dự phòng giữa các nhà cung cấp, và để giao diện vẫn mở được khi phần AI hỏng.'],
+    ['Thiếu thông tin quy trách nhiệm làm sai báo cáo chi phí', 'Một lệnh gọi quên gắn mã tổ chức sẽ rơi vào nhóm không xác định.', 'Gắn thông tin ở một lớp bọc chung thay vì ở từng chỗ gọi. Lỗi này im lặng hoàn toàn nên phải chặn từ thiết kế.'],
+    ['Có người gọi thẳng nhà cung cấp cho nhanh', 'Dùng SDK mà quên đặt địa chỉ về LiteLLM là mặc định gọi thẳng.', 'Quy tắc trong repo cấm việc này và liệt kê sẵn các mẫu hay gặp. Lệnh gọi thẳng vô hình với hệ thống theo dõi chi phí.'],
+    ['Một tenant tiêu quá nhanh', 'Không có trần chi tiêu theo tenant.', 'Đặt hạn mức trên team của tenant trong LiteLLM, cảnh báo khi sắp chạm.'],
+  ],
+  stack: 'LiteLLM proxy, mỗi tenant một team và một khóa ảo, sự kiện sử dụng đẩy qua NATS',
+  live: (r) => P.litellmUp ? `${fmt(r.llm)} lượt gọi LLM mỗi giây, khoảng ${P.llmShare}% số request cần tới mô hình.` : `LiteLLM đang chết. ${fmt(r.llmFail)} request/giây cần AI đều hỏng.`,
+};
+// ── systems/v1-blocky/modules/10-textract/info.js ──
+// Nội dung giải thích khi bấm vào module "textract".
+SHORT.textract = 'textract';
+INFO.textract = {
+  title: 'textract: nạp tài liệu, chạy ngoài đường đi của request', tag: 'Đang chạy · bất đồng bộ · có chia lượt theo tenant',
+  role: 'Khi người dùng tải một tài liệu lên, việc bóc chữ, cắt đoạn và tạo vector không chạy trong request đó. blocky đẩy file lên kho đối tượng, trả lời ngay, rồi xếp một công việc vào hàng đợi. Worker textract xử lý dần. Nhờ vậy một file nặng không làm treo giao diện, nhưng đổi lại tài liệu chưa hỏi được ngay.',
+  how: [
+    'Mỗi loại việc một hàng đợi riêng trên Redis: bóc chữ, quét prompt injection, tạo vector, nạp lại vector, đồng bộ OneNote.',
+    'Công việc không vào thẳng hàng chạy. Mỗi tenant có hàng chờ riêng, và một bộ chia lượt rút từ các hàng chờ đó sang hàng chạy.',
+    'Bộ chia lượt xoay vòng qua những tenant đang có việc, và chỉ thả tối đa một số công việc nhất định mỗi lượt. Đó là trần số việc chạy cùng lúc.',
+    'Có chế độ chia theo gói thuê bao: premium, pro, standard, mỗi gói được một phần của trần đó, phần thừa chia lại cho gói còn việc. Chế độ này chỉ bật khi có tenant được gán gói.',
+    'Danh sách tenant của từng gói nằm trong Redis, do hệ thống tính tiền ghi vào. textract chỉ đọc.',
+    'Worker bóc chữ, OCR khi trang là ảnh, cắt đoạn, rồi gọi model tạo vector qua LiteLLM theo lô.',
+    'Kết quả ghi vào hai nơi: phần chữ vào database Mongo của tenant, vector vào schema Postgres của tenant.',
+    'Âm thanh và video được cắt thành từng đoạn ngắn rồi mới chuyển thành chữ.',
+    'Công việc phải tự mang tên database của tenant, vì nó không có ngữ cảnh request nào.',
+    'Trạng thái tài liệu chạy qua bốn mức: PENDING, RUNNING, PROCESSED, EMBEDDING.',
+    'Hai bộ theo dõi chạy kèm: một bộ nhặt công việc rơi vào hàng đợi chết, một bộ nhặt công việc treo quá lâu.',
+  ],
+  use: [
+    'Nạp một tập tài liệu nội bộ vào knowledge base.',
+    'Chuyển một file ghi âm cuộc họp thành văn bản tìm kiếm được.',
+    'Nạp lại toàn bộ một knowledge base sau khi đổi mô hình tạo vector.',
+  ],
+  issues: [
+    ['Một file quá lớn làm chết worker', 'Worker tải cả file vào bộ nhớ trước khi xử lý.', 'Đặt trần kích thước ngay ở trình duyệt và ở biên API, xử lý theo luồng thay vì tải hết vào bộ nhớ. Một sự cố thật đã xảy ra đúng vì một giới hạn bị đi vòng.'],
+    ['Tenant chưa được gán gói đều rơi vào standard', 'Bộ chia lượt coi tenant không nằm trong tập nào là standard.', 'Nếu phần lớn tenant chưa gán gói thì chế độ chia theo gói gần như không có tác dụng. Kiểm tra số tenant trong từng tập trước khi tin vào nó.'],
+    ['Hệ thống tính tiền và bộ chia lượt lệch nhau', 'Danh sách gói nằm trong Redis, do một hệ thống khác ghi.', 'Mất dữ liệu Redis là mọi tenant tụt về standard mà không báo gì. Coi tập gói là dữ liệu cần dựng lại được.'],
+    ['Công việc không biết mình thuộc tenant nào', 'Không có ngữ cảnh request để tra.', 'Ghi tên database thẳng vào dữ liệu công việc lúc tạo, và lớp truy cập đọc từ đó.'],
+    ['Người dùng không biết tài liệu đã sẵn sàng chưa', 'Xử lý bất đồng bộ nên không có phản hồi tức thì.', 'Có API tra trạng thái tài liệu, và hiện rõ trạng thái đang xử lý trên giao diện.'],
+    ['Đã tải lên nhưng hỏi không ra', 'Trạng thái mới tới PROCESSED, chưa xong bước tạo vector.', 'Phân biệt rõ hai mốc trên giao diện: đã nhận file, và đã tìm kiếm được.'],
+  ],
+  stack: 'Python, dramatiq trên Redis, bộ chia lượt viết bằng Lua chạy trong Redis, kho đối tượng S3, tạo vector qua LiteLLM',
+  live: (r) => `${nf.format(P.uploads)} tài liệu mỗi phút đang vào hàng đợi, tức khoảng ${r.ingest.toFixed(2)} công việc mỗi giây. Chạy ngoài đường đi của request nên không ảnh hưởng độ trễ chat.`,
+};
+// ── systems/v1-blocky/modules/11-telemetry/info.js ──
+// Nội dung giải thích khi bấm vào module "telemetry".
+SHORT.telemetry = 'Alloy và Loki';
+INFO.telemetry = {
+  title: 'Alloy và Loki: log đi từ container ra màn hình của bạn', tag: 'Đang chạy · ba việc khác nhau',
+  role: 'blocky không tự gửi log đi đâu cả. Nó chỉ in JSON ra màn hình. Kubernetes ghi thành file trên máy chủ, Alloy đọc file đó rồi gắn nhãn và gửi đi, Loki cất và cho tìm, Grafana hiển thị và phân quyền. Ba chặng này là ba việc khác nhau chứ không phải ba bước thừa của cùng một việc.',
+  how: [
+    'blocky in mỗi dòng log dạng JSON ra stdout, không chờ ai, không giữ gì trong bộ nhớ.',
+    'Mọi dòng log tự động mang sẵn tenant, mã người dùng và địa chỉ email của người dùng.',
+    'Alloy chạy một bản trên mỗi máy chủ, đọc file log rồi hỏi Kubernetes để gắn nhãn môi trường, deployment, pod.',
+    'Gắn nhãn là việc blocky không tự làm được, vì nó không biết mình đang chạy trong pod nào.',
+    'Loki chỉ đánh chỉ mục phần nhãn, còn nội dung thì nén và cất vào kho rẻ. Đó là cách nó tiết kiệm so với Elasticsearch.',
+    'Tenant nằm trong nội dung chứ không phải nhãn, vì vài trăm giá trị nhãn sẽ làm nổ chỉ mục của Loki.',
+    'Có hai Grafana riêng, một cho môi trường dev, một cho production, để tách quyền đọc log.',
+  ],
+  use: [
+    'Tìm nguyên nhân một lỗi vừa xảy ra trên production.',
+    'Lọc log của đúng một tenant khi khách hàng báo sự cố.',
+    'Đặt cảnh báo khi số lỗi vượt ngưỡng.',
+  ],
+  issues: [
+    ['Log chứa email của người dùng thật', 'Mọi dòng log đều mang sẵn trường email vì nó được gắn tự động ở tầng ghi log.', 'Đây là dữ liệu cá nhân nằm trong log. Cân nhắc bỏ email và chỉ giữ mã người dùng, hoặc che bớt ở Alloy trước khi gửi đi.'],
+    ['Lọc theo tenant chậm', 'Tenant không phải nhãn nên Loki phải mở từng dòng ra đọc.', 'Chấp nhận đánh đổi này. Lấy tenant làm nhãn sẽ nhân số luồng lên theo số tenant và làm Loki ngốn bộ nhớ.'],
+    ['Tìm nhầm Grafana nên tưởng không có log', 'Log production đã chuyển sang Grafana riêng, truy vấn ở Grafana cũ trả về rỗng mà không báo lỗi.', 'Xác định môi trường trước, rồi mới chọn Grafana. Kết quả rỗng thường là sai nơi hỏi chứ không phải thật sự không có log.'],
+    ['Đặt sai tên deployment thì không ra dòng nào', 'Nhãn deployment là tên Helm sinh ra, không phải tên service.', 'Liệt kê giá trị nhãn có thật trước khi viết truy vấn, đừng đoán theo tên service.'],
+    ['Log đăng nhập không có ở đây', 'Việc đăng nhập xảy ra ở Zitadel chứ không ở blocky.', 'Tìm trong Zitadel. Đây là câu hỏi hay gặp khi làm audit.'],
+  ],
+  stack: 'Grafana Alloy chạy trên mỗi máy chủ, Loki, Grafana, log dạng JSON in ra stdout',
+  live: (r) => `${fmt(r.logLines)} dòng log mỗi giây rời khỏi cụm. Mỗi dòng mang sẵn nhãn tenant, mã người dùng và email.`,
+};
+// ── systems/v1-blocky/modules/01-client/io.js ──
+// Đầu vào, đầu ra và ví dụ của module "client". Mọi dữ liệu ví dụ là dữ liệu giả lập.
+INFO.client.io = {
+  in: [
+    ['Thao tác của người dùng', 'Gõ câu hỏi, tải tài liệu, mở lại hội thoại cũ.'],
+    ['Bearer token của Zitadel', 'Lấy khi đăng nhập, mang theo trong mọi request.'],
+  ],
+  out: [
+    ['Request HTTP tới cụm', 'Đi qua tên miền riêng của từng tenant, ví dụ <code>acme.example</code>.'],
+    ['Kết nối SSE giữ lâu', 'Nhận từng mảnh câu trả lời trong lúc bot đang viết.'],
+  ],
+  examples: [
+    { title: 'Một câu hỏi chat bình thường',
+      in: `POST /cortex/message
+Host: acme.example
+Authorization: Bearer <token Zitadel>
+{ "convoId": "c_8f21", "text": "Chính sách nghỉ phép năm nay thế nào?" }`,
+      out: `200 OK, rồi mở luồng SSE
+event: message_chunk  data: {"text": "Theo tài liệu "}
+event: citation       data: {"doc_id": "d_44", "chunk_id": "k_9"}
+event: message_end    data: {"usage": {"tokens": 820}}` },
+  ],
+};
+// ── systems/v1-blocky/modules/02-ingress/io.js ──
+// Đầu vào, đầu ra và ví dụ của module "ingress". Mọi dữ liệu ví dụ là dữ liệu giả lập.
+INFO.ingress.io = {
+  in: [
+    ['Request HTTPS từ Internet', 'Kèm tên miền của tenant trong header <code>Host</code>.'],
+    ['Bảng định tuyến theo tên miền', 'Tên miền nào về service nào.'],
+    ['Ngưỡng giới hạn tốc độ', 'Đặt bằng annotation trên ingress.'],
+  ],
+  out: [
+    ['Request đi tiếp vào Tyk', 'Phần nằm trong giới hạn.'],
+    ['Phản hồi 429', 'Phần vượt trần, bị chặn trước khi chạm vào blocky.'],
+  ],
+  examples: [
+    { title: 'Một đợt quét tự động bị chặn ở cửa',
+      in: `420 request/giây từ 203.0.113.17 tới https://acme.example/cortex/message
+Ngưỡng cấu hình: 200 request/giây cho mỗi địa chỉ nguồn`,
+      out: `200 request/giây đi tiếp vào Tyk
+220 request/giây nhận 429 Too Many Requests
+Không pod blocky nào được đánh thức cho 220 request đó` },
+  ],
+};
+// ── systems/v1-blocky/modules/03-tyk/io.js ──
+// Đầu vào, đầu ra và ví dụ của module "tyk". Mọi dữ liệu ví dụ là dữ liệu giả lập.
+INFO.tyk.io = {
+  in: [
+    ['Request đã qua ingress', 'Kèm bearer token xác định tenant.'],
+    ['Kho định nghĩa API', 'Đường dẫn nào thuộc service nào.'],
+    ['Chính sách quota theo tenant', 'Trần request mỗi giây cho từng khóa.'],
+  ],
+  out: [
+    ['Request chuyển tiếp tới service đích', 'Phần nằm trong quota.'],
+    ['Phản hồi 429 kèm tên tenant', 'Phần vượt quota của chính tenant đó, tenant khác không bị ảnh hưởng.'],
+  ],
+  examples: [
+    { title: 'Quota chỉ siết đúng tenant đang gây tải',
+      in: `Tenant acme.example:  780 request/giây
+Tenant beta.example:   40 request/giây
+Quota cấu hình: 300 request/giây cho mỗi tenant`,
+      out: `acme.example: 300 đi tiếp, 480 nhận 429
+beta.example:  40 đi tiếp, không ảnh hưởng gì
+Pod blocky chỉ phải xử lý 340 thay vì 820` },
+  ],
+};
+// ── systems/v1-blocky/modules/04-auth/io.js ──
+// Đầu vào, đầu ra và ví dụ của module "auth". Mọi dữ liệu ví dụ là dữ liệu giả lập.
+INFO.auth.io = {
+  in: [
+    ['Bearer token', 'JWT của Zitadel, hoặc khóa API dạng <code>sk-</code>.'],
+    ['Bộ khóa công khai JWKS', 'Dùng kiểm chữ ký mà không cần gọi mạng.'],
+    ['Bộ nhớ tạm kết quả nội soi', 'Tránh gọi Zitadel ở mọi request.'],
+  ],
+  out: [
+    ['Ngữ cảnh người dùng', 'Mã người dùng, mã tổ chức, danh sách vai trò.'],
+    ['Phản hồi 401', 'Token hỏng, hết hạn hoặc đã bị thu hồi.'],
+  ],
+  examples: [
+    { title: 'Một token hợp lệ trở thành ngữ cảnh người dùng',
+      in: `Authorization: Bearer <JWT RS256, cắt ngắn>
+Chữ ký khớp JWKS, còn hạn
+Nội soi trả về hồ sơ đầy đủ (JWT không mang email)`,
+      out: `{ "userId": "u_7731",
+  "orgId":  "org_acme_204",
+  "email":  "lan@acme.example",
+  "roles":  ["kb:builder"] }
+
+Ngữ cảnh này đi theo request suốt phần còn lại của đường đi` },
+  ],
+};
+// ── systems/v1-blocky/modules/05-tenant/io.js ──
+// Đầu vào, đầu ra và ví dụ của module "tenant". Mọi dữ liệu ví dụ là dữ liệu giả lập.
+INFO.tenant.io = {
+  in: [
+    ['Ngữ cảnh người dùng từ Zitadel', 'Mã tổ chức và mã người dùng.'],
+    ['Tên miền trong header Host', 'Ví dụ <code>acme.example</code>.'],
+    ['Sổ đăng ký tenant', 'Collection <code>tenant</code> trong database <code>master</code>.'],
+  ],
+  out: [
+    ['Tên database Mongo', 'Mọi truy vấn Mongo phía sau mở đúng database này.'],
+    ['Tên schema Postgres', 'Đặt vào <code>search_path</code> của giao dịch.'],
+    ['Tên tenant cho log', 'Gắn vào mọi dòng log sinh ra trong request này.'],
+  ],
+  examples: [
+    { title: 'Một request được gắn tenant trước khi chạm vào dữ liệu',
+      in: `Host:  acme.example
+orgId: org_acme_204
+
+Tra sổ đăng ký master.tenant:
+  { "domain": "acme.example", "database": "acme", "domain_prefix": "acme" }`,
+      out: `Ngữ cảnh request:
+  database    = "acme"       → Mongo mở database "acme"
+  search_path = "acme, public" → Postgres đọc schema "acme"
+  tenant      = "acme"       → mọi dòng log mang nhãn này
+
+Một request của beta.example chạy cùng lúc trên CÙNG pod
+sẽ mở database "beta" và schema "beta".` },
+  ],
+};
+// ── systems/v1-blocky/modules/06-blocky/io.js ──
+// Đầu vào, đầu ra và ví dụ của module "blocky". Mọi dữ liệu ví dụ là dữ liệu giả lập.
+INFO.blocky.io = {
+  in: [
+    ['Request đã gắn tenant', 'Kèm ngữ cảnh người dùng và tên database.'],
+    ['Số pod và số worker', 'Quyết định sức xử lý của cả cụm.'],
+    ['Bộ nhớ tạm trong pod', 'Trả nhanh những thứ vừa đọc.'],
+  ],
+  out: [
+    ['Truy vấn xuống MongoDB và PostgreSQL', 'Mở đúng database và schema của tenant.'],
+    ['Lệnh gọi LLM qua LiteLLM', 'Chỉ với những request cần sinh câu trả lời.'],
+    ['Phản hồi cho client', 'Trả thẳng, hoặc mở luồng SSE gửi dần.'],
+    ['Dòng log JSON', 'Mỗi dòng mang sẵn tenant, mã người dùng và email.'],
+  ],
+  examples: [
+    { title: 'Hai tenant chạy đồng thời trên cùng một pod',
+      in: `Request A: tenant "acme", hỏi về chính sách nghỉ phép
+Request B: tenant "beta", liệt kê tài liệu
+
+Cùng một pod, cùng một tiến trình Python, hai worker khác nhau`,
+      out: `A → Mongo database "acme",    Postgres schema "acme"
+B → Mongo database "beta",    Postgres schema "beta"
+
+Không có hàng rào hạ tầng nào giữa hai request này.
+Thứ ngăn A đọc dữ liệu của B là ngữ cảnh trong mã.` },
+    { title: 'Một câu hỏi vào knowledge base, bảy bước bên trong pod',
+      in: `POST /cortex/completions/v2/user-input
+tenant "acme", bot "Sổ tay nhân sự"
+câu hỏi: "thế còn lại bao nhiêu ngày?"`,
+      out: `1. Lịch sử hội thoại   <- Mongo "acme"
+2. Viết lại câu hỏi    -> LiteLLM, lần gọi model thứ 1
+   "Nhân viên còn lại bao nhiêu ngày nghỉ phép?"
+3. Tìm song song:
+   vector   -> nhúng câu hỏi -> LiteLLM, lần 2 -> Postgres "acme"
+   từ khóa  -> BM25 -> Postgres "acme"
+   v2       -> knowledge-service, khi tenant được bật cờ
+4. Gộp kết quả: 38 đoạn
+5. Xếp hạng lại bằng FlashRank, ngay trong pod: còn 6 đoạn
+6. Dựng prompt từ 6 đoạn đó
+7. Sinh câu trả lời     -> LiteLLM, lần 3, trả về theo SSE
+
+Một câu hỏi đi qua LiteLLM ba lần, không phải một.` },
+  ],
+};
+// ── systems/v1-blocky/modules/07-mongo/io.js ──
+// Đầu vào, đầu ra và ví dụ của module "mongo". Mọi dữ liệu ví dụ là dữ liệu giả lập.
+INFO.mongo.io = {
+  in: [
+    ['Tên database của tenant', 'Lấy từ ngữ cảnh request.'],
+    ['Truy vấn đọc hoặc ghi', 'Tìm hội thoại, lưu tin nhắn, đọc cấu hình bot.'],
+    ['Pool kết nối', 'Dùng chung cho mọi database.'],
+  ],
+  out: [
+    ['Tài liệu trả về', 'Chỉ từ database của tenant đó.'],
+    ['Lỗi hết thời gian chờ', 'Khi pool cạn hoặc truy vấn quá chậm.'],
+  ],
+  examples: [
+    { title: 'Cùng một dòng mã, hai tenant, hai database',
+      in: `convo = TenantCollection(client, "conversation")
+convo.find({ "user_id": "u_7731" })
+
+Ngữ cảnh request A: database = "acme"
+Ngữ cảnh request B: database = "beta"`,
+      out: `A chạy thành:  client["acme"]["conversation"].find(...)
+B chạy thành:  client["beta"]["conversation"].find(...)
+
+Tên collection giống hệt nhau. Chỉ tên database khác.` },
+  ],
+};
+// ── systems/v1-blocky/modules/08-postgres/io.js ──
+// Đầu vào, đầu ra và ví dụ của module "postgres". Mọi dữ liệu ví dụ là dữ liệu giả lập.
+INFO.postgres.io = {
+  in: [
+    ['Tên schema của tenant', 'Lấy từ ngữ cảnh request, đặt vào <code>search_path</code>.'],
+    ['Vector của câu hỏi', 'Dùng để tìm đoạn văn gần nghĩa nhất.'],
+    ['Từ khóa cho tìm kiếm toàn văn', 'Dùng song song với tìm theo ý nghĩa.'],
+  ],
+  out: [
+    ['Danh sách đoạn văn liên quan', 'Kèm điểm số và mã tài liệu.'],
+    ['Lỗi hết thời gian chờ', 'Khi truy vấn vector dồn quá nhiều.'],
+  ],
+  examples: [
+    { title: 'Một lượt tìm kiếm trong schema của tenant',
+      in: `BEGIN;
+SET LOCAL search_path TO acme, public;
+SELECT doc_id, chunk_id, content
+  FROM chunks
+ ORDER BY embedding <-> $1
+ LIMIT 8;
+COMMIT;`,
+      out: `8 đoạn văn, chỉ từ schema "acme"
+
+Nếu lệnh SET LOCAL không chạy (ví dụ ở chế độ autocommit),
+truy vấn rơi về schema mặc định và trả về SAI dữ liệu.
+Đây là rủi ro mà chính mã nguồn đã ghi chú.` },
+  ],
+};
+// ── systems/v1-blocky/modules/09-litellm/io.js ──
+// Đầu vào, đầu ra và ví dụ của module "litellm". Mọi dữ liệu ví dụ là dữ liệu giả lập.
+INFO.litellm.io = {
+  in: [
+    ['Yêu cầu sinh văn bản hoặc vector', 'Kèm bí danh mô hình, không phải tên nhà cung cấp.'],
+    ['Thông tin quy trách nhiệm', 'Tenant, người dùng, hội thoại, loại hành động.'],
+    ['Khóa ảo của tenant', 'Mỗi tenant một khóa riêng.'],
+  ],
+  out: [
+    ['Câu trả lời của mô hình', 'Trả về dạng dòng chảy để hiện dần trên màn hình.'],
+    ['Sự kiện sử dụng', 'Số token và chi phí, quy được về từng tenant.'],
+    ['Lỗi khi quá hạn mức', 'Khi tenant chạm trần chi tiêu.'],
+  ],
+  examples: [
+    { title: 'Một lệnh gọi có đủ thông tin quy trách nhiệm',
+      in: `POST {LITELLM}/chat/completions
+{ "model": "chat-default",
+  "messages": [...],
+  "metadata": {
+    "actionType": "chat",
+    "orgId":   "org_acme_204",
+    "userId":  "u_7731",
+    "threadId":"c_8f21" } }`,
+      out: `Câu trả lời của mô hình, trả dần theo dòng
+
+Sự kiện sử dụng gửi đi:
+  { "orgId": "org_acme_204", "tokens": 820, "actionType": "chat" }
+
+Thiếu orgId thì sự kiện vẫn gửi, nhưng rơi vào nhóm
+"unknown" và báo cáo chi phí của tenant này bị hụt.` },
+  ],
+};
+// ── systems/v1-blocky/modules/10-textract/io.js ──
+// Đầu vào, đầu ra và ví dụ của module "textract". Mọi dữ liệu ví dụ là dữ liệu giả lập.
+INFO.textract.io = {
+  in: [
+    ['Công việc nạp tài liệu', 'Kèm tên database của tenant và đường dẫn file trong kho đối tượng. Vào hàng chờ của riêng tenant đó.'],
+    ['File gốc', 'PDF, Word, bản ghi âm và các định dạng được chấp nhận.'],
+    ['Danh sách tenant theo gói', 'Ba tập trong Redis: premium, pro, standard. Một hệ thống khác ghi, textract chỉ đọc.'],
+    ['Trần số việc chạy cùng lúc', 'Mỗi hàng đợi một trần riêng, đặt bằng cấu hình.'],
+  ],
+  out: [
+    ['Đoạn văn kèm vector', 'Ghi vào schema Postgres của tenant.'],
+    ['Văn bản đã bóc', 'Ghi vào database Mongo của tenant.'],
+    ['Trạng thái xử lý', 'PENDING, RUNNING, PROCESSED, EMBEDDING. Giao diện hỏi lại để vẽ thanh tiến trình.'],
+    ['Công việc hỏng', 'Rơi vào hàng đợi chết, có bộ theo dõi riêng nhặt ra.'],
+  ],
+  examples: [
+    { title: 'Một tệp PDF được nạp vào knowledge base',
+      in: `{ "job": "ingest",
+  "database": "acme",
+  "kb_id": "kb_12",
+  "file": "s3://uploads/acme/so-tay-nhan-su.pdf",
+  "mime": "application/pdf" }`,
+      out: `PENDING   job nằm ở hàng chờ của tenant "acme"
+RUNNING   bóc chữ, OCR 3 trang ảnh, cắt 142 đoạn
+PROCESSED 142 đoạn văn ghi vào Mongo của "acme"
+EMBEDDING gọi LiteLLM theo lô, vector ghi vào schema "acme"
+
+Từ lúc này câu hỏi của người dùng mới tìm thấy tài liệu.` },
+    { title: 'Ba tenant cùng tải lên, bộ chia lượt quyết định ai chạy trước',
+      in: `Trần hàng chạy: 20 việc
+Đang chờ: acme 500 việc, beta 3 việc, gamma 12 việc
+Gói: acme = standard, beta = premium, gamma = pro
+Tỉ lệ: premium 50%, pro 30%, standard 20%`,
+      out: `premium  beta  được 10 suất, chỉ dùng 3
+pro      gamma được 6 suất, dùng hết 6
+standard acme  được 4 suất
+
+Còn thừa 7 suất của beta, chia lại cho gói còn việc.
+acme không chiếm hết hàng chạy, dù đang chờ 500 việc.` },
+  ],
+};
+// ── systems/v1-blocky/modules/11-telemetry/io.js ──
+// Đầu vào, đầu ra và ví dụ của module "telemetry". Mọi dữ liệu ví dụ là dữ liệu giả lập.
+INFO.telemetry.io = {
+  in: [
+    ['stdout của mọi container', 'Kubernetes ghi thành file trên ổ đĩa của máy chủ.'],
+    ['Siêu dữ liệu từ Kubernetes', 'Pod nào, deployment nào, môi trường nào.'],
+  ],
+  out: [
+    ['Luồng log vào Loki', 'Phần nhãn được đánh chỉ mục, phần nội dung được nén.'],
+    ['Traces đi sang Tempo', 'Cùng một agent, nên không cần dựng đường riêng.'],
+  ],
+  examples: [
+    { title: 'Một dòng log được gắn nhãn trên đường đi',
+      in: `blocky in ra stdout:
+{"message":"KB search done","tenant":"acme",
+ "user_id":"u_7731","user_email":"lan@acme.example",
+ "level":"INFO"}`,
+      out: `Sau khi Alloy gắn nhãn:
+
+  nhãn (được đánh chỉ mục):
+    env=prod, deploy=botticelli-blocky-blocky,
+    pod=blocky-7d9f-x7k2, container=blocky
+
+  nội dung (nén, không đánh chỉ mục):
+    {"message":"KB search done","tenant":"acme", ...}
+
+Lọc theo tenant phải viết: | json | tenant="acme"` },
+  ],
+};
+// ── systems/v1-blocky/modules/02-ingress/ui.js ──
+// Số liệu, màu khối và lời diễn giải của module ingress.
+HUDS.push((r) => {
+  $('sBlocked').textContent = fmt(r.blocked); cls($('sBlocked'), r.blocked > 1 ? 'bad' : '');
+  ingressBox.material.color.set(0x38bdf8).lerp(cRed, Math.min(1, r.blocked / Math.max(1, r.inn)));
+});
+STORIES.push((r) => (r.blocked > 1) ? [{ level: 'main', html: `<p><b class="bad">Ingress đang chặn ${fmt(r.blocked)} request/giây</b> vì vượt trần ${nf.format(P.rateLimit)}/giây. Đây là chặn rẻ nhất, chưa pod nào bị đánh thức, nhưng người dùng thật cũng bị chặn chung vì giới hạn này tính theo cả cụm chứ không theo tenant. Thử nới trần, hoặc đặt quota theo tenant ở Tyk để chỉ siết đúng tenant đang gây tải.</p>` }] : []);
+// ── systems/v1-blocky/modules/03-tyk/ui.js ──
+// Số liệu, màu khối và lời diễn giải của module Tyk.
+HUDS.push((r) => {
+  $('sQuota').textContent = P.quota > 0 ? fmt(r.quotaHit) : 'quota tắt';
+  cls($('sQuota'), r.quotaHit > 1 ? 'warn' : '');
+  tykBox.material.color.set(P.quota > 0 ? 0x22c55e : 0x818cf8);
+});
+STORIES.push((r) => (P.quota > 0 && r.quotaHit > 1) ? [{ level: 'note', html: `<p><b class="ok">Quota đang làm đúng việc của nó.</b> Tyk chặn ${fmt(r.quotaHit)} request/giây của riêng tenant ồn ào, các tenant còn lại đi qua bình thường. Đây là khác biệt giữa giới hạn ở ingress (theo IP, chặn nhầm) và quota ở Tyk (theo tenant, chặn đúng).</p>` }] : []);
+// ── systems/v1-blocky/modules/04-auth/ui.js ──
+// Số liệu, màu khối và lời diễn giải của module Zitadel.
+HUDS.push((r) => {
+  $('sUnauth').textContent = fmt(r.unauth);
+  $('sIntro').textContent = fmt(r.introspect); cls($('sIntro'), r.introspect > 300 ? 'warn' : '');
+  authBox.material.color.set(0x34d399).lerp(cRed, Math.min(1, r.introspect / 800));
+});
+STORIES.push((r) => (r.introspect > 300) ? [{ level: 'note', html: `<p><b class="warn">Zitadel đang nhận ${fmt(r.introspect)} lượt nội soi mỗi giây.</b> Mỗi lượt là một lần gọi mạng nằm thẳng trên đường đi của request, nên Zitadel chậm là cả cụm chậm theo. Nâng tỉ lệ nhớ tạm sẽ giảm con số này, đổi lại việc thu hồi quyền có độ trễ lâu hơn.</p>` }] : []);
+// ── systems/v1-blocky/modules/05-tenant/ui.js ──
+// Số liệu, màu khối và lời diễn giải của module phân giải tenant.
+HUDS.push((r) => {
+  $('sTenants').textContent = nf.format(P.tenants);
+  $('sMiss').textContent = fmt(r.tenantMiss); cls($('sMiss'), r.tenantMiss > 0.5 ? 'bad' : '');
+  tenantBox.material.color.set(0xf472b6).lerp(cRed, Math.min(1, P.hot / 100));
+});
+STORIES.push((r) => (P.hot >= 40 && P.quota === 0) ? [{ level: 'main', html: `<p><b class="bad">Một tenant đang chiếm ${P.hot}% lưu lượng của cả cụm.</b> Hạ tầng không có gì ngăn chuyện này: ${nf.format(P.tenants)} tenant dùng chung đúng ${P.pods} pod blocky, chỉ dữ liệu là tách riêng. Mọi tenant khác chậm theo dù họ không làm gì. Thử bật quota theo tenant ở Tyk, đó là lớp duy nhất trên đường đi phân biệt được tenant trước khi request chạm vào pod.</p>` }] : []);
+// ── systems/v1-blocky/modules/06-blocky/ui.js ──
+// Số liệu, màu khối và lời diễn giải của module blocky.
+HUDS.push((r) => {
+  $('sPods').textContent = `${r.pods} × ${P.workers}`;
+  $('sCap').textContent = fmt(r.cap);
+  $('sUtil').textContent = Math.round((r.util || 0) * 100) + '%'; cls($('sUtil'), r.util > 1 ? 'bad' : r.util > 0.75 ? 'warn' : '');
+  $('sCached').textContent = fmt(r.cached);
+  setBar('barPool', Math.min(1, r.util || 0));
+  blockyBox.material.color.set(0xfbbf24).lerp(cRed, Math.min(1, Math.max(0, (r.util - 0.6) / 0.6)));
+});
+STORIES.push((r) => (r.overflow > 1) ? [{ level: 'main', html: `<p><b class="bad">Pod blocky quá tải: hỏng ${fmt(r.overflow)} request/giây.</b> ${r.pods} pod × ${P.workers} worker chỉ chịu được khoảng ${fmt(r.cap)}/giây, trong khi đang nhận ${fmt(r.inn)}/giây. Vì là monolith nên không tăng riêng phần đang bận được, chỉ nhân cả khối. Thử bật tự co giãn, hoặc tăng số pod.</p>` }] : (r.util > 0.8) ? [{ level: 'note', html: `<p><b class="warn">Sức chứa đang dùng ${Math.round(r.util * 100)}%.</b> Độ trễ xếp hàng đã lên ${fmtWait(r.wait)}. Còn chịu được, nhưng không còn chỗ cho một đợt tăng đột ngột.</p>` }] : []);
+// ── systems/v1-blocky/modules/07-mongo/ui.js ──
+// Số liệu, màu khối và lời diễn giải của module MongoDB.
+HUDS.push((r) => {
+  $('sMongoQ').textContent = fmt(r.mongoQ);
+  $('sMongoCap').textContent = fmt(r.mongoCap);
+  setBar('barMongo', Math.min(1, r.mongoQ / Math.max(1, r.mongoCap)));
+  mongoBox.material.color.set(0x4ade80).lerp(cRed, Math.min(1, r.mongoQ / Math.max(1, r.mongoCap) - 0.4));
+});
+STORIES.push((r) => (r.mongoOver > 1) ? [{ level: 'main', html: `<p><b class="bad">Pool kết nối Mongo đã cạn.</b> Cần ${fmt(r.mongoQ)} truy vấn/giây nhưng ${r.pods} pod × ${P.mongoPool} kết nối chỉ chịu được ${fmt(r.mongoCap)}/giây. Pool dùng chung cho mọi database, nên mọi tenant cùng chờ chứ không riêng tenant nào. Tăng kích thước pool, hoặc thêm pod, hoặc giảm số truy vấn mỗi request.</p>` }] : []);
+// ── systems/v1-blocky/modules/08-postgres/ui.js ──
+// Số liệu, màu khối và lời diễn giải của module PostgreSQL.
+HUDS.push((r) => {
+  $('sPgQ').textContent = fmt(r.pgQ);
+  $('sPgCap').textContent = fmt(r.pgCap);
+  setBar('barPg', Math.min(1, r.pgQ / Math.max(1, r.pgCap)));
+  pgBox.material.color.set(0x22d3ee).lerp(cRed, Math.min(1, r.pgQ / Math.max(1, r.pgCap) - 0.4));
+});
+STORIES.push((r) => (r.pgOver > 1) ? [{ level: 'main', html: `<p><b class="bad">PostgreSQL quá tải vì tìm kiếm vector.</b> ${P.vectorShare}% số truy vấn là tìm theo ý nghĩa, mỗi cái nặng gấp khoảng 5 lần truy vấn thường, nên chúng chiếm phần lớn sức chứa. Giảm tỉ lệ tìm kiếm vector, tăng pool, hoặc nhớ tạm kết quả của những câu hỏi hay lặp lại.</p>` }] : []);
+// ── systems/v1-blocky/modules/09-litellm/ui.js ──
+// Số liệu, màu khối và lời diễn giải của module LiteLLM.
+HUDS.push((r) => {
+  $('sLlm').textContent = P.litellmUp ? fmt(r.llm) : 'đang chết';
+  cls($('sLlm'), P.litellmUp ? '' : 'bad');
+  llmBox.material.color.set(P.litellmUp ? 0xf97316 : 0xef4444);
+});
+STORIES.push((r) => (!P.litellmUp) ? [{ level: 'main', html: `<p><b class="bad">LiteLLM đang chết, ${fmt(r.llmFail)} request/giây cần AI đều hỏng.</b> Đây là điểm hỏng đơn lẻ có chủ ý: mọi lệnh gọi mô hình phải đi qua một chỗ để kiểm soát được chi phí theo tenant. Đáng chú ý là phần còn lại của sản phẩm vẫn sống: mở hội thoại cũ, duyệt tài liệu, quản trị đều chạy bình thường. Chỉ phần sinh câu trả lời là chết.</p>` }] : []);
+// ── systems/v1-blocky/modules/10-textract/ui.js ──
+// Số liệu và lời diễn giải của module textract.
+HUDS.push((r) => {
+  $('sIngest').textContent = nf.format(P.uploads) + '/phút';
+  texBox.material.color.set(0xa78bfa).lerp(cRed, Math.min(1, P.uploads / 400));
+});
+STORIES.push(() => (P.uploads > 120) ? [{ level: 'note', html: `<p><b class="warn">Đang nạp ${nf.format(P.uploads)} tài liệu mỗi phút.</b> Hàng đợi dùng chung cho mọi tenant, nên một đợt tải lên lớn của một khách hàng làm tài liệu của khách hàng khác phải chờ. Việc này không làm chậm chat, vì nó chạy ngoài đường đi của request.</p>` }] : []);
+// ── systems/v1-blocky/modules/11-telemetry/ui.js ──
+// Số liệu, màu khối và lời diễn giải của module Alloy và Loki.
+HUDS.push((r) => {
+  $('sLog').textContent = fmt(r.logLines);
+  alloyBox.material.color.set(0x22c55e).lerp(cRed, Math.min(1, r.logLines / 400000));
+});
+STORIES.push((r) => (r.logLines > 120000) ? [{ level: 'note', html: `<p><b class="warn">${fmt(r.logLines)} dòng log mỗi giây.</b> Loki chịu được vì nó chỉ đánh chỉ mục phần nhãn, nội dung thì nén rồi cất vào kho rẻ. Nếu lấy tenant làm nhãn, số luồng sẽ nhân lên theo số tenant và chỉ mục sẽ nổ. Đó là lý do tenant nằm trong nội dung chứ không phải nhãn.</p>` }] : []);
+// ── systems/v1-blocky/scene.js ──
+/* ---------- Cách sinh hạt của hệ thống này: một request đi từ client sang phải ---------- */
+function spawnRequest() {
+  const s = S.r;
+  const lane = pickLane(), z = laneZ[lane] ?? 0;
+  const from = v(X.client, (Math.random() - .5) * 4, z + (Math.random() - .5) * 3);
+  const ing = v(X.ingress, 0, z);
+  // Bị chặn ngay ở ingress vì vượt giới hạn tốc độ
+  if (Math.random() < share(s.blocked, s.inn)) return spawn([from, ing, v(X.ingress + 3, -10 - Math.random() * 4, z)], 'rej', lane);
+  const tyk = v(X.tyk, 0, z), auth = v(X.auth, 0, z);
+  // Token hỏng, auth loại
+  if (Math.random() < share(s.unauth, s.inn)) return spawn([from, ing, tyk, auth, v(X.auth + 3, -10 - Math.random() * 4, z)], 'rej', lane);
+  const ten = v(X.tenant, 0, z), blk = v(X.blocky, 0, z);
+  // Trả từ cache trong pod, không xuống database
+  if (Math.random() < share(s.cached, s.inn)) return spawn([from, ing, tyk, auth, ten, blk, v(X.blocky, 14, z)], 'cache', lane);
+  // Hỏng vì pool cạn hoặc pod quá tải
+  if (Math.random() < share(s.failed, s.inn)) return spawn([from, ing, tyk, auth, ten, blk, v(X.blocky + 4, -11 - Math.random() * 4, z)], 'rej', lane, [5]);
+  const path = [from, ing, tyk, auth, ten, blk, v(X.mongo, 0, z), v(X.pg, 0, z)];
+  const usesLlm = Math.random() < share(s.llm, s.inn - s.cached);
+  if (usesLlm) path.push(v(X.llm, 0, z));
+  spawn(path, usesLlm ? 'llm' : 'ok', lane, [5]);
+  // Nhánh phụ: dòng log sinh ra đi xuống Alloy và Loki
+  if (Math.random() < 0.22) setTimeout(() => spawn([v(X.blocky, -1, z), v(X.tel, -18, -30), v(X.tel + 26, -18, -30), v(X.tel + 50, -18, -30)], 'write', lane), 700);
+}
+// ── systems/v1-blocky/scenarios.js ──
+/* ======================================================================
+   KỊCH BẢN của hệ thống này.
+   Mỗi kịch bản chỉ ghi những tham số khác với mặc định (SCENARIO_BASE).
+   MỌI CON SỐ LÀ GIẢ ĐỊNH. Giá trị chọn sao cho mỗi kịch bản làm nổi đúng MỘT nút thắt.
+   ====================================================================== */
+const SCENARIO_BASE = { ...P };       // chụp giá trị mặc định sau khi mọi module đã khai báo tham số
+addScenario('normal', 'Ngày thường trên cụm prod (AWS)', {});
+addScenario('peak', 'Cao điểm giờ hành chính, chưa co giãn', { rps: 1800 });
+addScenario('scaled', 'Cao điểm, đã bật tự co giãn', { rps: 1800, auto: true });
+addScenario('noisy', 'Một tenant ồn ào chiếm 65% lưu lượng', { rps: 1200, hot: 65 });
+addScenario('poolout', 'Mongo chậm, pool kết nối cạn', { rps: 900, mongoPool: 4 });
+addScenario('llmdown', 'LiteLLM sự cố, mọi tính năng AI chết', { rps: 700, litellmUp: false });
+addScenario('stackit', 'Cụm STACKIT: nhỏ hơn, thiếu một số service', { rps: 90, tenants: 66, pods: 3 });
+// ── kit/js/5-ui.js ──
+/* ======================================================================
+   GIAO DIỆN — KIT: nút kịch bản, thanh trượt, ghép số liệu và lời diễn giải của các khối.
+   Thanh trượt và công tắc KHÔNG cần viết JS: chỉ cần HTML có thuộc tính data-param ghi tên tham số trong P.
+     <b data-val="pods"></b>                          hiển thị giá trị (thêm data-unit="%" nếu cần đơn vị)
+     <input type="range" data-param="pods" …>         đổi P.pods
+     <input type="checkbox" data-param="auto">        đổi P.auto
+     thêm thuộc tính data-rebuild nếu đổi tham số này phải dựng lại các làn
+   Phần riêng của hệ thống: SYS.rpsMax, SYS.scaleText(), SYS.defaultStory(), SYS.statusNote.
+   ====================================================================== */
+const RPS_DECADES = Math.log10((SYS.rpsMax || 50000) / 10);
+const rpsFromSlider = (s) => Math.round(Math.pow(10, 1 + (s / 1000) * RPS_DECADES));
+const sliderFromRps = (e) => Math.round((Math.log10(Math.max(10, e)) - 1) / RPS_DECADES * 1000);
+let activePreset = '', viewReady = false;
+
+function syncInputs() {
+  $('rps').value = sliderFromRps(P.rps); $('vRps').textContent = fmt(P.rps);
+  document.querySelectorAll('[data-param]').forEach((el) => { if (el.type === 'checkbox') el.checked = !!P[el.dataset.param]; else el.value = P[el.dataset.param]; });
+  document.querySelectorAll('[data-val]').forEach((el) => { el.textContent = nf.format(P[el.dataset.val]) + (el.dataset.unit || ''); });
+  document.querySelectorAll('[data-preset]').forEach((b) => b.classList.toggle('active', b.dataset.preset === activePreset));
+}
+function rebuild() { resetState(); buildLanes(); if (viewReady) applyView(); }
+function apply(key) {
+  const sc = SCENARIOS.find((x) => x.key === key); if (!sc) return;
+  Object.assign(P, SCENARIO_BASE, sc.values); activePreset = key;
+  rebuild(); syncInputs();
+}
+SCENARIOS.forEach((sc, i) => {
+  const b = document.createElement('button'); b.dataset.preset = sc.key; b.textContent = `${i + 1}. ${sc.label}`;
+  b.addEventListener('click', () => apply(sc.key)); $('scenarios').append(b);
+});
+$('rps').addEventListener('input', (e) => { P.rps = rpsFromSlider(+e.target.value); activePreset = ''; syncInputs(); });
+document.querySelectorAll('[data-param]').forEach((el) => el.addEventListener(el.type === 'checkbox' ? 'change' : 'input', () => {
+  P[el.dataset.param] = el.type === 'checkbox' ? el.checked : +el.value; activePreset = '';
+  if (el.dataset.rebuild !== undefined) rebuild();
+  syncInputs();
+}));
+$('reset').addEventListener('click', resetState);
+
+function story() {
+  const main = [], notes = [];
+  for (const fn of STORIES) for (const item of fn(S.r) || []) (item.level === 'note' ? notes : main).push(item.html);
+  if (!main.length) main.push(SYS.defaultStory(S.r));
+  notes.push(`<p class="muted">${SYS.statusNote}</p>`);
+  $('storyText').innerHTML = main.concat(notes).join('');
+}
+function hud() {
+  const r = S.r;
+  $('sIn').textContent = fmt(r.inn);
+  $('sServed').textContent = fmt(r.served);
+  $('sFail').textContent = fmt(r.failed + r.blocked + (r.unauth || 0)); cls($('sFail'), (r.failed + r.blocked) > 1 ? 'bad' : '');
+  $('sWait').textContent = fmtWait(r.wait); cls($('sWait'), r.wait > 1 ? 'bad' : r.wait > 0.2 ? 'warn' : '');
+  $('tServed').textContent = fmt(S.tot.served); $('tFail').textContent = fmt(S.tot.failed + S.tot.blocked);
+  const llmCell = opt('tLlm'); if (llmCell) llmCell.textContent = fmt(S.tot.llm);
+  for (const fn of HUDS) fn(r);
+  $('scale').textContent = SYS.scaleText(r);
+}
+const spawnRate = () => Math.min(420, Math.max(12, Math.sqrt(P.rps) * 6));       // hạt/giây hiển thị
+// ── kit/js/6-review.js ──
+/* ======================================================================
+   REVIEW THEO MODULE (lõi)
+   Mỗi module có một ô ghi chú riêng trong bảng chi tiết; phần giới thiệu chung có ô riêng ở cuối bảng giới thiệu.
+   Ghi chú lưu trong localStorage của trình duyệt. File HTML này không tự gọi được Claude:
+   nút "Sao chép prompt" tạo sẵn một prompt chỉ rõ thư mục module được phép sửa, để dán vào một phiên Claude.
+   ====================================================================== */
+const REVIEW_KEY = `sim3d-review-${SYS.key}`;
+let REVIEWS = {};
+try { REVIEWS = JSON.parse(localStorage.getItem(REVIEW_KEY) || '{}') || {}; } catch { REVIEWS = {}; }
+const reviewTitle = (key) => key === 'overview' ? 'Giới thiệu chung' : INFO[key].title;
+const reviewDir = (key) => `docs/simulation/systems/${SYS.key}/modules/${MODULE_DIRS[key]}/`;
+
+function saveReview(key, text) {
+  if (text.trim()) REVIEWS[key] = text; else delete REVIEWS[key];
+  try { localStorage.setItem(REVIEW_KEY, JSON.stringify(REVIEWS)); } catch { /* không lưu được thì ghi chú chỉ tồn tại trong lần mở này */ }
+  markReviews(); if (typeof cloudSaveReview === 'function') cloudSaveReview(key);
+}
+function markReviews() {
+  const n = Object.keys(REVIEWS).length;
+  $('rvAll').textContent = `Review: ${n}`; $('rvAll').disabled = n === 0;
+  document.querySelectorAll('#chips button').forEach((b) => b.classList.toggle('has-review', !!REVIEWS[b.dataset.key]));
+}
+// ---- Context của module: thư mục, các file, tham số, dữ liệu nó ghi và đọc. Dùng để hiển thị và để kèm vào prompt.
+const FILE_ROLE = {
+  'info.js': 'nội dung bảng chi tiết (SHORT, INFO)', 'io.js': 'đầu vào, đầu ra và ví dụ', 'scene.js': 'khối 3D và đường nối', 'model.js': 'tham số và tầng mô hình (STAGES, RESETS)',
+  'ui.js': 'số liệu, màu khối, lời diễn giải (HUDS, STORIES)', 'controls.html': 'thanh trượt và công tắc (data-param)', 'stats.html': 'các dòng số liệu',
+};
+const RULES = SYS.rules;
+function moduleContext(key) {
+  const files = (MODULE_FILES[key] || []).map((f) => `${f}${FILE_ROLE[f] ? ' : ' + FILE_ROLE[f] : f.startsWith('intro/') ? ' : một mục trong bảng giới thiệu' : ''}`);
+  const params = [...document.querySelectorAll('[data-param]')].filter((el) => (MODULE_PARAMS[key] || []).includes(el.dataset.param)).map((el) => `P.${el.dataset.param} = ${P[el.dataset.param]}`);
+  return { title: reviewTitle(key), dir: reviewDir(key), files, params };
+}
+function contextText(key) {
+  const c = moduleContext(key);
+  return `Module: ${c.title} (khóa: ${key})
+Thư mục: ${c.dir}
+File trong module:
+${c.files.map((f) => '- ' + f).join('\n')}${c.params.length ? '\nTham số điều khiển của module (giá trị đang đặt): ' + c.params.join(', ') : ''}
+Quy tắc:
+${RULES.map((r) => '- ' + r).join('\n')}`;
+}
+function loadContext(key) {
+  const c = moduleContext(key), esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  $('ctxBody').innerHTML = `<p>Thư mục: <code>${c.dir}</code></p><ul>${c.files.map((f) => `<li><code>${esc(f.split(' : ')[0])}</code>${f.includes(' : ') ? ': ' + esc(f.split(' : ')[1]) : ''}</li>`).join('')}</ul>
+    ${c.params.length ? `<p>Tham số điều khiển: <code>${c.params.join(', ')}</code></p>` : ''}<p class="muted">Quy tắc khi sửa:</p><ul>${RULES.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>
+    <p class="muted">Phần context này được kèm sẵn trong prompt khi bấm “Sao chép prompt”.</p>`;
+  $('ctxMd').textContent = CONTEXT_MD;
+}
+const fullContext = () => ($('rvFull').checked ? `\n\n===== Toàn bộ CONTEXT.md của hệ thống =====\n${CONTEXT_MD}` : '');
+function reviewPrompt(key) {
+  return `Sửa module "${reviewTitle(key)}" (khóa: ${key}) của file mô phỏng 3D "${SYS.title}".
+
+Context:
+${contextText(key)}
+
+Cách làm:
+1. Đọc docs/simulation/systems/${SYS.key}/CONTEXT.md nếu cần chi tiết hơn phần context ở trên.
+2. Sửa theo yêu cầu bên dưới, chỉ trong ${reviewDir(key)}
+3. Chạy: node docs/simulation/build.mjs --only ${SYS.key}, lỗi thì sửa cho tới khi qua.
+4. Báo lại ngắn gọn: đã sửa file nào, kết quả build.
+
+Yêu cầu review của tôi:
+${REVIEWS[key].trim()}${fullContext()}`;
+}
+function allReviewsPrompt() {
+  const keys = ['overview', ...ORDER].filter((k) => REVIEWS[k]);
+  return `Sửa file mô phỏng 3D "${SYS.title}" theo các ghi chú review dưới đây, mỗi ghi chú thuộc một module độc lập.
+
+Quy tắc chung:
+${RULES.map((r) => '- ' + r).join('\n')}
+
+Cách làm: sửa lần lượt từng module trong thư mục của nó, rồi chạy node docs/simulation/build.mjs --only ${SYS.key} và báo lại theo từng module.
+
+${keys.map((k) => { const c = moduleContext(k); return `### ${c.title} (khóa: ${k})\nThư mục: ${c.dir}\nFile: ${c.files.map((f) => f.split(' : ')[0]).join(', ')}\nYêu cầu:\n${REVIEWS[k].trim()}`; }).join('\n\n')}${fullContext()}`;
+}
+async function copyText(text, statusEl) {
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch {
+    const t = document.createElement('textarea'); t.value = text; t.style.cssText = 'position:fixed;opacity:0'; document.body.append(t); t.select();
+    try { ok = document.execCommand('copy'); } catch { ok = false; }
+    t.remove();
+  }
+  statusEl.textContent = ok ? 'Đã sao chép. Dán vào phiên Claude.' : 'Trình duyệt chặn sao chép. Hãy chọn và sao chép thủ công.';
+  setTimeout(() => { statusEl.textContent = ''; }, 4000);
+}
+// Bảng chi tiết: showInfo() gọi loadReview(key) mỗi lần mở một module.
+function loadReview(key) {
+  $('rvText').value = REVIEWS[key] || ''; $('rvStatus').textContent = '';
+  $('rvPath').textContent = `Thư mục của module: ${reviewDir(key)}`;
+  $('rvCopy').disabled = !REVIEWS[key];
+}
+$('rvText').addEventListener('input', (e) => { if (openKey) { saveReview(openKey, e.target.value); $('rvCopy').disabled = !REVIEWS[openKey]; } });
+$('rvText').addEventListener('keydown', (e) => { if (e.key !== 'Escape') e.stopPropagation(); });      // gõ chữ không kích hoạt phím tắt
+$('rvCopy').addEventListener('click', () => copyText(reviewPrompt(openKey), $('rvStatus')));
+$('rvClear').addEventListener('click', () => { saveReview(openKey, ''); loadReview(openKey); });
+$('rvOvText').value = REVIEWS.overview || ''; $('rvOvCopy').disabled = !REVIEWS.overview;
+$('rvOvText').addEventListener('input', (e) => { saveReview('overview', e.target.value); $('rvOvCopy').disabled = !REVIEWS.overview; });
+$('rvOvText').addEventListener('keydown', (e) => { if (e.key !== 'Escape') e.stopPropagation(); });
+$('rvOvCopy').addEventListener('click', () => copyText(reviewPrompt('overview'), $('rvOvStatus')));
+$('rvAll').addEventListener('click', () => copyText(allReviewsPrompt(), $('rvAll')).then(() => setTimeout(markReviews, 1500)));
+// ── kit/js/7-info-interact.js ──
+let openKey = null, glow = null;
+const li = (xs) => '<ul>' + xs.map((x) => `<li>${x}</li>`).join('') + '</ul>';
+function showInfo(key, mesh) {
+  const d = INFO[key]; if (!d) return;
+  openKey = key;
+  $('dTag').textContent = d.tag; $('dTitle').textContent = d.title;
+  $('dBody').innerHTML = `<p>${d.role}</p><div class="live" id="dLive"></div>
+    <h2 data-sec="d:in">Đầu vào</h2><dl class="io">${d.io.in.map(([n, t]) => `<dt>${n}</dt><dd>${t}</dd>`).join('')}</dl>
+    <h2 data-sec="d:out">Đầu ra</h2><dl class="io">${d.io.out.map(([n, t]) => `<dt>${n}</dt><dd>${t}</dd>`).join('')}</dl>
+    <h2 data-sec="d:ex">Ví dụ</h2><div>${d.io.examples.map((x) => `<div class="ex"><b>${escHtml(x.title)}</b><span class="exl">Vào</span><pre>${escHtml(x.in)}</pre><span class="exl">Ra</span><pre>${escHtml(x.out)}</pre></div>`).join('')}<p class="muted">Dữ liệu trong ví dụ là dữ liệu giả lập.</p></div>
+    <h2 data-sec="d:how">Hoạt động thế nào</h2>${li(d.how)}
+    <h2 data-sec="d:use">Use case hay gặp</h2>${li(d.use)}
+    <h2 data-sec="d:issues">Vấn đề thường xảy ra và cách giải quyết</h2>
+    <div>${d.issues.map(([name, why, fix]) => `<div class="issue"><b>${name}</b><span>${why}</span><br><em>Cách xử lý:</em> <span>${fix}</span></div>`).join('')}</div>
+    <h2 data-sec="d:stack">Công nghệ và triển khai</h2><p>${d.stack}</p>`;
+  $('dLive').textContent = d.live(S.r); loadReview(key); loadContext(key); if (viewReady) { detailSections(); foldLabel(); }
+  $('detail').classList.add('open'); document.body.classList.add('detail-open'); $('detail').scrollTop = 0; $('detail').focus();
+  if (glow) glow.material.emissive.setHex(0);
+  glow = mesh && mesh.material && mesh.material.emissive ? mesh : clickable.find((o) => o.userData.key === key && o.material.emissive) || laneClickable.find((o) => o.userData.key === key && o.material.emissive && o.material !== laneMat) || null;
+  if (glow) glow.material.emissive.setHex(0x335577);
+  document.querySelectorAll('#chips button').forEach((b) => b.classList.toggle('active', b.dataset.key === key));
+}
+function hideInfo() {
+  openKey = null; $('detail').classList.remove('open'); document.body.classList.remove('detail-open');
+  if (glow) { glow.material.emissive.setHex(0); glow = null; }
+  document.querySelectorAll('#chips button').forEach((b) => b.classList.remove('active'));
+}
+$('closeDetail').addEventListener('click', hideInfo);
+addEventListener('keydown', (e) => { if (e.key === 'Escape') hideInfo(); });
+for (const k of ORDER) { const b = document.createElement('button'); b.textContent = SHORT[k]; b.dataset.key = k; b.addEventListener('click', () => showInfo(k)); $('chips').append(b); }
+markReviews();
+
+// Bấm vào khối trong cảnh 3D (phân biệt với kéo để xoay)
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+function hit(ev) {
+  const r = renderer.domElement.getBoundingClientRect();
+  mouse.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(mouse, camera);
+  const h = ray.intersectObjects([...clickable, ...laneClickable], false)[0];
+  return h ? h.object : null;
+}
+let downAt = null;
+renderer.domElement.addEventListener('pointerdown', (e) => { downAt = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener('pointerup', (e) => {
+  if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 5) return;
+  const o = hit(e); if (o) showInfo(o.userData.key, o.isSprite ? null : o);
+});
+renderer.domElement.addEventListener('pointermove', (e) => { renderer.domElement.style.cursor = hit(e) ? 'pointer' : 'grab'; });
+
+
+// ── kit/js/8-view.js ──
+/* ======================================================================
+   3c. ẨN / HIỆN TÙY CHỈNH — bảng, lớp hiển thị 3D, từng mục trong bảng
+   Lựa chọn được nhớ lại cho lần mở sau (localStorage, nếu trình duyệt cho phép).
+   ====================================================================== */
+const VIEW = { controls: true, stats: true, story: true, labels: true, particles: true, grid: true, running: true, closed: [] };
+const KEY = `sim3d-view-${SYS.key}`;
+try { Object.assign(VIEW, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* không lưu được thì dùng mặc định */ }
+VIEW.running = true;      // luôn bắt đầu ở trạng thái chạy
+const saveView = () => { try { localStorage.setItem(KEY, JSON.stringify(VIEW)); } catch { /* bỏ qua */ } };
+function applyView() {
+  for (const k of ['controls', 'stats', 'story']) document.body.classList.toggle('no-' + k, !VIEW[k]);
+  scene.traverse((o) => { if (o.isSprite) o.visible = VIEW.labels; });
+  pMesh.visible = VIEW.particles; grid.visible = VIEW.grid;
+  document.querySelectorAll('[data-toggle]').forEach((b) => {
+    const k = b.dataset.toggle; b.setAttribute('aria-pressed', String(!!VIEW[k]));
+    if (k === 'running') b.textContent = VIEW.running ? 'Đang chạy' : 'Đã tạm dừng';
+  });
+  const allHidden = !VIEW.controls && !VIEW.stats && !VIEW.story;
+  $('hideAll').textContent = allHidden ? 'Hiện tất cả bảng' : 'Ẩn tất cả bảng';
+  saveView();
+}
+function toggleView(k) { VIEW[k] = !VIEW[k]; applyView(); }
+function toggleAll() {
+  const show = !VIEW.controls && !VIEW.stats && !VIEW.story;
+  VIEW.controls = VIEW.stats = VIEW.story = show;
+  if (!show) hideInfo();
+  applyView();
+}
+document.querySelectorAll('[data-toggle]').forEach((b) => b.addEventListener('click', () => toggleView(b.dataset.toggle)));
+$('hideAll').addEventListener('click', toggleAll);
+addEventListener('keydown', (e) => {
+  if (e.target.matches('input, textarea, select') || e.ctrlKey || e.metaKey || e.altKey || $('intro').classList.contains('open')) return;
+  const map = { 1: 'controls', 2: 'stats', 3: 'story', 4: 'labels', 5: 'particles', 6: 'grid' };
+  if (map[e.key]) toggleView(map[e.key]);
+  else if (e.key === ' ' && !e.target.matches('button')) { e.preventDefault(); toggleView('running'); }
+  else if (e.key === 'h' || e.key === 'H') toggleAll();
+});
+/* ---------- Giao diện sáng / tối ---------- */
+function applyTheme(name) {
+  theme = name === 'light' ? 'light' : 'dark';
+  const t = THEME[theme];
+  document.body.classList.toggle('light', theme === 'light');
+  scene.background.setHex(t.bg); scene.fog.color.setHex(t.bg);
+  scene.remove(grid); grid.geometry.dispose();
+  grid = new THREE.GridHelper(220, 44, t.grid1, t.grid2); grid.position.y = -6; grid.visible = VIEW.grid; scene.add(grid);
+  for (const hook of THEME_HOOKS) hook(t);
+  scene.traverse((o) => { if (o.isSprite && o.userData.text) drawLabel(o); });
+  $('themeBtn').textContent = theme === 'light' ? 'Giao diện: Sáng' : 'Giao diện: Tối';
+  $('themeBtn').setAttribute('aria-label', 'Đổi giao diện, hiện tại ' + (theme === 'light' ? 'sáng' : 'tối'));
+  VIEW.theme = theme; saveView();
+}
+// Các bảng luôn nằm dưới thanh công cụ, kể cả khi thanh công cụ xuống dòng trên màn hình hẹp
+new ResizeObserver(() => document.documentElement.style.setProperty('--top', ($('bar').offsetHeight + 24) + 'px')).observe($('bar'));
+$('themeBtn').addEventListener('click', () => applyTheme(theme === 'light' ? 'dark' : 'light'));
+addEventListener('keydown', (e) => {
+  if ((e.key === 't' || e.key === 'T') && !e.target.matches('input, textarea, select') && !e.ctrlKey && !e.metaKey && !e.altKey) applyTheme(theme === 'light' ? 'dark' : 'light');
+});
+// Thu gọn từng mục: bấm vào tiêu đề (h2). Dùng cho bảng Điều khiển, Chỉ số, bảng chi tiết module và bảng giới thiệu.
+// id phải ổn định để trạng thái đóng/mở được nhớ lại (lưu trong VIEW.closed).
+function collapsible(h, id) {
+  if (h.classList.contains('sec')) return;
+  const body = [];
+  for (let n = h.nextElementSibling; n && n.tagName !== 'H2'; n = n.nextElementSibling) body.push(n);
+  h.classList.add('sec'); h.tabIndex = 0; h.setAttribute('role', 'button'); h.dataset.sec = id;
+  const set = (closed) => { h.classList.toggle('closed', closed); h.setAttribute('aria-expanded', String(!closed)); body.forEach((n) => n.classList.toggle('sec-hidden', closed)); };
+  h.setClosed = (closed) => { set(closed); VIEW.closed = VIEW.closed.filter((x) => x !== id); if (closed) VIEW.closed.push(id); saveView(); };
+  const flip = () => h.setClosed(!h.classList.contains('closed'));
+  h.addEventListener('click', flip);
+  h.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); flip(); } });
+  set(VIEW.closed.includes(id));
+}
+document.querySelectorAll('#controls h2, #stats h2').forEach((h, i) => collapsible(h, 's' + i));
+// Bảng chi tiết: các mục cố định (Context, Review) gắn một lần; các mục nội dung gắn lại mỗi lần mở module (xem showInfo).
+// Trạng thái đóng/mở dùng chung cho mọi module: thu gọn "Use case" ở một module thì module khác cũng thu gọn.
+document.querySelectorAll('#detail section > h2[data-sec]').forEach((h) => collapsible(h, h.dataset.sec));
+function detailSections() { document.querySelectorAll('#dBody h2[data-sec]').forEach((h) => collapsible(h, h.dataset.sec)); }
+$('dFold').addEventListener('click', () => {
+  const hs = [...document.querySelectorAll('#detail h2.sec')], close = hs.some((h) => !h.classList.contains('closed'));
+  hs.forEach((h) => h.setClosed(close)); foldLabel();
+});
+function foldLabel() { $('dFold').textContent = [...document.querySelectorAll('#detail h2.sec')].some((h) => !h.classList.contains('closed')) ? 'Thu gọn tất cả' : 'Mở tất cả'; }
+$('detail').addEventListener('click', (e) => { if (e.target.closest('h2.sec')) foldLabel(); });
+document.querySelectorAll('#introText section > h2').forEach((h) => collapsible(h, 'i:' + h.parentElement.id));
+
+
+
+// Kéo mép trái bảng chi tiết để đổi chiều rộng (ô review rộng theo). Bấm đúp: về mặc định. Phím ← →: mỗi lần 24px.
+const DW_DEFAULT = 410, dwMax = () => Math.max(320, Math.min(1100, innerWidth - 340));
+function setDetailWidth(w, save = true) {
+  w = Math.round(Math.max(320, Math.min(dwMax(), w)));
+  document.documentElement.style.setProperty('--dw', w + 'px'); $('dGrip').setAttribute('aria-valuenow', w);
+  if (save) { VIEW.detailW = w; saveView(); }
+}
+if (Number.isFinite(VIEW.detailW)) setDetailWidth(VIEW.detailW, false);
+$('dGrip').addEventListener('pointerdown', (e) => {
+  e.preventDefault(); $('dGrip').setPointerCapture(e.pointerId); $('dGrip').classList.add('drag'); document.body.classList.add('resizing');
+  const move = (ev) => setDetailWidth(innerWidth - ev.clientX - 12 - 5, false);
+  const up = () => { $('dGrip').removeEventListener('pointermove', move); $('dGrip').classList.remove('drag'); document.body.classList.remove('resizing'); setDetailWidth($('detail').offsetWidth); };
+  $('dGrip').addEventListener('pointermove', move); $('dGrip').addEventListener('pointerup', up, { once: true }); $('dGrip').addEventListener('pointercancel', up, { once: true });
+});
+$('dGrip').addEventListener('dblclick', () => setDetailWidth(DW_DEFAULT));
+$('dGrip').addEventListener('keydown', (e) => {
+  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+  e.preventDefault(); e.stopPropagation(); setDetailWidth($('detail').offsetWidth + (e.key === 'ArrowLeft' ? 24 : -24));
+});
+addEventListener('resize', () => { if ($('detail').offsetWidth > dwMax()) setDetailWidth(dwMax(), false); });
+// ── kit/js/9-intro.js ──
+/* ======================================================================
+   3d. GIỚI THIỆU DỰ ÁN — mở bằng nút trên thanh công cụ hoặc phím I
+   ====================================================================== */
+const intro = $('intro'), introText = $('introText');
+// Các mục được ghép từ modules/*/intro/*.html theo thứ tự tên file; số thứ tự được đánh tự động ở đây.
+introText.querySelectorAll('section:not(.review)').forEach((sec, n) => {
+  const h = sec.querySelector('h2'); h.textContent = `${n + 1}. ${h.textContent}`;
+  const a = document.createElement('a'); a.href = '#' + sec.id; a.textContent = sec.querySelector('h2').textContent;
+  a.addEventListener('click', (e) => { e.preventDefault(); sec.scrollIntoView({ block: 'start' }); });
+  $('introToc').append(a);
+});
+introText.addEventListener('scroll', () => {
+  let cur = null;
+  introText.querySelectorAll('section:not(.review)').forEach((sec) => { if (sec.offsetTop - introText.scrollTop < 140) cur = sec.id; });
+  $('introToc').querySelectorAll('a').forEach((a) => a.classList.toggle('on', a.getAttribute('href') === '#' + cur));
+});
+function openIntro() { intro.classList.add('open'); intro.focus(); introText.dispatchEvent(new Event('scroll')); }
+function closeIntro() { intro.classList.remove('open'); }
+$('openIntro').addEventListener('click', openIntro);
+$('closeIntro').addEventListener('click', closeIntro);
+intro.addEventListener('mousedown', (e) => { if (e.target === intro) closeIntro(); });
+introText.querySelectorAll('[data-goto]').forEach((b) => b.addEventListener('click', () => { closeIntro(); if (!VIEW.labels) toggleView('labels'); showInfo(b.dataset.goto); }));
+addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeIntro();
+  else if ((e.key === 'i' || e.key === 'I') && !e.target.matches('input, textarea, select') && !e.ctrlKey && !e.metaKey) (intro.classList.contains('open') ? closeIntro : openIntro)();
+});
+
+// ── kit/js/10-loop.js ──
+/* ======================================================================
+   4. VÒNG LẶP
+   ====================================================================== */
+let last = performance.now(), carry = 0, uiTimer = 0;
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (VIEW.running) {
+    step(dt);
+    carry += spawnRate() * dt;
+    while (carry >= 1) { spawnRequest(); carry -= 1; }
+    moveParticles(dt); paintLanes();
+  }
+  if ((uiTimer += dt) > 0.25) { hud(); story(); if (openKey && $('dLive')) $('dLive').textContent = INFO[openKey].live(S.r); uiTimer = 0; }
+  orbit.update(); renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+apply(SCENARIOS[0] && SCENARIOS[0].key); step(0.016); hud(); story(); viewReady = true; if (openKey) { detailSections(); foldLabel(); } applyView(); applyTheme(VIEW.theme || 'dark');
+try { if (!localStorage.getItem(`sim3d-intro-${SYS.key}`)) { openIntro(); localStorage.setItem(`sim3d-intro-${SYS.key}`, '1'); } } catch { /* bỏ qua */ }
+window.__sim = { SYS, P, S, apply, showInfo, INFO, VIEW };          // tiện kiểm tra trong console
+requestAnimationFrame(frame);
+// ── kit/js/11-cloud.js ──
+/* ======================================================================
+   SỬA TRỰC TIẾP BẰNG CLAUDE (lõi) — chỉ hoạt động khi trang được mở trong Claude (artifact).
+   Mở file HTML trên máy thì window.claude không tồn tại: mọi thứ ở đây tự ẩn, cách "Sao chép prompt" vẫn dùng được.
+
+   Ba việc:
+   1. Ghi chú review lưu vào kho dữ liệu của trang (db: reviews/<khóa>) để phiên Claude đọc được mà không cần dán.
+   2. Nút "Sửa ngay bằng Claude": gửi nội dung chữ hiện tại của module + ghi chú cho Claude, nhận đề xuất,
+      người dùng xem rồi bấm "Áp dụng". Bản đã áp dụng lưu ở db: content/<khóa> và đè lên nội dung gốc khi trang mở.
+   3. Yêu cầu vượt ngoài phần chữ (khối 3D, mô hình, thanh điều khiển, phần giới thiệu) không sửa tại trang được:
+      ghi chú vẫn nằm trong db, phiên Claude sẽ sửa file nguồn rồi xuất bản lại.
+
+   Câu trả lời của Claude và dữ liệu trong db luôn được coi là CHỮ THƯỜNG: escape toàn bộ, chỉ `…` được hiển thị thành <code>.
+   ====================================================================== */
+const TEXT_FIELDS = ['title', 'tag', 'role', 'stack'], LIST_FIELDS = ['how', 'use'];
+const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+const toPlain = (html) => String(html).replace(/<code>(.*?)<\/code>/g, '`$1`').replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+const toHtml = (plain) => esc(plain).replace(/`([^`\n]+)`/g, '<code>$1</code>');
+const snapshotOf = (key) => ({ short: SHORT[key], ...Object.fromEntries(TEXT_FIELDS.map((f) => [f, INFO[key][f]])), ...Object.fromEntries(LIST_FIELDS.map((f) => [f, [...INFO[key][f]]])), issues: INFO[key].issues.map((x) => [...x]) });
+const ORIGINAL = Object.fromEntries(ORDER.map((k) => [k, snapshotOf(k)]));      // nội dung gốc (HTML tin cậy, do build sinh ra)
+const plainOf = (key) => { const c = snapshotOf(key), p = (v) => toPlain(v); return { short: p(c.short), title: p(c.title), tag: p(c.tag), role: p(c.role), how: c.how.map(p), use: c.use.map(p), issues: c.issues.map((x) => ({ name: p(x[0]), cause: p(x[1]), fix: p(x[2]) })), stack: p(c.stack) }; };
+
+const canon = (c) => JSON.stringify(['short', 'title', 'tag', 'role', 'how', 'use', 'issues', 'stack'].map((f) => c[f]));
+// Kiểm tra hình dạng dữ liệu (từ Claude hoặc từ db) trước khi dùng. Trả về bản sạch hoặc null.
+function cleanContent(v) {
+  const str = (x, max) => typeof x === 'string' && x.trim() && x.length <= max ? x.trim() : null;
+  if (!v || typeof v !== 'object') return null;
+  const out = { short: str(v.short, 40), title: str(v.title, 120), tag: str(v.tag, 120), role: str(v.role, 1500), stack: str(v.stack, 800) };
+  for (const f of LIST_FIELDS) out[f] = Array.isArray(v[f]) && v[f].length && v[f].length <= 12 && v[f].every((x) => str(x, 600)) ? v[f].map((x) => x.trim()) : null;
+  out.issues = Array.isArray(v.issues) && v.issues.length && v.issues.length <= 12 && v.issues.every((x) => x && str(x.name, 120) && str(x.cause, 600) && str(x.fix, 800)) ? v.issues.map((x) => ({ name: x.name.trim(), cause: x.cause.trim(), fix: x.fix.trim() })) : null;
+  return Object.values(out).every((x) => x !== null) ? out : null;
+}
+function applyContent(key, c) {      // c: bản chữ thường đã qua cleanContent, hoặc null để trả về nội dung gốc
+  const src = c ? { short: esc(c.short), title: c.title, tag: c.tag, role: toHtml(c.role), stack: toHtml(c.stack), how: c.how.map(toHtml), use: c.use.map(toHtml), issues: c.issues.map((x) => [esc(x.name), toHtml(x.cause), toHtml(x.fix)]) } : ORIGINAL[key];
+  SHORT[key] = c ? c.short : ORIGINAL[key].short;       // SHORT, title, tag được gán bằng textContent nên giữ chữ thường
+  Object.assign(INFO[key], { title: src.title, tag: src.tag, role: src.role, stack: src.stack, how: src.how, use: src.use, issues: src.issues });
+  const chip = document.querySelector(`#chips button[data-key="${key}"]`); if (chip) chip.textContent = SHORT[key];
+  if (openKey === key) { const top = $('detail').scrollTop; showInfo(key); $('detail').scrollTop = top; }
+}
+
+const CLOUD = { db: null, sample: null, edited: new Set(), timers: {}, busy: {}, ctl: null, proposal: null };
+const cloudNote = (el, text) => { el.textContent = text; el.hidden = !text; };
+
+// ---- 1. Ghi chú review ↔ db
+function cloudSaveReview(key) {
+  if (!CLOUD.db) return;
+  clearTimeout(CLOUD.timers[key]);
+  CLOUD.timers[key] = setTimeout(async () => {
+    CLOUD.timers[key] = null;
+    if (CLOUD.busy[key]) { cloudSaveReview(key); return; }           // mỗi lúc chỉ một lượt ghi cho một tài liệu
+    CLOUD.busy[key] = true;
+    try {
+      const ref = CLOUD.db.doc('reviews/' + key);
+      if (REVIEWS[key]) await ref.set({ key, module: reviewTitle(key), dir: reviewDir(key), text: REVIEWS[key], status: 'open', updatedAt: new Date().toISOString() });
+      else await ref.delete();
+      if ((openKey === key || key === 'overview') && REVIEWS[key] && !CLOUD.ctl && !CLOUD.proposal) cloudNote(key === 'overview' ? $('rvOvCloud') : $('rvCloud'), 'Ghi chú đã lưu vào trang. Phiên Claude đọc được, không cần dán.');
+    } catch (e) {
+      if (openKey === key) cloudNote($('rvCloud'), e && e.code === 'quota_exceeded' ? 'Kho dữ liệu của trang đã đầy; ghi chú chỉ lưu trong trình duyệt này.' : 'Chưa lưu được ghi chú vào trang; ghi chú vẫn nằm trong trình duyệt này.');
+    } finally { CLOUD.busy[key] = false; }
+  }, 900);
+}
+
+// ---- 2. Sửa ngay bằng Claude
+function fixPrompt(key) {
+  return `Bạn đang sửa NỘI DUNG CHỮ của một module trong trang mô phỏng 3D "${SYS.title}" (${SYS.subject}). Người dùng đã review module này và ghi yêu cầu sửa.
+
+Quy tắc bắt buộc:
+- Viết bằng tiếng Việt, ngắn gọn, đúng kỹ thuật.
+- Đây là THIẾT KẾ ĐỀ XUẤT cho một dự án nội bộ của Blocky (nền tảng chatbot doanh nghiệp nhiều tenant): log của các dịch vụ đi qua Alloy, rẽ sang Kafka, worker Go chuẩn hóa và phát hiện tấn công, dùng Redis, Elasticsearch, PostgreSQL, xem trên Grafana; chạy trên Kubernetes. Chưa triển khai. Không viết như thể đang chạy production hay đã đo được. Con số là giả định. Không bịa benchmark, sự cố thật, tên miền nội bộ.
+- Mọi event, bộ đếm và alert gắn tenant; không lưu user_email.
+- Chỉ sửa những gì yêu cầu nói tới; giữ nguyên phần còn lại, kể cả thứ tự.
+- Chữ thường, không HTML, không Markdown. Riêng tên kỹ thuật (topic, lệnh, trường) có thể đặt giữa hai dấu \` để hiện dạng mã.
+- Bạn chỉ sửa được các trường chữ bên dưới. Nếu yêu cầu đòi sửa thứ khác (khối 3D, màu, vị trí, mô hình tính toán, thanh điều khiển, số liệu, phần giới thiệu dự án), hoặc yêu cầu không rõ, hãy trả về {"cannot": "lý do ngắn gọn bằng tiếng Việt"}.
+
+Module: ${reviewTitle(key)} (khóa: ${key})
+
+Nội dung hiện tại (JSON):
+${JSON.stringify(plainOf(key), null, 1)}
+
+Yêu cầu review của người dùng:
+${REVIEWS[key].trim()}
+
+Trả về DUY NHẤT một đối tượng JSON, không kèm lời giải thích, theo đúng dạng:
+{"summary": "một câu nói đã đổi gì", "content": {"short": "tên ngắn trên nút, tối đa 30 ký tự", "title": "…", "tag": "…", "role": "…", "how": ["…"], "use": ["…"], "issues": [{"name": "…", "cause": "…", "fix": "…"}], "stack": "…"}}
+hoặc {"cannot": "…"}.`;
+}
+function showProposal(key, summary, c) {
+  const cur = plainOf(key), same = (a, b) => JSON.stringify(a) === JSON.stringify(b), parts = [];
+  const names = { short: 'Tên ngắn', title: 'Tiêu đề', tag: 'Nhãn', role: 'Vai trò', how: 'Hoạt động thế nào', use: 'Use case hay gặp', issues: 'Vấn đề và cách giải quyết', stack: 'Công nghệ và triển khai' };
+  for (const f of Object.keys(names)) {
+    if (same(cur[f], c[f])) continue;
+    const body = f === 'issues' ? '<ul>' + c.issues.map((x) => `<li><b>${esc(x.name)}</b> — ${toHtml(x.cause)} <em>Cách xử lý:</em> ${toHtml(x.fix)}</li>`).join('') + '</ul>'
+      : Array.isArray(c[f]) ? '<ul>' + c[f].map((x) => `<li>${toHtml(x)}</li>`).join('') + '</ul>' : `<p>${toHtml(c[f])}</p>`;
+    parts.push(`<h4>${names[f]}</h4>${body}`);
+  }
+  if (!parts.length) { cloudNote($('rvCloud'), 'Claude không đổi gì so với nội dung hiện tại. Hãy ghi yêu cầu cụ thể hơn.'); return; }
+  CLOUD.proposal = { key, content: c };
+  $('rvPropNote').textContent = (summary ? summary + ' ' : '') + 'Dưới đây là các mục thay đổi; mục không liệt kê được giữ nguyên.';
+  $('rvPropBody').innerHTML = parts.join('');
+  $('rvProposal').hidden = false; $('rvProposal').scrollIntoView({ block: 'nearest' });
+}
+function hideProposal() { CLOUD.proposal = null; $('rvProposal').hidden = true; $('rvPropBody').innerHTML = ''; }
+const SAMPLE_COPY = {
+  not_granted: 'Bạn chưa cho phép trang này dùng Claude, nên không sửa trực tiếp được.', sampling_disabled: 'Tài khoản này không dùng được Claude trong trang.',
+  rate_limited: 'Đang bị giới hạn lượt gọi. Thử lại sau ít phút.', session_expired: 'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.',
+  refused: 'Claude từ chối yêu cầu này. Hãy viết lại ghi chú.', invalid_json: 'Claude trả lời sai định dạng. Bấm lại để thử lần nữa.', prompt_too_large: 'Ghi chú quá dài. Hãy rút gọn.',
+};
+async function fixNow() {
+  const key = openKey; if (!key || !REVIEWS[key] || !CLOUD.sample) return;
+  hideProposal(); CLOUD.ctl = new AbortController();
+  $('rvFix').disabled = true; $('rvStop').hidden = false; cloudNote($('rvCloud'), 'Claude đang đọc ghi chú và soạn lại nội dung…');
+  try {
+    const res = await CLOUD.sample.json(fixPrompt(key), { signal: CLOUD.ctl.signal, cache: false, onText: ({ text }) => cloudNote($('rvCloud'), `Claude đang soạn… (${text.length} ký tự)`) });
+    if (openKey !== key) return;      // người dùng đã chuyển sang module khác
+    if (res && typeof res.cannot === 'string') { cloudNote($('rvCloud'), `Không sửa tại trang được: ${res.cannot} Ghi chú vẫn được lưu; trong cuộc trò chuyện với Claude chỉ cần nhắn “xử lý review” để sửa vào file nguồn.`); return; }
+    const c = cleanContent(res && res.content);
+    if (!c) { cloudNote($('rvCloud'), 'Đề xuất của Claude thiếu trường hoặc quá dài nên không dùng được. Bấm lại để thử lần nữa.'); return; }
+    cloudNote($('rvCloud'), ''); showProposal(key, typeof res.summary === 'string' ? res.summary.slice(0, 300) : '', c);
+  } catch (e) {
+    const code = e && e.code;
+    if (code === 'cancelled') cloudNote($('rvCloud'), 'Đã dừng.');
+    else cloudNote($('rvCloud'), SAMPLE_COPY[code] || 'Không gọi được Claude lúc này. Thử lại sau.');
+    if (['not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled', 'capability_removed'].includes(code)) { CLOUD.sample = null; $('rvFix').hidden = true; }
+  } finally { $('rvFix').disabled = false; $('rvStop').hidden = true; CLOUD.ctl = null; }
+}
+async function applyProposal() {
+  const p = CLOUD.proposal; if (!p) return;
+  $('rvApply').disabled = true;
+  try {
+    if (CLOUD.db) await CLOUD.db.doc('content/' + p.key).set({ ...p.content, key: p.key, dir: reviewDir(p.key), request: (REVIEWS[p.key] || '').slice(0, 4000), updatedAt: new Date().toISOString() });
+    CLOUD.edited.add(p.key); applyContent(p.key, p.content); hideProposal();
+    saveReview(p.key, ''); loadReview(p.key); cloudExtras(p.key);
+    cloudNote($('rvCloud'), CLOUD.db ? 'Đã áp dụng và lưu vào trang. File nguồn trên máy chưa đổi; nhắn Claude “đồng bộ nội dung về file nguồn” khi cần.' : 'Đã áp dụng cho lần mở này (không lưu được vào trang).');
+  } catch { cloudNote($('rvCloud'), 'Chưa lưu được vào trang. Thử bấm “Áp dụng” lại.'); }
+  finally { $('rvApply').disabled = false; }
+}
+async function restoreOriginal() {
+  const key = openKey; if (!key) return;
+  $('rvRestore').disabled = true;
+  try { if (CLOUD.db) await CLOUD.db.doc('content/' + key).delete(); CLOUD.edited.delete(key); applyContent(key, null); cloudExtras(key); cloudNote($('rvCloud'), 'Đã trả về nội dung gốc của module.'); }
+  catch { cloudNote($('rvCloud'), 'Chưa khôi phục được. Thử lại.'); }
+  finally { $('rvRestore').disabled = false; }
+}
+// Trạng thái các nút phụ thuộc module đang mở; showInfo() gọi lại qua loadReview → ở đây bắt bằng sự kiện bấm chip/khối.
+function cloudExtras(key) {
+  $('rvFix').hidden = !CLOUD.sample; $('rvFix').disabled = !REVIEWS[key] || !!CLOUD.ctl;
+  $('rvRestore').hidden = !CLOUD.edited.has(key);
+}
+const loadReviewBase = loadReview;
+loadReview = function (key) { loadReviewBase(key); if (CLOUD.proposal && CLOUD.proposal.key !== key) hideProposal(); if (CLOUD.ctl) CLOUD.ctl.abort(); cloudNote($('rvCloud'), ''); cloudExtras(key); };
+$('rvText').addEventListener('input', () => { if (openKey) cloudExtras(openKey); });
+$('rvFix').addEventListener('click', fixNow);
+$('rvStop').addEventListener('click', () => CLOUD.ctl && CLOUD.ctl.abort());
+$('rvApply').addEventListener('click', applyProposal);
+$('rvDiscard').addEventListener('click', () => { hideProposal(); cloudNote($('rvCloud'), 'Đã bỏ đề xuất. Ghi chú vẫn còn.'); });
+$('rvRestore').addEventListener('click', restoreOriginal);
+
+// ---- Khởi động: chỉ khi trang chạy trong Claude
+(async () => {
+  if (!window.claude || typeof window.claude.use !== 'function') return;
+  const [db, sample] = await Promise.all([window.claude.use('db').catch(() => null), window.claude.use('sample').catch(() => null)]);
+  CLOUD.db = db; CLOUD.sample = sample;
+  if (openKey) cloudExtras(openKey);
+  if (sample || db) cloudNote($('rvOvCloud'), db ? 'Ghi chú ở đây được lưu vào trang. Phần giới thiệu không sửa tại trang được: trong cuộc trò chuyện với Claude chỉ cần nhắn “xử lý review”.' : '');
+  if (!db) return;
+  let first = true;
+  db.collection('reviews').onSnapshot((snap) => {
+    const remote = {};
+    for (const d of snap.docs) { const v = d.data(); if (v && typeof v.text === 'string' && (d.id === 'overview' || ORDER.includes(d.id))) remote[d.id] = v.text.slice(0, 8000); }
+    const editing = document.activeElement === $('rvText') ? openKey : document.activeElement === $('rvOvText') ? 'overview' : null;
+    if (first && !snap.metadata.fromCache) { first = false; for (const k of Object.keys(REVIEWS)) if (!(k in remote)) cloudSaveReview(k); }      // ghi chú cũ trong trình duyệt được đưa lên trang
+    else if (!first) for (const k of Object.keys(REVIEWS)) if (!(k in remote) && k !== editing && !CLOUD.timers[k]) delete REVIEWS[k];      // phiên Claude đã xử lý và xóa ghi chú
+    for (const [k, text] of Object.entries(remote)) if (k !== editing) REVIEWS[k] = text;
+    try { localStorage.setItem(REVIEW_KEY, JSON.stringify(REVIEWS)); } catch { /* bỏ qua */ }
+    markReviews();
+    if (openKey && openKey !== editing) { $('rvText').value = REVIEWS[openKey] || ''; $('rvCopy').disabled = !REVIEWS[openKey]; cloudExtras(openKey); }
+    if (editing !== 'overview') { $('rvOvText').value = REVIEWS.overview || ''; $('rvOvCopy').disabled = !REVIEWS.overview; }
+  }, () => { /* mất kết nối với kho dữ liệu: ghi chú vẫn nằm trong trình duyệt */ });
+  db.collection('content').onSnapshot((snap) => {
+    const seen = new Set();
+    for (const d of snap.docs) {
+      if (!ORDER.includes(d.id)) continue;
+      const c = cleanContent(d.data()); if (!c) continue;
+      seen.add(d.id);
+      if (canon(plainOf(d.id)) !== canon(c)) applyContent(d.id, c);
+    }
+    for (const k of [...CLOUD.edited]) if (!seen.has(k) && !snap.metadata.fromCache) applyContent(k, null);
+    if (!snap.metadata.fromCache || seen.size) CLOUD.edited = seen;
+    if (openKey) cloudExtras(openKey);
+  }, () => { /* không đọc được: trang hiện nội dung gốc */ });
+})();
+</script>
+</body>
+</html>

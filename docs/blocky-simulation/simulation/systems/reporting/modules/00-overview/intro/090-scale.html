@@ -1,0 +1,5 @@
+        <section id="sec-scale">
+          <h2>Nút thắt và chịu lỗi</h2>
+          <p>Chi phí nằm ở hai chỗ: truy vấn tổng hợp nặng, và việc làm giàu gọi ra ngoài nhiều lần cho mỗi hàng. Cách đúng là dựng sẵn bảng tổng hợp theo chu kỳ, và gom lô các lời gọi làm giàu thay vì gọi từng hàng.</p>
+          <p class="muted">Nguyên tắc chung của repo: mọi lời chờ một phụ thuộc bên ngoài phải có hạn thời gian và khởi động ở trạng thái suy giảm, không bao giờ treo vô hạn. Quy tắc này sinh ra sau một sự cố thật, khi thiếu một khóa cấu hình làm client cờ tính năng không bao giờ đồng bộ xong và mọi request treo.</p>
+        </section>

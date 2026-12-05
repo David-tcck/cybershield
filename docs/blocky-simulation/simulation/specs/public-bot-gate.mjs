@@ -1,0 +1,51 @@
+import { serviceSpec } from './_service-kit.mjs';
+
+export default serviceSpec({
+  key: 'public-bot-gate', name: 'public-bot-gate', port: 8100, deploy: 'botticelli-public-bot-gate',
+  group: 'Nền tảng phiên bản 1',
+  title: 'public-bot-gate: cổng công khai cho web component',
+  subject: 'proxy an toàn giữa trang web công khai của khách và blocky',
+  stackLine: 'Hono, Zitadel, blocky',
+  lead: 'Bên trong <b>public-bot-gate</b>: cho phép truy cập công khai an toàn tới chatbot qua web component nhúng được. Nó đứng giữa trang web công khai và <b>blocky</b>, như một proxy có kiểm soát. <b>Mọi con số là giả định, chưa đo.</b>',
+  introSub: 'Mô phỏng nội bộ · service phiên bản 1 · Hono trên Bun, Zitadel',
+  rps: 60, rpsMax: 8000, pods: 2, perPod: 45, dbPool: 0, qPerWork: 0, evtPerWork: 0, callPerWork: 1.2,
+  pipeline: ['caller', 'http', 'auth', 'app', 'out', 'obs'],
+  routes: ['/api/webcomponent/*'],
+  tables: ['không có bảng riêng, trạng thái nằm ở blocky'],
+  pub: [], sub: [],
+  calls: ['Zitadel', 'blocky'],
+  callers: ['<b>Web component nhúng</b> trên trang web của khách hàng, mã nguồn nằm ở kho b2b-webcomponents.'],
+  clientLib: 'web component gọi thẳng qua HTTP',
+  fgaObject: '', fgaRelation: '',
+  appRole: 'Service này tồn tại vì một lý do: người dùng cuối ở đây là người lạ trên internet, không đăng nhập. Mọi thứ nó làm là để một trang web công khai nói chuyện được với bot mà không cầm khóa của tenant và không chạm được vào phần còn lại của nền tảng.',
+  appSub: 'cổng công khai',
+  appHow: [
+    'Nhận lời gọi từ web component nhúng trên trang web của khách.',
+    'Lấy token từ Zitadel thay cho trang web, nên trang web không bao giờ cầm bí mật.',
+    'Chuyển tiếp sang blocky và trả kết quả chat về.',
+    'Phân tầng đường gọi, chỉ phơi tầng dành cho web component.',
+    'Dùng cờ tính năng, và có kiểm thử đồng bộ ngữ cảnh cờ với các bên khác.',
+    'Không có cơ sở dữ liệu riêng, nên không giữ dữ liệu người dùng cuối.',
+  ],
+  appUse: [
+    'Khách truy cập trang web của một công ty và chat với bot của công ty đó mà không cần đăng nhập.',
+  ],
+  appIssues: [
+    ['Bị lạm dụng vì mở công khai', 'Ai cũng gọi được, nên có người sẽ gọi liên tục để tiêu tiền của tenant.', 'Giới hạn tốc độ theo nguồn và theo bot. Hạn mức Compute Block ở analytics là lớp chặn sau cùng.'],
+    ['Lộ nhiều hơn mức cần', 'Proxy dễ vô tình chuyển tiếp cả những đường không dành cho công khai.', 'Phân tầng đường gọi và chỉ phơi tầng webcomponent, có kiểm thử riêng cho ranh giới đó.'],
+    ['Phụ thuộc hoàn toàn vào blocky', 'Đây là backend của web component, và backend đó là blocky.', 'Nó thuộc nhóm v1 nên nằm ngoài mục tiêu cấm kết nối mới tới blocky, nhưng nó sẽ phải chuyển khi blocky tắt.'],
+  ],
+  appIo: {
+    in: [['Lời gọi chat', 'Từ web component'], ['Khóa công khai của bot', 'Nhận diện bot nào']],
+    out: [['Câu trả lời', 'Từ blocky'], ['Từ chối', 'Khi vượt giới hạn hoặc sai bot']],
+    examples: [
+      { title: 'Một câu hỏi từ trang web công khai', in: 'POST /api/webcomponent/chat\n{ "botKey": "pub_9d2", "message": "Giờ mở cửa thế nào?" }', out: '{ "reply": "Chúng tôi mở cửa 8h tới 17h.", "threadId": "thr_41c" }' },
+    ],
+  },
+  introOverview: '<b>public-bot-gate</b> là proxy an toàn giữa trang web công khai và blocky, để web component nhúng được chat với bot mà không cầm khóa của tenant.',
+  introProblem: 'Khách hàng muốn gắn bot lên trang web công cộng của họ. Nhưng gọi thẳng vào nền tảng từ trình duyệt của người lạ nghĩa là đưa khóa ra ngoài, và mở mọi đường gọi cho bất kỳ ai.',
+  introNotThis: 'nó không phải cổng API chung (Tyk làm việc đó) và không phục vụ người dùng đã đăng nhập.',
+  introArch: 'Hono trên Bun, cổng 8100, không có cơ sở dữ liệu. Nó lấy token từ Zitadel rồi chuyển tiếp sang blocky. Web component chạy ở phía khách nằm trong kho riêng tên là b2b-webcomponents.',
+  introScale: 'Lưu lượng khó đoán vì phụ thuộc lượng truy cập trang web của khách. Không có trạng thái nên thêm bản sao là đủ, nhưng blocky ở phía sau mới là trần thật.',
+  introStatus: 'Service thuộc phiên bản 1, đang chạy. Kho b2b-webcomponents nằm ngoài repo này, nên thay đổi ở đây có thể làm vỡ nó mà CI của repo này không báo.',
+});

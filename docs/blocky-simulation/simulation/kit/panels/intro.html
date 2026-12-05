@@ -1,0 +1,29 @@
+<div id="intro" role="dialog" aria-modal="true" aria-labelledby="introTitle" tabindex="-1">
+  <div class="intro-box">
+    <header>
+      <div>
+        <h1 id="introTitle">{{INTRO_TITLE}}</h1>
+        <p class="muted">{{INTRO_SUB}}</p>
+      </div>
+      <button id="closeIntro" aria-label="Đóng phần giới thiệu">✕</button>
+    </header>
+    <div class="intro-body">
+      <nav aria-label="Mục lục" id="introToc"></nav>
+      <article id="introText">
+
+<!-- @include-glob modules/*/intro/*.html -->
+        <section class="review" id="rvOverview" aria-labelledby="rvOvTitle">
+          <h2 id="rvOvTitle" data-nonumber>Review phần giới thiệu chung</h2>
+          <p class="muted">Ghi điều cần sửa trong phần giới thiệu (thư mục <code>systems/{{SYS_KEY}}/modules/00-overview/</code>), rồi sao chép prompt và dán vào một phiên Claude.</p>
+          <textarea id="rvOvText" rows="4" aria-labelledby="rvOvTitle" placeholder="Ví dụ: mục Luồng 2 cần nói rõ hơn chỗ xếp hạng lại, mục Quy mô viết ngắn lại…"></textarea>
+          <div class="review-actions">
+            <button id="rvOvCopy">Sao chép prompt</button>
+            <span id="rvOvStatus" class="muted" role="status"></span>
+          </div>
+          <p class="muted" id="rvOvCloud" hidden></p>
+        </section>
+      </article>
+    </div>
+  </div>
+</div>
+

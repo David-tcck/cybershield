@@ -1,0 +1,6 @@
+        <section id="sec-arch">
+          <h2>Kiến trúc</h2>
+          <p>Phiên bản 2 theo lối <b>mỗi bối cảnh một package</b>. Các service mới nhất (audit, data-keys, disclosure, external-connections, files, iam, product-insights, sandboxes, tenancy) đều có đúng một hình dạng bên trong: <code>src/context/</code> cho miền và ứng dụng, <code>src/contracts/</code> cho hợp đồng sự kiện và HTTP, <code>src/apps/</code> cho tiến trình thật sự chạy, thường là một API và một worker.</p>
+          <p>Các service đời trước (knowledge-service, workspace, workflows, integrations, mastra-operators) theo lối router Hono thẳng hơn, với Drizzle và Postgres.</p>
+          <p>Giao tiếp giữa các service có hai kiểu: <b>gọi thẳng HTTP</b> qua các thư viện client sinh sẵn, và <b>sự kiện trên NATS JetStream</b> với chủ đề dạng <code>ai.blockbrain.&lt;miền&gt;.&lt;việc&gt;.vN</code>. Việc gì không cần trả lời ngay thì đi bằng sự kiện.</p>
+        </section>

@@ -1,0 +1,56 @@
+import { serviceSpec } from './_service-kit.mjs';
+
+export default serviceSpec({
+  key: 'textract', name: 'textract', port: 2701, deploy: 'botticelli-textract',
+  group: 'Nền tảng phiên bản 1',
+  title: 'textract: rút chữ ra khỏi tài liệu cho v1',
+  subject: 'service Python rút văn bản khỏi tài liệu, phục vụ Knowledge Bot của blocky',
+  stackLine: 'Python 3.11, dramatiq trên Redis, PostgreSQL, S3',
+  lead: 'Bên trong <b>textract</b>: rút văn bản khỏi tài liệu cho Knowledge Bot của blocky. PDF đi qua bộ đọc tự viết giữ bố cục, các định dạng khác dùng bộ đọc của Langchain. Việc nặng chạy nền qua <b>dramatiq trên Redis</b>. <b>Mọi con số là giả định, chưa đo.</b>',
+  introSub: 'Mô phỏng nội bộ · service phiên bản 1 · Python 3.11, dramatiq, PostgreSQL, S3',
+  rps: 6, rpsMax: 1200, pods: 3, perPod: 6, dbPool: 12, qPerWork: 2.2, evtPerWork: 0, callPerWork: 1.6,
+  pipeline: ['caller', 'http', 'app', 'store', 'out', 'obs'],
+  routes: ['api.py (nhận tài liệu, tra trạng thái)'],
+  tables: ['PostgreSQL cho trạng thái xử lý', 'MongoDB của blocky, collection documents-text-data', 'S3 cho tệp gốc'],
+  pub: [], sub: [],
+  calls: ['Redis (hàng đợi dramatiq)', 'S3', 'MongoDB của blocky', 'dịch vụ nhúng vector', 'dịch vụ chuyển giọng nói thành chữ'],
+  callers: [
+    '<b>blocky</b>: nạp tài liệu vào Knowledge Bot.',
+    '<b>mastra-operators</b>: đọc kết quả qua collection documents-text-data.',
+  ],
+  clientLib: 'gọi nội bộ của v1',
+  fgaObject: '', fgaRelation: '',
+  appRole: 'textract là chỗ một tệp biến thành chữ có thể tìm kiếm được. Phần khó không nằm ở việc đọc tệp mà ở chỗ mỗi định dạng hỏng một kiểu, và PDF thì hỏng theo nhiều kiểu nhất, nên PDF có bộ đọc riêng giữ được bố cục.',
+  appSub: 'rút chữ và nạp vào kho',
+  appHow: [
+    'PDF đi qua LayoutPreservingPyMuPDFLoader tự viết, dùng PyMuPDF và OCRMyPDF khi trang là ảnh.',
+    'JSON, CSV, văn bản thuần, email eml và msg, Word, PowerPoint và Markdown dùng bộ đọc của Langchain.',
+    'CSV tự dò bảng mã bằng chardet và tự dò dấu phân cách bằng csv-sniffer.',
+    'Việc nặng chạy nền qua dramatiq với Redis làm môi giới, không chặn request.',
+    'Chuyển giọng nói thành chữ cắt theo đoạn 10 phút, nên tệp dài không làm tràn bộ nhớ.',
+    'Có phần thu thập trang web, phần OneNote, phần nhúng vector và phần đo độ tươi của dữ liệu.',
+    'Kết quả ghi vào collection documents-text-data trong MongoDB của blocky, và mastra-operators đọc chính chỗ đó.',
+  ],
+  appUse: [
+    'Một người nạp PDF vào Knowledge Bot và hỏi về nội dung bên trong.',
+    'Một bản ghi âm dài được chuyển thành chữ theo từng đoạn.',
+  ],
+  appIssues: [
+    ['Tệp rất lớn làm chết tiến trình', 'Tải cả tệp vào bộ nhớ rồi xử lý là cách dễ nhất và cũng là cách vỡ nhanh nhất.', 'Đây đúng là bài học ở quy tắc prior-art-guard-rails: một tệp MOV 2,17 GiB từng làm chết mọi bản sao media-server. Giữ giới hạn kích thước ở biên.'],
+    ['PDF quét ảnh phải OCR rất chậm', 'OCR tốn CPU gấp nhiều lần việc đọc chữ sẵn có.', 'Chạy nền và cho người dùng biết đang xử lý, đừng để request chờ.'],
+    ['Phụ thuộc Mongo của blocky', 'Kết quả ghi vào cơ sở dữ liệu của một service đã ngừng phát triển.', 'mastra-operators đọc chính chỗ đó, nên hai bên phải chuyển cùng nhau. Quy tắc atrio-v1-safety ghi rõ ràng buộc này.'],
+  ],
+  appIo: {
+    in: [['Tệp tài liệu', 'PDF, Word, CSV, email và nhiều loại khác'], ['Yêu cầu nạp', 'Từ blocky']],
+    out: [['Văn bản đã rút', 'Vào documents-text-data'], ['Vector nhúng', 'Cho tìm kiếm ngữ nghĩa']],
+    examples: [
+      { title: 'Nạp một PDF', in: 'POST /extract\n{ "fileKey": "s3://kb/doc_8c1.pdf", "tenant": "tnt_7a3c" }', out: '{ "jobId": "job_2f8", "status": "queued", "pages": 48 }' },
+    ],
+  },
+  introOverview: '<b>textract</b> rút văn bản khỏi tài liệu, phục vụ Knowledge Bot của blocky. PDF có bộ đọc tự viết giữ bố cục, các định dạng khác dùng bộ đọc của Langchain.',
+  introProblem: 'Bot chỉ trả lời được trên chữ. Tài liệu thật thì là PDF quét, bảng tính sai bảng mã, email có tệp đính kèm, bản ghi âm dài một tiếng. Phải có một chỗ biến tất cả thành chữ, và chịu được việc chúng hỏng.',
+  introNotThis: 'nó không phải đường nạp của phiên bản 2 (knowledge-service làm việc đó).',
+  introArch: 'Python 3.11, cổng 2701. Redis làm môi giới cho dramatiq, PostgreSQL giữ trạng thái, S3 giữ tệp gốc, và kết quả ghi vào MongoDB của blocky.',
+  introScale: 'Đây là tải theo việc chứ không theo request. Một việc có thể kéo dài nhiều phút, nên mở rộng theo số worker. Giới hạn kích thước ở biên quan trọng hơn thêm bản sao.',
+  introStatus: 'Service thuộc phiên bản 1, đang chạy và còn phục vụ khách hàng. Nó nằm trong nhóm v1 cùng blocky, v1-frontend và public-bot-gate.',
+});

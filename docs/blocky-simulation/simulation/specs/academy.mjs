@@ -1,0 +1,52 @@
+import { serviceSpec } from './_service-kit.mjs';
+
+export default serviceSpec({
+  key: 'academy', name: 'academy', port: 3100, owner: '@backend', deploy: 'botticelli-academy',
+  group: 'Công cụ nội bộ',
+  title: 'academy: khóa học và chứng chỉ Blockbrain',
+  subject: 'API Hono cùng ứng dụng Vite mà nó phục vụ trên cùng một nguồn gốc',
+  stackLine: 'Hono, Postgres, Vite SPA',
+  lead: 'Bên trong <b>academy</b>: Blockbrain Academy gồm API Hono và ứng dụng Vite mà chính nó phục vụ trên cùng một nguồn gốc. Có khóa học, bài kiểm tra, tiến độ, huy hiệu, cấp độ và chứng chỉ. <b>Mọi con số là giả định, chưa đo.</b>',
+  introSub: 'Mô phỏng nội bộ · service đang chạy · Hono trên Bun, PostgreSQL, Vite SPA',
+  rps: 25, rpsMax: 4000, pods: 2, perPod: 40, dbPool: 12, qPerWork: 1.8, evtPerWork: 0, callPerWork: 0.4,
+  pipeline: ['caller', 'http', 'auth', 'app', 'store', 'out', 'obs'],
+  routes: ['/api/catalog', '/api/me', '/api/progress', '/api/quiz', '/api/stages', '/api/next-chapters', '/api/gamification', '/api/certificates', '/api/feedback', '/api/sandbox', '/api/auth-config', '/api/admin', '/health'],
+  tables: ['orgs', 'users', 'courses', 'lesson_publications', 'quizzes', 'levels', 'badges', 'sandbox_configs', 'app_settings'],
+  pub: [], sub: [],
+  calls: ['Zitadel', 'sandboxes (bài tập chạy mã)'],
+  callers: ['<b>Người học</b>: mở ứng dụng Academy ngay trên chính service này.'],
+  clientLib: 'không có thư viện khách, ứng dụng và API cùng một nguồn gốc',
+  fgaObject: '', fgaRelation: '',
+  appRole: 'academy là một sản phẩm nhỏ khép kín: nội dung khóa học, đường học, bài kiểm tra, và phần thưởng. Điểm đáng chú ý về kiến trúc là nó phục vụ cả giao diện lẫn API từ cùng một nguồn gốc, nên không có vấn đề cross-origin và không cần cấu hình CORS.',
+  appSub: 'khóa học và tiến độ',
+  appHow: [
+    'Giữ khóa học, bài học đã xuất bản, bài kiểm tra, cấp độ và huy hiệu trong Postgres.',
+    'Theo dõi tiến độ từng người và gợi ý chương tiếp theo.',
+    'Có phần trò chơi hóa với cấp độ và huy hiệu, và cấp chứng chỉ khi hoàn thành.',
+    'Có phần hộp cát để người học chạy bài tập, cấu hình trong sandbox_configs.',
+    'Giao diện là ứng dụng Vite, khi triển khai thì chính API phục vụ bản đã dựng.',
+    'Có đường quản trị riêng cho người soạn nội dung.',
+    'Có luồng sự kiện và trạng thái riêng trong src/pipeline, tách khỏi phần tuyến.',
+  ],
+  appUse: [
+    'Một người mới vào công ty học hết khóa nhập môn và nhận chứng chỉ.',
+    'Người soạn nội dung xuất bản một bài học mới.',
+  ],
+  appIssues: [
+    ['Tiến độ ghi trùng khi người học bấm lại', 'Mạng chập chờn làm một lần hoàn thành gửi hai lần.', 'Ghi tiến độ theo kiểu đặt giá trị chứ không cộng dồn, chạy lại vẫn ra cùng kết quả.'],
+    ['Nội dung xuất bản nửa chừng', 'Một bài học gồm nhiều phần, xuất bản không trọn vẹn là người học thấy trang hỏng.', 'Dùng bảng lesson_publications làm ranh giới xuất bản, chỉ hiện khi đã trọn bộ.'],
+  ],
+  appIo: {
+    in: [['Thao tác học', 'Xem bài, làm kiểm tra'], ['Thao tác soạn', 'Từ người quản trị nội dung']],
+    out: [['Tiến độ và cấp độ', 'Theo từng người'], ['Chứng chỉ', 'Khi hoàn thành']],
+    examples: [
+      { title: 'Nộp một bài kiểm tra', in: 'POST /api/quiz/qz_18c/submit\n{ "answers": [1, 0, 3] }', out: '{ "passed": true, "score": 0.86, "badgeAwarded": "bdg_intro" }' },
+    ],
+  },
+  introOverview: '<b>academy</b> là Blockbrain Academy: API Hono cùng ứng dụng Vite mà nó phục vụ trên cùng một nguồn gốc. Do nhóm <code>@backend</code> sở hữu.',
+  introProblem: 'Người mới cần một đường học có thứ tự và có kiểm chứng, chứ không phải một đống tài liệu. Và người soạn nội dung cần xuất bản được mà không phải nhờ kỹ sư.',
+  introNotThis: 'nó không phải tài liệu kỹ thuật của sản phẩm.',
+  introArch: 'Hono trên Bun với Postgres, cổng 3100. Ứng dụng chạy riêng ở cổng 5175 khi phát triển, còn khi triển khai thì API phục vụ luôn bản đã dựng. Gói này có cấu trúc apps nên API và giao diện nằm cạnh nhau trong cùng một gói.',
+  introScale: 'Lưu lượng thấp và đọc nhiều hơn ghi. Nội dung khóa học gần như tĩnh nên cache được mạnh tay, phần động chỉ là tiến độ của từng người.',
+  introStatus: 'Service đang chạy.',
+});

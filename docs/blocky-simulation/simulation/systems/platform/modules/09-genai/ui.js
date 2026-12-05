@@ -1,0 +1,2 @@
+HUDS.push((r) => { $('mLlm').textContent = fmt(r.llm); $('mLlmState').textContent = P.litellmUp ? 'bình thường' : 'sự cố'; cls($('mLlmState'), P.litellmUp ? '' : 'bad'); });
+STORIES.push((r) => !P.litellmUp ? [{ level: 'main', html: '<p><b class="bad">LiteLLM đang có sự cố.</b> Mọi lời gọi mô hình đi qua đúng một cửa, nên mọi tính năng AI dừng cùng lúc: trả lời của agent, tóm tắt, xếp hạng lại kết quả tìm. Phần không cần mô hình vẫn chạy. Cách giảm đau là cấu hình mô hình dự phòng trong genai-hub và đặt hạn thời gian rõ ràng để báo lỗi thay vì treo.</p>' }] : []);

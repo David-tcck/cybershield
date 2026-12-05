@@ -1,0 +1,56 @@
+import { serviceSpec } from './_service-kit.mjs';
+
+export default serviceSpec({
+  key: 'workspace', name: 'workspace', port: 4242, deploy: 'botticelli-workspace',
+  group: 'Lõi sản phẩm',
+  title: 'workspace: agent, mẫu, hiện vật và tệp đính kèm',
+  subject: 'service giữ những thứ người dùng tự định nghĩa trong sản phẩm chat lấy agent làm trung tâm',
+  stackLine: 'Hono, Drizzle, Postgres, OpenFGA, NATS',
+  lead: 'Bên trong <b>workspace</b>: định nghĩa agent, mẫu dựng sẵn ở dạng chỉ đọc, hiện vật và tệp đính kèm sinh ra trong lúc trò chuyện. Khi người dùng mở một cuộc trò chuyện, đây là nơi nói agent đó là ai. <b>Mọi con số là giả định, chưa đo.</b>',
+  introSub: 'Mô phỏng nội bộ · service đang chạy · Hono trên Bun, Drizzle, PostgreSQL, OpenFGA, NATS',
+  rps: 220, rpsMax: 20000, pods: 4, perPod: 100, dbPool: 24, qPerWork: 2.6, evtPerWork: 0.5, callPerWork: 0.7,
+  routes: ['/api/v1/agents', '/api/v1/artifacts', '/api/v1/attachments', '/api/v1/admin/library/agents', '/api/v1/admin/library/skills', '/api/v1/admin/library/plugins', '/api/v1/admin/builtin-skills', '/api/v1/admin/memory', '/api/v1/internal/templates'],
+  tables: ['owned', 'other'],
+  pub: ['ai.blockbrain.workspace.project-created.v1', 'ai.blockbrain.workspace-staff.preset-version-published.v1', 'ai.blockbrain.workspace-staff.preset-retired.v1', 'ai.blockbrain.workspace-staff.platform-publication-changed.v1'],
+  sub: [],
+  calls: ['OpenFGA', 'knowledge-service', 'access'],
+  callers: [
+    '<b>frontend</b>: hiển thị danh sách agent, mở một agent, lưu hiện vật.',
+    '<b>mastra-operators</b>: đọc định nghĩa agent trước khi chạy một lượt.',
+    '<b>backoffice</b>: nhân viên quản lý thư viện agent, skill và plugin dựng sẵn.',
+  ],
+  fgaObject: 'agent', fgaRelation: 'viewer',
+  appRole: 'workspace sở hữu những thứ người dùng tự tạo ra trong sản phẩm: agent (phiên bản 1), mẫu dựng sẵn ở dạng chỉ đọc, hiện vật và tệp đính kèm. Dự án và supervisor tùy biến là phần dành sẵn cho phiên bản 2, chưa dựng. Nó cũng giữ thư viện agent, skill và plugin mà nhân viên Blockbrain xuất bản.',
+  appSub: 'agent, mẫu, hiện vật',
+  appHow: [
+    'Giữ định nghĩa agent: tên, hướng dẫn, công cụ được bật, knowledge base gắn kèm.',
+    'Giữ mẫu dựng sẵn ở dạng chỉ đọc, người dùng tạo agent mới từ mẫu.',
+    'Giữ hiện vật và tệp đính kèm sinh ra trong lúc trò chuyện, để mở lại sau.',
+    'Hỏi OpenFGA ai được xem và sửa agent nào.',
+    'Có khu quản trị riêng cho thư viện agent, skill và plugin dựng sẵn, cùng sự kiện khi một bản được xuất bản hoặc thu hồi.',
+    'Dự án và supervisor tùy biến mới là phần dành sẵn cho phiên bản 2.',
+  ],
+  appUse: [
+    'Người dựng bot tạo một agent mới từ mẫu rồi gắn knowledge base.',
+    'Chia sẻ một agent cho một nhóm trong tổ chức.',
+    'Mở lại một hiện vật mà agent đã tạo ở lần trò chuyện trước.',
+  ],
+  appIssues: [
+    ['Agent trỏ tới knowledge base đã xóa', 'Định nghĩa agent giữ mã của knowledge base, bên kia xóa mà không ai báo lại.', 'Kiểm lúc đọc agent và nói rõ phần nào không còn, thay vì để agent chạy rồi hỏng giữa chừng.'],
+    ['Quyền trên agent và quyền trên dữ liệu lệch nhau', 'Người dùng xem được agent nhưng không xem được knowledge base mà agent đọc.', 'Kiểm quyền ở cả hai nơi và nói rõ trong giao diện phần nào bị thiếu.'],
+    ['Mẫu dựng sẵn thiếu tài nguyên đi kèm', 'Mẫu tham chiếu tới biểu tượng hoặc skill chưa được đóng gói cùng bản dựng.', 'Đóng gói tài nguyên đi kèm vào chính bản dựng, và kiểm thử từng mẫu một.'],
+  ],
+  appIo: {
+    in: [['Yêu cầu đọc hoặc sửa agent', 'Kèm bối cảnh người dùng và tenant'], ['Tệp đính kèm', 'Người dùng gửi lên trong lúc trò chuyện']],
+    out: [['Định nghĩa agent', 'Tên, hướng dẫn, công cụ, knowledge base'], ['Hiện vật', 'Kết quả agent tạo ra, lưu lại để mở sau'], ['Sự kiện thư viện', 'Khi một bản dựng sẵn được xuất bản hoặc thu hồi']],
+    examples: [
+      { title: 'Đọc định nghĩa một agent', in: 'GET /api/v1/agents/agt_8f21\nAuthorization: Bearer <phantom token>', out: '{ "id": "agt_8f21", "name": "Trợ lý nhân sự", "tools": ["kb_search"], "knowledgeBases": ["kb_55a1"] }' },
+    ],
+  },
+  introOverview: '<b>workspace</b> giữ những thứ người dùng tự định nghĩa trong sản phẩm chat lấy agent làm trung tâm: agent ở phiên bản 1, mẫu dựng sẵn ở dạng chỉ đọc, hiện vật và tệp đính kèm. Thiết kế nằm trong ADR ngày 22 tháng 4 năm 2026 về workspace và quyền sở hữu mã cuộc trò chuyện.',
+  introProblem: 'Một trợ lý chỉ hữu ích khi nó được cấu hình cho đúng công việc: hướng dẫn riêng, công cụ riêng, tài liệu riêng. Những lựa chọn đó phải lưu được, chia sẻ được, và phân quyền được, nên chúng cần một bối cảnh sở hữu rõ ràng.',
+  introNotThis: 'nó không chạy agent (mastra-operators làm việc đó) và không giữ tài liệu (knowledge-service và files làm việc đó).',
+  introArch: 'Hono trên Bun với Drizzle và Postgres, cổng 4242. Dùng OpenFGA cho phân quyền và NATS cho sự kiện. Bề mặt chia ba: đường của người dùng dưới <code>/api/v1/…</code>, đường quản trị thư viện dưới <code>/api/v1/admin/…</code>, và đường máy gọi máy dưới <code>/api/v1/internal/…</code>.',
+  introScale: 'Mỗi lượt trò chuyện đều bắt đầu bằng một lượt đọc định nghĩa agent, nên đây là đường nóng. Nút thắt hay gặp là phân quyền: workspace hỏi OpenFGA cho hầu hết lời gọi, nên OpenFGA chậm là workspace chậm theo, và dưới chính sách mạng chặn mặc định thì triệu chứng là timeout 10 giây chứ không phải lỗi từ chối.',
+  introStatus: 'Service đang chạy. Agent và mẫu đã có ở phiên bản 1, còn dự án và supervisor tùy biến mới là phần dành sẵn cho phiên bản 2, chưa dựng, nên đừng vẽ chúng như thứ đang chạy.',
+});

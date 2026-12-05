@@ -1,0 +1,5 @@
+        <section id="sec-scale">
+          <h2>Nút thắt và chịu lỗi</h2>
+          <p>Lưu lượng đọc cao và lưu lượng ghi rất thấp, nên đây là dạng chịu cache tốt. Nút thắt thực tế không phải cơ sở dữ liệu mà là việc mọi lượt chat đều hỏi lại, nên cache phía gọi là cách mở rộng đúng.</p>
+          <p class="muted">Nguyên tắc chung của repo: mọi lời chờ một phụ thuộc bên ngoài phải có hạn thời gian và khởi động ở trạng thái suy giảm, không bao giờ treo vô hạn. Quy tắc này sinh ra sau một sự cố thật, khi thiếu một khóa cấu hình làm client cờ tính năng không bao giờ đồng bộ xong và mọi request treo.</p>
+        </section>

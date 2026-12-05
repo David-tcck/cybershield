@@ -1,0 +1,2053 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nền tảng botticelli: toàn bộ hệ thống trong một repo: mô phỏng 3D</title>
+<style>
+  :root { --bg:#0b0f14; --panel:rgba(17,22,29,.92); --border:#243040; --text:#e6edf3; --muted:#8b98a8; --primary:#38bdf8; --ok:#22c55e; --warn:#f59e0b; --bad:#ef4444;
+          --elev:#18202a; --sunken:#0e141b; --accent-bg:#0f2a3a; --modal:#0f141b; --code:#93c5fd; --backdrop:rgba(4,7,10,.82); color-scheme:dark; }
+  body.light { --bg:#eef2f6; --panel:rgba(255,255,255,.95); --border:#cbd5e1; --text:#1b2430; --muted:#566373; --primary:#0b6bcb; --ok:#15803d; --warn:#b45309; --bad:#c62828;
+          --elev:#e8edf3; --sunken:#f5f7fa; --accent-bg:#dbeafb; --modal:#ffffff; --code:#0b4f9e; --backdrop:rgba(30,40,55,.5); color-scheme:light; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--text); font:13px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; overflow:hidden; }
+  canvas { display:block; }
+  .panel { position:fixed; background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:12px 14px; backdrop-filter: blur(6px); }
+  #controls { top:12px; left:12px; width:300px; max-height:calc(100% - 24px); overflow:auto; }
+  #stats { top:12px; right:12px; width:290px; }
+  #story { bottom:12px; left:324px; right:314px; min-height:64px; }
+  h1 { font-size:15px; margin:0 0 2px; }
+  h2 { font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:12px 0 6px; }
+  p { margin:4px 0; }
+  .muted { color:var(--muted); font-size:12px; }
+  label { display:block; margin:8px 0 2px; font-size:12px; color:var(--muted); }
+  label b { color:var(--text); float:right; font-variant-numeric:tabular-nums; }
+  label.check { display:flex; gap:8px; align-items:flex-start; color:var(--text); cursor:pointer; }
+  label.check input { margin-top:2px; accent-color:var(--primary); }
+  input[type=range] { width:100%; accent-color:var(--primary); }
+  button { background:var(--elev); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:6px 8px; font:inherit; cursor:pointer; text-align:left; width:100%; margin-top:5px; }
+  button:hover, button:focus-visible { border-color:var(--primary); outline:none; }
+  button.active { border-color:var(--primary); background:var(--accent-bg); }
+  .row { display:flex; justify-content:space-between; gap:8px; padding:2px 0; font-variant-numeric:tabular-nums; }
+  .row span:first-child { color:var(--muted); }
+  .ok { color:var(--ok); } .warn { color:var(--warn); } .bad { color:var(--bad); }
+  .bar { height:8px; background:var(--elev); border-radius:4px; overflow:hidden; margin:3px 0 6px; }
+  .bar i { display:block; height:100%; width:0; background:var(--ok); }
+  .legend span { display:inline-block; margin-right:10px; white-space:nowrap; }
+  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:4px; vertical-align:-1px; }
+  #detail { top:12px; right:12px; width:var(--dw, 410px); max-height:calc(100% - 24px); overflow:auto; z-index:5; display:none; }
+  #detail.open { display:block; }
+  body.detail-open #story { right:calc(var(--dw, 410px) + 24px); }
+  #detail h1 { font-size:17px; padding-right:34px; }
+  #detail h2 { color:var(--primary); margin-top:16px; }
+  #detail ul { margin:4px 0; padding-left:18px; }
+  #detail li { margin:4px 0; }
+  #detail .tag { display:inline-block; font-size:11px; color:var(--muted); border:1px solid var(--border); border-radius:999px; padding:1px 8px; margin-bottom:6px; }
+  #detail .issue { border:1px solid var(--border); border-radius:8px; padding:8px 10px; margin:6px 0; background:var(--sunken); }
+  #detail .issue b { display:block; color:var(--warn); margin-bottom:2px; }
+  #detail .issue span { color:var(--text); }
+  #detail .issue em { font-style:normal; color:var(--ok); font-weight:600; }
+  #detail code { font:12px ui-monospace,Menlo,monospace; color:var(--code); word-break:break-all; }
+  #detail .live { border-left:3px solid var(--primary); padding:6px 10px; background:var(--accent-bg); border-radius:0 6px 6px 0; margin:8px 0; }
+  #closeDetail { position:absolute; top:8px; right:8px; width:30px; text-align:center; margin:0; padding:4px 0; }
+  .chips { display:flex; flex-wrap:wrap; gap:5px; }
+  .chips button { width:auto; margin:0; padding:3px 8px; font-size:12px; border-radius:999px; }
+  #bar { top:12px; left:12px; right:12px; margin:0 auto; width:fit-content; padding:6px 8px; display:flex; flex-wrap:wrap; gap:5px; justify-content:center; z-index:6; max-width:calc(100% - 24px); }
+  #bar button { width:auto; margin:0; padding:4px 10px; font-size:12px; border-radius:999px; white-space:nowrap; }
+  #bar button[aria-pressed=true] { border-color:var(--primary); background:var(--accent-bg); }
+  #bar button[aria-pressed=false] { color:var(--muted); }
+  #bar .sep { width:1px; background:var(--border); margin:2px 3px; }
+  body.no-controls #controls, body.no-stats #stats, body.no-story #story, body.detail-open #stats { display:none; }
+  body.no-controls #story { left:12px; }
+  body.no-stats:not(.detail-open) #story { right:12px; }
+  #controls, #stats, #detail { top:var(--top, 58px); max-height:calc(100% - var(--top, 58px) - 12px); }
+  h2.sec { cursor:pointer; user-select:none; display:flex; justify-content:space-between; align-items:center; border-radius:4px; }
+  h2.sec:hover, h2.sec:focus-visible { color:var(--text); outline:none; }
+  h2.sec::after { content:'▾'; font-size:12px; }
+  h2.sec.closed::after { content:'▸'; }
+  .sec-hidden { display:none !important; }
+  #intro { position:fixed; inset:0; z-index:20; background:var(--backdrop); display:none; align-items:center; justify-content:center; padding:20px; }
+  #intro.open { display:flex; }
+  .intro-box { width:min(1180px,100%); height:min(900px,100%); background:var(--modal); border:1px solid var(--border); border-radius:14px; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 30px 80px rgba(0,0,0,.6); }
+  .intro-box header { display:flex; justify-content:space-between; gap:16px; align-items:flex-start; padding:18px 22px; border-bottom:1px solid var(--border); }
+  .intro-box header h1 { font-size:19px; line-height:1.3; }
+  #closeIntro { width:34px; text-align:center; margin:0; flex:none; }
+  .intro-body { display:flex; min-height:0; flex:1; }
+  #introToc { width:250px; flex:none; overflow:auto; padding:14px 10px; border-right:1px solid var(--border); }
+  #introToc a { display:block; padding:5px 10px; border-radius:6px; color:var(--muted); text-decoration:none; font-size:13px; }
+  #introToc a:hover, #introToc a:focus-visible, #introToc a.on { color:var(--text); background:var(--elev); outline:none; }
+  #introText { overflow:auto; padding:6px 30px 40px; flex:1; font-size:14px; line-height:1.65; scroll-behavior:smooth; }
+  #introText section { max-width:820px; padding-top:18px; }
+  #introText h2 { font-size:18px; text-transform:none; letter-spacing:0; color:var(--text); margin:14px 0 8px; padding-bottom:6px; border-bottom:1px solid var(--border); }
+  #introText h3 { font-size:14px; color:var(--primary); margin:16px 0 4px; }
+  #introText p { margin:8px 0; }
+  #introText ul, #introText ol { margin:6px 0; padding-left:22px; }
+  #introText li { margin:5px 0; }
+  #introText table { width:100%; border-collapse:collapse; margin:10px 0; font-size:13px; }
+  #introText th, #introText td { text-align:left; vertical-align:top; padding:7px 10px; border:1px solid var(--border); }
+  #introText th { background:var(--elev); color:var(--muted); font-weight:600; }
+  #introText code { font:12.5px ui-monospace,Menlo,monospace; color:var(--code); }
+  #introText button { width:auto; display:inline-block; margin:0 0 0 4px; padding:1px 9px; font-size:12px; border-radius:999px; color:var(--primary); }
+  .cards { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin:12px 0; }
+  .cards div { border:1px solid var(--border); border-radius:8px; padding:10px 12px; background:var(--sunken); }
+  .cards b { display:block; color:var(--primary); margin-bottom:3px; }
+  .cards span { font-size:13px; color:var(--muted); }
+  @media (max-width: 860px) { #introToc { display:none; } .cards { grid-template-columns:1fr; } #introText { padding:6px 16px 30px; } }
+  #err { position:fixed; inset:0; display:none; align-items:center; justify-content:center; text-align:center; padding:24px; }
+  @media (max-width: 980px) { #story, body.detail-open #story { left:12px; right:12px; } #stats { display:none; } #controls { width:250px; max-height:55%; } #detail { left:12px; width:auto; top:auto; bottom:12px; max-height:60%; } }
+
+  /* ---------- Review theo module ---------- */
+  .review { border-top:1px solid var(--border); margin-top:18px; padding-top:4px; }
+  .review textarea { width:100%; box-sizing:border-box; resize:vertical; min-height:84px; padding:8px 10px; border-radius:8px; border:1px solid var(--border); background:var(--sunken); color:var(--text); font:inherit; line-height:1.45; }
+  .review textarea:focus-visible { outline:2px solid var(--primary); outline-offset:1px; }
+  .review-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:8px; }
+  .review-actions button { width:auto; margin:0; }
+  #rvCopy, #rvOvCopy { border-color:var(--primary); color:var(--primary); }
+  #rvPath { font-size:11px; margin-top:6px; word-break:break-all; }
+  #chips button.has-review::after { content:""; display:inline-block; width:6px; height:6px; margin-left:6px; border-radius:50%; background:var(--warn); vertical-align:middle; }
+
+  /* ---------- Thu gọn trong bảng chi tiết, context của module ---------- */
+  #detail .fold { width:auto; margin:8px 0 0; padding:3px 10px; font-size:12px; }
+  #detail h2.sec { cursor:pointer; }
+  #ctxBody ul { margin:6px 0; padding-left:18px; }
+  #ctxBody code, #ctxMd { font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:11.5px; }
+  #ctxFull { margin-top:8px; }
+  #ctxFull summary { cursor:pointer; color:var(--primary); }
+  #ctxMd { white-space:pre-wrap; word-break:break-word; background:var(--sunken); border:1px solid var(--border); border-radius:8px; padding:10px; max-height:340px; overflow:auto; color:var(--text); }
+
+  /* ---------- Sửa trực tiếp bằng Claude (chỉ khi trang chạy trong Claude) ---------- */
+  #rvFix { border-color:var(--ok); color:var(--ok); font-weight:600; }
+  #rvProposal { border:1px solid var(--primary); border-radius:8px; padding:4px 12px 12px; margin-top:10px; background:var(--sunken); }
+  #rvProposal h3 { color:var(--primary); font-size:13px; margin:10px 0 2px; }
+  #rvPropBody h4 { margin:10px 0 2px; font-size:12px; color:var(--warn); text-transform:uppercase; letter-spacing:.04em; }
+  #rvPropBody ul { margin:4px 0; padding-left:18px; }
+  #rvPropBody p { margin:4px 0; }
+  #rvApply { border-color:var(--ok); color:var(--ok); font-weight:600; }
+  #rvCloud { margin-top:8px; }
+
+  /* ---------- Kéo dãn chiều rộng bảng chi tiết (và ô review bên trong) ---------- */
+  #dGrip { position:fixed; top:var(--top, 58px); bottom:12px; right:calc(var(--dw, 410px) + 8px); width:10px; z-index:6; cursor:ew-resize; display:none; touch-action:none; border-radius:5px; }
+  body.detail-open #dGrip { display:block; }
+  #dGrip::after { content:""; position:absolute; left:4px; top:50%; width:3px; height:44px; margin-top:-22px; border-radius:2px; background:var(--border); }
+  #dGrip:hover::after, #dGrip:focus-visible::after, #dGrip.drag::after { background:var(--primary); height:72px; margin-top:-36px; }
+  #dGrip:focus-visible { outline:2px solid var(--primary); }
+  body.resizing { user-select:none; cursor:ew-resize; }
+  @media (max-width: 980px) { #dGrip { display:none !important; } }
+
+  /* ---------- Đầu vào, đầu ra, ví dụ ---------- */
+  #detail dl.io { margin:6px 0; }
+  #detail dl.io dt { font-weight:600; color:var(--text); margin-top:8px; }
+  #detail dl.io dd { margin:2px 0 0 0; padding-left:10px; border-left:2px solid var(--border); color:var(--text); }
+  #detail .ex { border:1px solid var(--border); border-radius:8px; padding:8px 10px; margin:8px 0; background:var(--sunken); }
+  #detail .ex > b { display:block; margin-bottom:4px; }
+  #detail .exl { display:block; margin:8px 0 3px; font-size:11px; font-weight:600; letter-spacing:.05em; text-transform:uppercase; color:var(--primary); }
+  #detail .ex pre { margin:0; padding:8px 10px; border-radius:6px; border:1px solid var(--border); background:var(--bg, transparent); color:var(--code); font:12px/1.5 ui-monospace,Menlo,monospace; white-space:pre-wrap; overflow-wrap:anywhere; max-height:320px; overflow:auto; }
+  #introText .note { border-left:3px solid var(--warn); background:var(--sunken); padding:8px 12px; border-radius:0 6px 6px 0; margin:10px 0; }
+</style>
+</head>
+<body>
+<div id="err"><div><h1>Không tải được thư viện 3D</h1><p class="muted">File này cần kết nối Internet để tải three.js từ cdn.jsdelivr.net. Hãy kiểm tra mạng rồi mở lại.</p></div></div>
+
+<div id="bar" class="panel" role="toolbar" aria-label="Ẩn hiện các phần">
+  <button id="openIntro" title="Phím I" style="border-color:var(--primary);color:var(--primary)">Giới thiệu dự án</button>
+  <span class="sep"></span>
+  <button data-toggle="controls" aria-pressed="true" title="Phím 1">Điều khiển</button>
+  <button data-toggle="stats" aria-pressed="true" title="Phím 2">Chỉ số</button>
+  <button data-toggle="story" aria-pressed="true" title="Phím 3">Diễn giải</button>
+  <span class="sep"></span>
+  <button data-toggle="labels" aria-pressed="true" title="Phím 4">Nhãn</button>
+  <button data-toggle="particles" aria-pressed="true" title="Phím 5">Hạt</button>
+  <button data-toggle="grid" aria-pressed="true" title="Phím 6">Lưới nền</button>
+  <span class="sep"></span>
+  <button data-toggle="running" aria-pressed="true" title="Phím cách">Đang chạy</button>
+  <button id="themeBtn" title="Phím T">Giao diện: Tối</button>
+  <span class="sep"></span>
+  <button id="rvAll" title="Sao chép prompt gồm mọi ghi chú review, chia theo module">Review: 0</button>
+  <button id="hideAll" title="Phím H">Ẩn tất cả bảng</button>
+</div>
+
+<div id="controls" class="panel" role="region" aria-label="Điều khiển mô phỏng">
+  <h1>Nền tảng botticelli: toàn bộ hệ thống trong một repo</h1>
+  <p class="muted">Đường đi của một request qua cả nền tảng: biên → danh tính → tenant → quyền → workspace → bộ chạy agent → tri thức → mô hình. <b>Một cụm phục vụ rất nhiều tenant.</b> Tính toán dùng chung, dữ liệu tách riêng. <b>Hai thế hệ chạy song song: Atrio (phiên bản 2) và v1 (blocky), v1 vẫn đang phục vụ khách hàng thật. Mọi con số dưới đây là giả định, chưa đo.</b></p>
+
+  <h2>Kịch bản</h2>
+  <div id="scenarios"></div>
+
+  <h2>Tải vào nền tảng</h2>
+  <label>Request mỗi giây (mọi tenant) <b id="vRps"></b></label>
+  <input id="rps" type="range" min="0" max="1000" step="1" aria-label="Request mỗi giây (mọi tenant)">
+
+
+<label>Phần lưu lượng vẫn do phiên bản 1 phục vụ <b data-val="v1Share" data-unit="%"></b></label>
+  <input type="range" data-param="v1Share" min="0" max="90" step="1" aria-label="Phần lưu lượng vẫn do phiên bản 1 phục vụ">
+<label>Ngưỡng giới hạn ở biên <b data-val="edgeLimit"></b></label>
+  <input type="range" data-param="edgeLimit" min="200" max="12000" step="100" aria-label="Ngưỡng giới hạn ở biên">
+  <label class="check"><input type="checkbox" data-param="quotaOn"> Bật quota theo tenant</label>
+<label class="check"><input type="checkbox" data-param="fgaUp"> OpenFGA với tới được</label>
+<label>Số bản chạy mastra-operators <b data-val="pods"></b></label>
+  <input type="range" data-param="pods" min="1" max="40" step="1" aria-label="Số bản chạy mastra-operators">
+  <label class="check"><input type="checkbox" data-param="auto"> Tự co giãn theo tải</label>
+<label class="check"><input type="checkbox" data-param="litellmUp"> LiteLLM hoạt động</label>
+<label>Kích thước pool kết nối database <b data-val="dbPool"></b></label>
+  <input type="range" data-param="dbPool" min="5" max="400" step="5" aria-label="Kích thước pool kết nối database">
+
+  <button id="reset">Xóa hàng đợi và bộ đếm</button>
+
+  <h2>Giải thích từng phần</h2>
+  <p class="muted">Bấm vào một khối trong cảnh 3D, hoặc chọn ở đây:</p>
+  <div class="chips" id="chips"></div>
+  <p class="muted" style="margin-top:8px">Kéo chuột để xoay, cuộn để phóng to. Bấm vào tiêu đề từng mục để thu gọn. Phím tắt: I mở giới thiệu dự án, T đổi giao diện sáng tối, 1 đến 6 ẩn hiện, phím cách tạm dừng, H ẩn tất cả.</p>
+  <p class="muted"><a href="simulation-3d/index.html" style="color:var(--primary)">← Danh sách mọi mô phỏng của repo</a></p>
+</div>
+<div id="stats" class="panel" role="region" aria-label="Chỉ số" aria-live="off">
+  <h2 style="margin-top:0">Toàn nền tảng (mỗi giây)</h2>
+  <div class="row"><span>Request vào</span><b id="sIn"></b></div>
+  <div class="row"><span>Trả về thành công</span><b id="sServed"></b></div>
+  <div class="row"><span>Bị chặn hoặc hỏng</span><b id="sFail"></b></div>
+  <div class="row"><span>Độ trễ xếp hàng</span><b id="sWait"></b></div>
+
+<h2>Biên và danh tính</h2>
+  <div class="row"><span>Bị chặn ở biên</span><b id="mEdge"></b></div>
+<div class="row"><span>Token hỏng hoặc bị từ chối quyền</span><b id="mAuth"></b></div>
+<div class="row"><span>OpenFGA</span><b id="mFga"></b></div>
+<h2>Bộ chạy agent</h2>
+  <div class="row"><span>Bản chạy</span><b id="mPods"></b></div>
+  <div class="row"><span>Lượt agent mỗi giây</span><b id="mTurns"></b></div>
+  <div class="row"><span>Mức dùng</span><b id="mUtil"></b></div>
+  <div class="bar"><i id="bAgent"></i></div>
+<h2>Mô hình</h2>
+  <div class="row"><span>Lượt gọi mô hình</span><b id="mLlm"></b></div>
+  <div class="row"><span>LiteLLM</span><b id="mLlmState"></b></div>
+<h2>Nền móng dữ liệu</h2>
+  <div class="row"><span>Truy vấn mỗi giây</span><b id="mDb"></b></div>
+  <div class="bar"><i id="bDb"></i></div>
+  <div class="row"><span>Sự kiện mỗi giây</span><b id="mEvt"></b></div>
+<h2>Phiên bản 1</h2>
+  <div class="row"><span>Request phiên bản 1 phục vụ</span><b id="mV1"></b></div>
+  <div class="row"><span>Lượt phiên bản 2 tra sang blocky</span><b id="mV1Look"></b></div>
+<div class="row"><span>Dòng log mỗi giây</span><b id="mLog"></b></div>
+
+  <h2>Tổng từ lúc bắt đầu</h2>
+  <div class="row"><span>Đã phục vụ</span><b id="tServed"></b></div>
+  <div class="row"><span>Bị chặn hoặc hỏng</span><b id="tFail"></b></div>
+
+
+  <h2>Chú giải</h2>
+  <p class="legend muted"><span><i class="dot" style="background:#38bdf8"></i>request thường</span><span><i class="dot" style="background:#f97316"></i>có gọi mô hình</span><span><i class="dot" style="background:#ef4444"></i>bị chặn hoặc hỏng</span><span><i class="dot" style="background:#a78bfa"></i>trả từ bộ nhớ tạm</span><span><i class="dot" style="background:#22c55e"></i>sự kiện và log</span></p>
+  <p class="muted" id="scale"></p>
+</div>
+<aside id="detail" class="panel" role="dialog" aria-labelledby="dTitle" tabindex="-1">
+  <button id="closeDetail" aria-label="Đóng phần giải thích">✕</button>
+  <span class="tag" id="dTag"></span>
+  <h1 id="dTitle"></h1>
+  <button id="dFold" class="fold">Thu gọn tất cả</button>
+  <div id="dBody"></div>
+  <section class="review ctx" aria-label="Context của module">
+    <h2 data-sec="d:ctx">Context của module này</h2>
+    <div id="ctxBody"></div>
+    <details id="ctxFull"><summary>Xem toàn bộ CONTEXT.md</summary><pre id="ctxMd"></pre></details>
+  </section>
+  <section class="review" aria-labelledby="rvTitle">
+    <h2 id="rvTitle" data-sec="d:review">Review và prompt sửa module này</h2>
+    <p class="muted">Ghi điều cần sửa. Ghi chú tự lưu trong trình duyệt. Bấm “Sao chép prompt” rồi dán vào một phiên Claude đang mở thư mục dự án. Phiên đó chỉ sửa đúng thư mục của module này.</p>
+    <textarea id="rvText" data-review rows="5" aria-labelledby="rvTitle" placeholder="Ví dụ: thêm vấn đề “một tenant tải lên hàng loạt” và cách xử lý, sửa lại phần use case cho ngắn hơn…"></textarea>
+    <label class="check"><input type="checkbox" id="rvFull"> Kèm toàn bộ CONTEXT.md trong prompt (dùng khi phiên Claude không đọc được file dự án)</label>
+    <div class="review-actions">
+      <button id="rvFix" hidden>Sửa ngay bằng Claude</button>
+      <button id="rvStop" hidden>Dừng</button>
+      <button id="rvCopy" data-review-copy>Sao chép prompt</button>
+      <button id="rvClear">Xóa ghi chú</button>
+      <span id="rvStatus" class="muted" role="status"></span>
+    </div>
+    <p class="muted" id="rvCloud" role="status" hidden></p>
+    <div id="rvProposal" hidden>
+      <h3>Đề xuất của Claude</h3>
+      <p class="muted" id="rvPropNote"></p>
+      <div id="rvPropBody"></div>
+      <div class="review-actions">
+        <button id="rvApply">Áp dụng</button>
+        <button id="rvDiscard">Bỏ đề xuất</button>
+      </div>
+    </div>
+    <div class="review-actions"><button id="rvRestore" hidden>Khôi phục nội dung gốc của module</button></div>
+    <p class="muted" id="rvPath"></p>
+  </section>
+</aside>
+<div id="dGrip" role="separator" aria-orientation="vertical" aria-label="Kéo để đổi chiều rộng bảng chi tiết" tabindex="0" title="Kéo để đổi chiều rộng. Bấm đúp để về mặc định. Phím ← → cũng dùng được."></div>
+<div id="intro" role="dialog" aria-modal="true" aria-labelledby="introTitle" tabindex="-1">
+  <div class="intro-box">
+    <header>
+      <div>
+        <h1 id="introTitle">Nền tảng botticelli: một repo, hai thế hệ, khoảng bốn mươi service</h1>
+        <p class="muted">Mô phỏng nội bộ · hệ thống đang chạy · Bun, Hono, Postgres với pgvector, NATS, OpenFGA, Zitadel, LiteLLM, Restate, Kubernetes</p>
+      </div>
+      <button id="closeIntro" aria-label="Đóng phần giới thiệu">✕</button>
+    </header>
+    <div class="intro-body">
+      <nav aria-label="Mục lục" id="introToc"></nav>
+      <article id="introText">
+
+        <section id="sec-overview">
+          <h2>Tổng quan</h2>
+          <p>Repo này chứa <b>một nền tảng chat doanh nghiệp lấy agent làm trung tâm</b>, và nó đang ở giữa một cuộc chuyển thế hệ. Hai hệ thống chạy song song trong cùng một kho mã:</p>
+          <ul>
+          <li><b>Atrio (phiên bản 2)</b>: khoảng hai mươi hai service nhỏ viết bằng TypeScript trên Bun, mỗi service sở hữu đúng một miền.</li>
+          <li><b>v1</b>: blocky, một khối FastAPI, cùng textract và v1-frontend. Đang phục vụ khách hàng thật, đã bị đánh dấu ngừng phát triển, nhưng chưa tắt được.</li>
+          </ul>
+          <p>Tính cả mặt tiền, add-in Office và ảnh sandbox thì repo có khoảng bốn mươi thành phần đóng gói được, cộng thêm hơn sáu mươi thư viện dùng chung.</p>
+          <p class="muted"><b>Trạng thái thật:</b> những gì vẽ ở đây là hệ thống đang chạy, đọc ra từ mã nguồn của repo. Nhưng <b>mọi con số trong mô phỏng là giả định</b>: repo không chứa số đo request mỗi giây, độ trễ, số bản chạy hay kích thước pool. Dùng trang này để hiểu hình dạng hệ thống, đừng dùng để lập kế hoạch dung lượng.</p>
+        </section>
+        <section id="sec-problem">
+          <h2>Bài toán</h2>
+          <p>Một doanh nghiệp có rất nhiều tài liệu nội bộ và rất nhiều câu hỏi lặp lại. Nền tảng này cho họ dựng trợ lý trả lời dựa trên chính tài liệu của mình, có trích dẫn nguồn, và gọi được tới hệ thống nội bộ.</p>
+          <p>Ba ràng buộc định hình toàn bộ kiến trúc:</p>
+          <ul>
+          <li><b>Nhiều tenant trên một cụm.</b> Tính toán dùng chung, dữ liệu tách riêng. Một cụm phục vụ rất nhiều tổ chức, không phải một.</li>
+          <li><b>Chủ quyền dữ liệu.</b> Có cụm riêng theo vùng, ví dụ cụm STACKIT, và dữ liệu ở đó không rời khỏi đó.</li>
+          <li><b>Không được làm hỏng phiên bản 1.</b> Phiên bản 2 được dựng trong chính repo đang chạy phiên bản 1, nên mọi thay đổi đều có thể chạm tới khách hàng đang dùng.</li>
+          </ul>
+        </section>
+        <section id="sec-compare">
+          <h2>Dễ nhầm với cái gì</h2>
+          <p>Vài thứ trông giống nhưng không phải:</p>
+          <ul>
+          <li><b>Không phải một chatbot gắn vào tài liệu.</b> Phần tra tri thức chỉ là một công cụ trong số nhiều công cụ mà agent dùng.</li>
+          <li><b>Không phải công cụ đồng bộ nội dung.</b> Repo có mục tiêu đã chốt là không xây connector kéo nội dung từ Google Drive, SharePoint, Dropbox về kho của mình. Agent đọc tệp ngay lúc cần rồi thôi, không giữ bản sao.</li>
+          <li><b>Không phải một service lớn.</b> Phiên bản 1 đúng là một khối, nhưng hướng đi là tách thành các bối cảnh nhỏ, mỗi bối cảnh sở hữu một quyết định.</li>
+          <li><b>genai-hub không phải LiteLLM.</b> genai-hub giữ thông tin về mô hình, LiteLLM là chỗ lời gọi thật sự đi ra.</li>
+          </ul>
+        </section>
+        <section id="sec-users">
+          <h2>Ai dùng</h2>
+          <ul>
+          <li><b>Người dùng cuối trong doanh nghiệp</b>: hỏi trợ lý, nhận câu trả lời kèm trích dẫn. Dùng web, add-in Office, hoặc widget nhúng.</li>
+          <li><b>Người dựng bot</b>: tạo agent, gắn knowledge base, bật công cụ, dựng workflow.</li>
+          <li><b>Quản trị của tổ chức</b>: quản người dùng, nhóm, quyền, hạn mức chi phí.</li>
+          <li><b>Nhân viên Blockbrain</b>: dùng back-office riêng để cấp phát tenant và xử lý sự cố.</li>
+          <li><b>Hệ thống của khách hàng</b>: gọi API bằng khóa dạng sk-…, hoặc đẩy người dùng sang qua SCIM.</li>
+          </ul>
+        </section>
+        <section id="sec-flow">
+          <h2>Luồng dữ liệu</h2>
+          <p><b>Luồng 1, một câu hỏi.</b> Người dùng gõ câu hỏi ở <button data-goto="client">mặt tiền</button>, request qua <button data-goto="edge">biên</button> (Cloudflare, Ingress, Tyk), qua <button data-goto="identity">danh tính</button> để biết người gọi là ai, qua <button data-goto="tenancy">tenant</button> để biết thuộc tổ chức nào, qua <button data-goto="authz">quyền</button> để biết có được phép không. Rồi <button data-goto="workspace">workspace</button> trả về định nghĩa agent, <button data-goto="agent">bộ chạy agent</button> bắt đầu một lượt: nó tra <button data-goto="knowledge">tri thức</button>, gọi <button data-goto="genai">mô hình</button> qua LiteLLM, và trả chữ về theo từng mẩu.</p>
+          <p><b>Luồng 2, một tài liệu.</b> Người dùng tải tệp lên, <button data-goto="knowledge">knowledge-service</button> chạy đường ống mười một chặng: bóc chữ, cắt đoạn, tạo vector, lưu vào Postgres với pgvector. Restate làm cho từng chặng bền, nên hỏng ở giữa thì chạy lại đúng chặng đó chứ không chạy lại từ đầu.</p>
+          <p><b>Luồng 3, một việc tự động.</b> <button data-goto="automation">workflows</button> chạy đồ thị các bước theo lịch hoặc theo webhook, có bước dừng chờ người phê duyệt, và chạy mã trong sandbox cách ly.</p>
+          <p><b>Luồng 4, các việc nền.</b> Mỗi lượt sinh ra sự kiện trên NATS. <button data-goto="data">nền móng dữ liệu</button> chuyển chúng đi, <button data-goto="governance">tuân thủ</button> ghi vào sổ kiểm toán, <button data-goto="obs">lớp quan sát</button> gom log và tính mức dùng.</p>
+        </section>
+        <section id="sec-arch">
+          <h2>Kiến trúc</h2>
+          <p>Phiên bản 2 theo lối <b>mỗi bối cảnh một package</b>. Các service mới nhất (audit, data-keys, disclosure, external-connections, files, iam, product-insights, sandboxes, tenancy) đều có đúng một hình dạng bên trong: <code>src/context/</code> cho miền và ứng dụng, <code>src/contracts/</code> cho hợp đồng sự kiện và HTTP, <code>src/apps/</code> cho tiến trình thật sự chạy, thường là một API và một worker.</p>
+          <p>Các service đời trước (knowledge-service, workspace, workflows, integrations, mastra-operators) theo lối router Hono thẳng hơn, với Drizzle và Postgres.</p>
+          <p>Giao tiếp giữa các service có hai kiểu: <b>gọi thẳng HTTP</b> qua các thư viện client sinh sẵn, và <b>sự kiện trên NATS JetStream</b> với chủ đề dạng <code>ai.blockbrain.&lt;miền&gt;.&lt;việc&gt;.vN</code>. Việc gì không cần trả lời ngay thì đi bằng sự kiện.</p>
+        </section>
+        <section id="sec-stack">
+          <h2>Công nghệ và vì sao chọn</h2>
+          <ul>
+          <li><b>Bun và Hono</b> cho mọi service phiên bản 2: khởi động nhanh, một ngôn ngữ cho cả mặt tiền và backend.</li>
+          <li><b>PostgreSQL với pgvector</b>: giữ cả dữ liệu nghiệp vụ và vector trong một chỗ, không phải vận hành thêm một kho vector riêng.</li>
+          <li><b>NATS JetStream</b>: xương sống sự kiện, có hàng đợi thư chết cho việc xử lý hỏng.</li>
+          <li><b>OpenFGA</b>: quyền theo quan hệ, hợp với câu hỏi dạng ai xem được knowledge base nào.</li>
+          <li><b>Restate</b>: làm đường ống dài trở nên bền, dùng ở knowledge-service và workflows.</li>
+          <li><b>LiteLLM</b>: một giao diện duy nhất ra mọi nhà cung cấp mô hình.</li>
+          <li><b>Tyk OSS</b>: gateway, giữ đồng bộ tự động bằng tyk-reconciler thay vì sửa tay đặc tả.</li>
+          <li><b>moonrepo</b>: điều phối tác vụ và cache cho một repo rất lớn.</li>
+          </ul>
+        </section>
+        <section id="sec-data">
+          <h2>Mô hình dữ liệu</h2>
+          <p>Nguyên tắc: <b>mỗi service sở hữu dữ liệu của mình</b>, không service nào đọc bảng của service khác. Muốn dữ liệu của nơi khác thì gọi API hoặc nghe sự kiện.</p>
+          <p>Tách theo tenant có hai dạng: <b>một database mỗi tenant</b> (phiên bản 1 dùng MongoDB kiểu này, tenants và knowledge-service cấp database lúc chạy) và <b>một schema mỗi tenant</b> trong Postgres. Vì cấp phát xảy ra lúc chạy, một migration phá hủy trỏ nhầm vào database dùng chung là mất dữ liệu khách hàng, không có đường lùi.</p>
+          <p>Migration luôn sinh bằng công cụ. Tệp nhật ký và bản chụp là sản phẩm sinh ra, sửa tay là làm lệch.</p>
+        </section>
+        <section id="sec-scale">
+          <h2>Mở rộng và chịu lỗi</h2>
+          <p>Các nút thắt nhìn thấy trong mô phỏng này:</p>
+          <ul>
+          <li><b>Bộ chạy agent</b> là nơi tốn nhất. Mỗi lượt gọi nhiều service, nên một service chậm kéo cả lượt chậm theo.</li>
+          <li><b>Pool kết nối database</b>: tải cao thì truy vấn xếp hàng rồi hỏng.</li>
+          <li><b>LiteLLM</b> là điểm hỏng đơn: nó chết thì mọi tính năng AI dừng cùng lúc.</li>
+          <li><b>Chính sách mạng chặn mặc định</b>: một service chưa nằm trong danh sách cho phép của OpenFGA sẽ timeout 10 giây, chứ không bị từ chối ngay. Triệu chứng giống hệt sự cố của OpenFGA.</li>
+          <li><b>Một tenant ồn ào</b>: tính toán dùng chung nên một tổ chức gọi nhiều làm chậm mọi tổ chức khác, cho tới khi quota ở Tyk cắt bớt.</li>
+          </ul>
+          <p>Nguyên tắc chịu lỗi đã ghi trong repo: mọi lời chờ một phụ thuộc bên ngoài phải có hạn thời gian và khởi động ở trạng thái suy giảm, không bao giờ treo vô hạn. Quy tắc này sinh ra sau một sự cố thật: thiếu một khóa cấu hình làm client cờ tính năng không bao giờ đồng bộ xong, và mọi request treo.</p>
+        </section>
+        <section id="sec-ops">
+          <h2>Triển khai và giám sát</h2>
+          <p>Chạy trên Kubernetes, nhiều môi trường: htz-dev, staging, prod và stackit. Cấu hình nằm ở một repo riêng, một phần ở ConfigMap, một phần ở Infisical, tùy service.</p>
+          <p>Hệ quả hay gặp: thêm một lời gọi từ service A sang service B thì phải thêm URL của B vào cấu hình đã triển khai của A ở <b>mọi</b> môi trường. Mã nguồn để mặc định là localhost, nên thiếu cấu hình thì lời gọi hỏng im lặng, và với bên gọi kiểu từ chối an toàn thì nó hiện ra thành lỗi phân quyền chứ không phải lỗi cấu hình.</p>
+          <p>Log đi về Loki, xem qua Grafana. Có hai Grafana: một cho htz-dev và staging, một cho prod và stackit kể từ ngày 11 tháng 11 năm 2026. Hỏi nhầm chỗ thì trả về rỗng mà không báo lỗi.</p>
+        </section>
+        <section id="sec-code">
+          <h2>Hiện trạng mã nguồn</h2>
+          <p>Đọc ra từ chính repo, ngày 5 tháng 12 năm 2026:</p>
+          <ul>
+          <li>59 package và 63 thư viện dùng chung.</li>
+          <li>Khoảng 40 package có Dockerfile, tức là đóng gói và triển khai được.</li>
+          <li>22 service nằm trong danh sách ATRIO_STACK, là bộ service của phiên bản 2.</li>
+          <li>Bộ phân quyền OpenFGA có 6 bên gọi: access, blocky, integrations, knowledge-service, workflows, workspace.</li>
+          <li>LiteLLM có 5 bên gọi: genai-hub, knowledge-service, mastra-operators, memory, decision-map.</li>
+          <li>Restate dùng ở 2 chỗ: knowledge-service và workflows.</li>
+          </ul>
+          <p>Những phụ thuộc còn sống vào blocky đã được liệt kê và kiểm chứng trong quy tắc <code>atrio-v1-safety</code> của repo, không phải nhớ áng chừng.</p>
+        </section>
+        <section id="sec-roadmap">
+          <h2>Lộ trình và những điều chưa biết</h2>
+          <p><b>Hướng đã chốt</b>, ghi trong quy tắc long-term-goals của repo:</p>
+          <ul>
+          <li>Không xây connector đồng bộ nội dung từ kho tệp của bên thứ ba.</li>
+          <li>Không thêm bất kỳ lời gọi mới nào vào blocky.</li>
+          <li>Atrio không bao giờ quay về gọi blocky hay phiên bản 1 khi lỗi, mà trả lỗi rõ ràng.</li>
+          <li>Năng lực bật sẵn, không thêm công tắc bật tắt cho từng bot hay từng knowledge base.</li>
+          <li>Không thêm trách nhiệm mới vào package integrations.</li>
+          </ul>
+          <p><b>Chưa biết, và trang này không trả lời được:</b> lưu lượng thật mỗi giây, số bản chạy thật của từng service, kích thước pool thật, độ trễ p95, và chi phí thật mỗi lượt. Khi có số đo từ Grafana thì sửa giá trị mặc định trong <code>docs/simulation/specs/_platform-model.mjs</code> và bỏ chú thích giả định.</p>
+        </section>
+        <section class="review" id="rvOverview" aria-labelledby="rvOvTitle">
+          <h2 id="rvOvTitle" data-nonumber>Review phần giới thiệu chung</h2>
+          <p class="muted">Ghi điều cần sửa trong phần giới thiệu (thư mục <code>systems/platform/modules/00-overview/</code>), rồi sao chép prompt và dán vào một phiên Claude.</p>
+          <textarea id="rvOvText" rows="4" aria-labelledby="rvOvTitle" placeholder="Ví dụ: mục Luồng 2 cần nói rõ hơn chỗ xếp hạng lại, mục Quy mô viết ngắn lại…"></textarea>
+          <div class="review-actions">
+            <button id="rvOvCopy">Sao chép prompt</button>
+            <span id="rvOvStatus" class="muted" role="status"></span>
+          </div>
+          <p class="muted" id="rvOvCloud" hidden></p>
+        </section>
+      </article>
+    </div>
+  </div>
+</div>
+
+<div id="story" class="panel" role="status" aria-live="polite">
+  <h2 style="margin-top:0">Chuyện gì đang xảy ra</h2>
+  <div id="storyText"></div>
+</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script>window.addEventListener('error', function (e) { if (e.target && e.target.tagName === 'SCRIPT') document.getElementById('err').style.display = 'flex'; }, true);</script>
+<script type="module">
+// ── kit/js/0-imports.js ──
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ── systems/platform/system.js ──
+/* ======================================================================
+   HỆ THỐNG: Nền tảng botticelli: toàn bộ hệ thống trong một repo
+   File do docs/simulation/gen.mjs sinh ra từ docs/simulation/specs/platform.mjs. Sửa ở spec, đừng sửa ở đây.
+
+   MỌI CON SỐ LÀ GIẢ ĐỊNH, KHÔNG PHẢI SỐ ĐO.
+   ====================================================================== */
+const SYS = {
+  key: 'platform',
+  group: 'Toàn hệ thống',
+  title: 'Nền tảng botticelli: toàn bộ hệ thống trong một repo',
+  subject: 'nền tảng chat lấy agent làm trung tâm cho doanh nghiệp, gồm Atrio (phiên bản 2) và hệ thống v1 chạy chung một repo',
+  stackLine: 'Bun, Hono, Postgres, NATS, OpenFGA, LiteLLM',
+  introTitle: 'Nền tảng botticelli: một repo, hai thế hệ, khoảng bốn mươi service',
+  statusNote: 'Trang này vẽ hệ thống đang chạy, nhưng mức chi tiết là mức kiến trúc. Mọi con số là giả định, không phải số đo.',
+  order: ['client', 'edge', 'identity', 'tenancy', 'authz', 'workspace', 'agent', 'knowledge', 'genai', 'automation', 'integrations', 'data', 'governance', 'v1', 'obs'],
+  params: { rps: 500, tenants: 735, hot: 0 },
+  rpsMax: 50000,
+  camera: { pos: [-4, 104, 190], target: [-4, 2, 0] },
+  x: { client: -96, edge: -80, identity: -64, tenancy: -50, authz: -36, workspace: -18, agent: 2, knowledge: 24, genai: 46, automation: 2, integrations: 26, data: 10, governance: 34, v1: -40, obs: 56 },
+  lanes: { max: 8, hot: true, countOf: () => P.tenants, barX: () => X.agent },
+  flow: () => ({"unauth":0,"tenantMiss":0,"denied":0,"cached":0,"hotShare":0,"agentTurns":0,"toolCalls":0,"kbQ":0,"llmFail":0,"auto":0,"conn":0,"evts":0,"audited":0,"v1":0,"v1Lookups":0,"dbQ":0,"dbCap":0,"dbOver":0,"logLines":0,"pods":0,"cap":0,"util":0}),
+  scaleText: (r) => `Mỗi hạt ≈ ${fmt(Math.max(1, P.rps / spawnRate()))} request. Vẽ ${V} làn đại diện cho ${nf.format(P.tenants)} tenant, làn ngoài cùng là tenant ồn ào.`,
+  defaultStory: (r) => `<p><b class="ok">Nền tảng theo kịp tải.</b> ${fmt(r.inn)} request/giây từ ${nf.format(P.tenants)} tenant. ${fmt(r.v1)}/giây vẫn do phiên bản 1 phục vụ, ${fmt(r.agentTurns)} lượt agent/giây chạy trên ${nf.format(r.pods)} bản mastra-operators, sinh ra ${fmt(r.kbQ)} lượt tra tri thức và ${fmt(r.llm)} lượt gọi mô hình mỗi giây. Độ trễ xếp hàng: ${fmtWait(r.wait)}.</p>`,
+  text: {
+    LEAD: 'Đường đi của một request qua cả nền tảng: biên → danh tính → tenant → quyền → workspace → bộ chạy agent → tri thức → mô hình. <b>Một cụm phục vụ rất nhiều tenant.</b> Tính toán dùng chung, dữ liệu tách riêng. <b>Hai thế hệ chạy song song: Atrio (phiên bản 2) và v1 (blocky), v1 vẫn đang phục vụ khách hàng thật. Mọi con số dưới đây là giả định, chưa đo.</b>',
+    LOAD_TITLE: 'Tải vào nền tảng',
+    LOAD_LABEL: 'Request mỗi giây (mọi tenant)',
+    STATS_TITLE: 'Toàn nền tảng (mỗi giây)',
+    IN_LABEL: 'Request vào',
+    INTRO_SUB: 'Mô phỏng nội bộ · hệ thống đang chạy · Bun, Hono, Postgres với pgvector, NATS, OpenFGA, Zitadel, LiteLLM, Restate, Kubernetes',
+    LEGEND: '<span><i class="dot" style="background:#38bdf8"></i>request thường</span><span><i class="dot" style="background:#f97316"></i>có gọi mô hình</span><span><i class="dot" style="background:#ef4444"></i>bị chặn hoặc hỏng</span><span><i class="dot" style="background:#a78bfa"></i>trả từ bộ nhớ tạm</span><span><i class="dot" style="background:#22c55e"></i>sự kiện và log</span>',
+  },
+  rules: [
+    'Chỉ sửa trong thư mục của module, và thực chất là sửa trong docs/simulation/specs/_platform-*.mjs rồi sinh lại. File trong systems/platform/ do gen.mjs sinh ra, sửa tay sẽ bị ghi đè.',
+    'Không sửa trực tiếp docs/simulation-3d.html (file sinh ra). Sửa xong chạy: node docs/simulation/gen.mjs platform && node docs/simulation/build.mjs --only platform',
+    'Trang này vẽ hệ thống ĐANG CHẠY trong repo. Không thêm service repo không có. Phần nào mới là đề xuất thì phải ghi rõ là đề xuất.',
+    'Mọi con số sức xử lý và lưu lượng là giả định. Không bịa benchmark, khách hàng hay sự cố. Dữ liệu ví dụ là giả lập, dùng tên miền .example.',
+    'Không đưa secret, tên miền nội bộ hay dữ liệu thật của tenant vào file.',
+    'Nội dung viết bằng tiếng Việt, câu ngắn. Không dùng gạch ngang dài hay dấu chấm phẩy làm dấu ngăn câu.',
+    'Không đổi tên hoặc bỏ trường của dòng chảy f mà module khác đang đọc nếu chưa hỏi.',
+  ],
+};
+// ── kit/js/1-state.js ──
+/* ======================================================================
+   TRẠNG THÁI DÙNG CHUNG VÀ CÁC ĐIỂM ĐĂNG KÝ (kit)
+   File này KHÔNG biết hệ thống nào đang được vẽ. Mọi thứ riêng của một hệ thống
+   nằm trong systems/<khóa>/system.js, đọc qua biến SYS.
+   Mỗi module trong modules/ tự đăng ký phần của mình vào các mảng dưới đây.
+
+   MỌI CON SỐ TRONG MỌI MÔ PHỎNG CỦA BỘ NÀY LÀ GIẢ ĐỊNH, KHÔNG PHẢI SỐ ĐO.
+   ====================================================================== */
+const P = { ...SYS.params };          // tham số điều khiển; module thêm bằng Object.assign(P, {...})
+const S = { r: {}, tot: { served: 0, blocked: 0, failed: 0, llm: 0 } };
+
+const STAGES = [];       // (f) => void   — một tầng của mô hình; chạy theo thứ tự thư mục modules/01-…, 02-…
+const RESETS = [];       // () => void    — xóa trạng thái riêng của khối khi đổi kịch bản
+const HUDS = [];         // (r) => void   — cập nhật các ô số liệu của khối
+const STORIES = [];      // (r) => [{ level: 'main' | 'note', html }]  — câu diễn giải của khối
+const THEME_HOOKS = [];  // (t) => void   — đổi màu vật thể 3D của khối khi đổi giao diện
+const SCENARIOS = [];
+const LANE_NODES = [];   // { key, title, sub, color, x: () => số, dx? } — khối đặt trên mỗi làn
+
+const INFO = {}, SHORT = {};      // nội dung giải thích; mỗi khối gán INFO.<khóa> và SHORT.<khóa>
+const MODULE_DIRS = {"overview":"00-overview","client":"01-client","edge":"02-edge","identity":"03-identity","tenancy":"04-tenancy","authz":"05-authz","workspace":"06-workspace","agent":"07-agent","knowledge":"08-knowledge","genai":"09-genai","automation":"10-automation","integrations":"11-integrations","data":"12-data","governance":"13-governance","v1":"14-v1","obs":"15-obs"};
+const MODULE_FILES = {"overview":["intro/010-overview.html","intro/020-problem.html","intro/030-compare.html","intro/040-users.html","intro/050-flow.html","intro/060-arch.html","intro/070-stack.html","intro/080-data.html","intro/090-scale.html","intro/100-ops.html","intro/110-code.html","intro/120-roadmap.html"],"client":["controls.html","info.js","io.js","model.js","scene.js"],"edge":["controls.html","info.js","io.js","model.js","scene.js","stats.html","ui.js"],"identity":["info.js","io.js","model.js","scene.js","stats.html","ui.js"],"tenancy":["info.js","io.js","model.js","scene.js"],"authz":["controls.html","info.js","io.js","model.js","scene.js","stats.html","ui.js"],"workspace":["info.js","io.js","model.js","scene.js"],"agent":["controls.html","info.js","io.js","model.js","scene.js","stats.html","ui.js"],"knowledge":["info.js","io.js","model.js","scene.js"],"genai":["controls.html","info.js","io.js","model.js","scene.js","stats.html","ui.js"],"automation":["info.js","io.js","model.js","scene.js"],"integrations":["info.js","io.js","model.js","scene.js"],"data":["controls.html","info.js","io.js","model.js","scene.js","stats.html","ui.js"],"governance":["info.js","io.js","model.js","scene.js"],"v1":["info.js","io.js","model.js","scene.js","stats.html","ui.js"],"obs":["info.js","io.js","model.js","scene.js","stats.html","ui.js"]};
+const MODULE_PARAMS = {"overview":[],"client":["v1Share"],"edge":["edgeLimit","quotaOn"],"identity":["authFail"],"tenancy":[],"authz":["fgaUp","denyRate"],"workspace":[],"agent":["pods","perPod","auto","toolsPerTurn"],"knowledge":["kbShare"],"genai":["litellmUp","llmPerTurn"],"automation":["autoSteps"],"integrations":[],"data":["dbPool"],"governance":[],"v1":[],"obs":[]};
+const CONTEXT_MD = "# CONTEXT: mô phỏng 3D \"Nền tảng botticelli\" (đọc trước khi sửa bất cứ thứ gì)\n\nTrang này vẽ TOÀN BỘ hệ thống trong repo ở mức kiến trúc: Atrio (phiên bản 2) và v1 chạy song song.\nMỗi khối là một nhóm service, không phải một service đơn lẻ. Muốn xem bên trong một service thì mở\ntrang riêng của service đó trong `docs/simulation-3d/`.\n\n## 0. File sinh ra, đừng sửa tay\n\n```\ndocs/simulation/specs/platform.mjs          ← bản mô tả, SỬA Ở ĐÂY\ndocs/simulation/specs/_platform-modules*.mjs ← nội dung từng khối\ndocs/simulation/specs/_platform-model.mjs    ← mô hình số, HUD, thanh điều khiển\ndocs/simulation/specs/_platform-intro.mjs    ← các mục giới thiệu\ndocs/simulation/systems/platform/            ← do gen.mjs sinh ra, SỬA TAY SẼ BỊ GHI ĐÈ\ndocs/simulation-3d.html                      ← do build.mjs sinh ra\n```\n\nSửa xong chạy:\n\n```\nnode docs/simulation/gen.mjs platform\nnode docs/simulation/build.mjs --only platform\nnode docs/simulation/verify.mjs platform\n```\n\n## 1. Hai điều phải giữ đúng\n\n**Một cụm phục vụ rất nhiều tenant, không phải một.** Tính toán dùng chung, dữ liệu tách riêng.\n\n**Mọi con số là giả định.** Repo không chứa số đo nào về request mỗi giây, độ trễ, số bản chạy hay\nkích thước pool. Mọi hằng số trong `_platform-model.mjs` có chú thích GIẢ ĐỊNH. Chỉ được ghi là số đo\nkhi người dùng đưa số thật kèm điều kiện đo.\n\n## 2. Bản đồ khối\n\n| Khóa | Gồm những gì |\n|---|---|\n| `client` | frontend, backoffice, v1-frontend, add-in Office, web component |\n| `edge` | Cloudflare, Ingress, Tyk OSS, tyk-reconciler |\n| `identity` | Zitadel, gateway-auth, iam |\n| `tenancy` | tenancy, tenants |\n| `authz` | OpenFGA, access |\n| `workspace` | workspace |\n| `agent` | mastra-operators |\n| `knowledge` | knowledge-service, files, media-server |\n| `genai` | genai-hub, LiteLLM |\n| `automation` | workflows, sandboxes |\n| `integrations` | integrations, external-connections, connector DMZ |\n| `data` | Postgres, NATS, Redis, S3, Restate |\n| `governance` | audit, disclosure, data-keys |\n| `v1` | blocky, textract, v1-frontend |\n| `obs` | Alloy, Loki, Grafana, analytics-service, reporting, product-insights |\n\n## 3. Hợp đồng dòng chảy `f`\n\n| Trường | Do khối nào đặt | Nghĩa |\n|---|---|---|\n| `inn` | kit | Request mỗi giây vào nền tảng |\n| `rest` | mọi khối | Phần còn đi tiếp |\n| `v1` | client | Phần lưu lượng vẫn do phiên bản 1 phục vụ |\n| `hotShare` | client | Phần của tenant ồn ào |\n| `blocked` | edge | Bị chặn vì giới hạn tốc độ hoặc quota |\n| `unauth` | identity | Token hỏng hoặc hết hạn |\n| `tenantMiss` | tenancy | Không phân giải được tenant |\n| `denied` | authz | Bị từ chối quyền |\n| `cached` | workspace | Trả từ bộ nhớ tạm |\n| `pods`, `cap`, `util`, `agentTurns`, `toolCalls` | agent | Sức xử lý và mức dùng của bộ chạy agent |\n| `kbQ` | knowledge | Lượt tra tri thức |\n| `llm`, `llmFail` | genai | Lượt gọi mô hình, và phần hỏng khi LiteLLM chết |\n| `auto` | automation | Bước tự động mỗi giây |\n| `conn` | integrations | Lời gọi ra hệ thống bên ngoài |\n| `dbQ`, `dbCap`, `dbOver`, `evts` | data | Truy vấn, sức chứa pool, phần vượt, sự kiện |\n| `audited` | governance | Sự kiện được ghi sổ |\n| `v1Lookups` | v1 | Lượt phiên bản 2 tra sang blocky |\n| `logLines` | obs | Dòng log mỗi giây |\n| `failed`, `wait` | nhiều khối | Cộng dồn phần hỏng và độ trễ xếp hàng |\n| `served` | kit | Đặt sau mọi tầng, bằng `rest` |\n\n## 4. Quy tắc nội dung\n\n- Không bịa benchmark, khách hàng hay sự cố. Ví dụ dùng dữ liệu giả lập và tên miền `.example`.\n- Không đưa secret, tên miền nội bộ hay dữ liệu thật vào file.\n- Mỗi mục trong `issues` phải có nguyên nhân và cách xử lý làm được thật.\n- Tiếng Việt, câu ngắn. Không dùng gạch ngang dài hay dấu chấm phẩy làm dấu ngăn câu.\n- Nói đúng tên trong repo. blocky là package backend v1, Blockbrain là tên sản phẩm, Atrio là phiên bản 2.\n\n## 5. Còn mở\n\nSố đo thật từ Grafana cho request mỗi giây, số bản chạy, kích thước pool và độ trễ p95. Khi có,\nsửa giá trị mặc định trong `_platform-model.mjs` và bỏ chú thích giả định.";
+const ORDER = SYS.order;
+
+function addScenario(key, label, values) { SCENARIOS.push({ key, label, values }); }
+
+function resetState() {
+  S.tot = { served: 0, blocked: 0, failed: 0, llm: 0 };
+  for (const fn of RESETS) fn();
+}
+
+// Một khung hình của mô hình. `f` là dòng chảy đi qua các tầng (hợp đồng giữa các module,
+// xem CONTEXT.md của hệ thống). Các trường chung do kit đặt:
+//   f.inn     đơn vị tải mỗi giây đi vào hệ thống
+//   f.rest    phần còn đi tiếp sau tầng trước
+//   f.blocked bị chặn trước khi vào xử lý
+//   f.failed  hỏng vì hết chỗ hoặc phụ thuộc chết
+//   f.served  xử lý xong, kit đặt sau mọi tầng
+//   f.wait    độ trễ xếp hàng, tính bằng giây
+// Các trường riêng của từng hệ thống do SYS.flow() khai báo.
+function step(dt) {
+  const f = { dt, inn: P.rps, rest: P.rps, blocked: 0, served: 0, failed: 0, wait: 0, llm: 0, ...SYS.flow() };
+  for (const stage of STAGES) stage(f);
+  f.served = Math.max(0, f.rest);
+  S.tot.served += f.served * dt;
+  S.tot.blocked += (f.blocked + (f.unauth || 0)) * dt;
+  S.tot.failed += f.failed * dt;
+  S.tot.llm += f.llm * dt;
+  S.r = f;
+}
+// ── kit/js/2-helpers.js ──
+/* ---------- Hàm tiện ích dùng chung (lõi) ---------- */
+const $ = (id) => document.getElementById(id);
+// Ô số liệu chỉ có ở một số hệ thống: dùng opt() để build biết đây là tùy chọn, không phải id thiếu.
+const opt = (id) => document.getElementById(id);
+const nf = new Intl.NumberFormat('vi-VN');
+const fmt = (n) => n >= 1e6 ? nf.format(+(n / 1e6).toFixed(2)) + ' triệu' : nf.format(Math.round(n));
+const fmtWait = (w) => w < 0.01 ? 'dưới 10 ms' : w < 1 ? Math.round(w * 1000) + ' ms' : w < 120 ? w.toFixed(1) + ' giây' : Math.round(w / 60) + ' phút';
+const escHtml = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const cls = (el, level) => { el.className = level; };
+// Thanh mức đầy: f từ 0 đến 1, tự đổi màu xanh → vàng → đỏ
+function setBar(id, f) {
+  const el = $(id); el.style.width = Math.min(100, f * 100) + '%';
+  el.style.background = f > 0.8 ? 'var(--bad)' : f > 0.3 ? 'var(--warn)' : 'var(--ok)';
+}
+// ── kit/js/3-scene-core.js ──
+/* ======================================================================
+   CẢNH 3D — KIT: renderer, camera, nhãn, box(), làn, động cơ hạt.
+   Không chứa gì riêng của một hệ thống: tọa độ lấy từ SYS.x, cách sinh hạt do
+   systems/<khóa>/scene.js định nghĩa bằng hàm spawnRequest().
+   ====================================================================== */
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ antialias: true }); }
+catch (e) { document.getElementById('err').style.display = 'flex'; document.querySelector('#err h1').textContent = 'Trình duyệt không hỗ trợ WebGL'; throw e; }
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b0f14);
+scene.fog = new THREE.Fog(0x0b0f14, 220, 460);
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 600);
+const CAM = SYS.camera || { pos: [-6, 96, 172], target: [-6, 2, 0] };
+camera.position.set(...CAM.pos);
+const orbit = new OrbitControls(camera, renderer.domElement);
+orbit.target.set(...CAM.target); orbit.enableDamping = true; orbit.maxDistance = 420; orbit.minDistance = 20;
+scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+const sun = new THREE.DirectionalLight(0xffffff, 1.1); sun.position.set(20, 60, 40); scene.add(sun);
+let grid = new THREE.GridHelper(240, 48, 0x1c2633, 0x141b24); grid.position.y = -6; scene.add(grid);
+
+const THEME = { dark: { bg: 0x0b0f14, grid1: 0x1c2633, grid2: 0x141b24, text: '#e6edf3', sub: '#8b98a8' },
+                light: { bg: 0xeef2f6, grid1: 0xb6c2d0, grid2: 0xd5dde6, text: '#0f1720', sub: '#3d4856' } };
+let theme = 'dark';
+function drawLabel(sp) {
+  const { text, sub } = sp.userData, c = sp.material.map.image, g = c.getContext('2d');
+  g.clearRect(0, 0, c.width, c.height);
+  const fit = (t, size, weight) => { do { g.font = `${weight} ${size}px system-ui,sans-serif`; size -= 2; } while (g.measureText(t).width > 496 && size > 14); };
+  g.textAlign = 'center';
+  fit(text, 40, 600); g.fillStyle = THEME[theme].text; g.fillText(text, 256, 50);
+  if (sub) { fit(sub, 26, 400); g.fillStyle = THEME[theme].sub; g.fillText(sub, 256, 92); }
+  sp.material.map.needsUpdate = true;
+}
+function label(text, sub) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 128;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, fog: false }));
+  sp.userData.text = text; sp.userData.sub = sub; drawLabel(sp);
+  sp.scale.set(26, 6.5, 1); return sp;
+}
+const clickable = [];
+let labelTier = 0;      // nhãn so le hai tầng, vì các khối đứng gần nhau
+const cGreen = new THREE.Color(0x22c55e), cRed = new THREE.Color(0xef4444);
+const pick = (obj, key) => { obj.userData.key = key; clickable.push(obj); return obj; };
+function box(key, name, sub, x, y, z, w, h, d, color) {
+  const m = pick(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color, transparent: true, opacity: 0.55, roughness: 0.5 })), key);
+  m.position.set(x, y, z); scene.add(m);
+  m.add(new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), new THREE.LineBasicMaterial({ color })));
+  const lift = (labelTier++ % 2) * 7;      // so le để nhãn của hai khối cạnh nhau không chồng
+  const l = pick(label(name, sub), key); l.position.set(x, y + h / 2 + 4 + lift, z); scene.add(l);
+  return m;
+}
+// Vị trí các thành phần theo trục X (trái → phải là chiều một đơn vị tải đi). Do hệ thống khai báo.
+const X = SYS.x;
+const link = (a, b) => { const g = new THREE.BufferGeometry().setFromPoints([a, b]); scene.add(new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0x334155 }))); };
+const v = (x, y, z) => new THREE.Vector3(x, y, z);
+
+/* ---------- Làn song song. Hệ thống nào không cần thì đặt SYS.lanes = null. ---------- */
+const LANES = SYS.lanes || null;                      // { max, countOf: () => số, barX: () => số, hot?: bool }
+const MAX_LANES = LANES ? LANES.max : 1;
+let V = MAX_LANES, laneZ = [0], laneGroup = new THREE.Group(); scene.add(laneGroup);
+let laneBars = [], laneClickable = [];
+const laneMat = new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.95 });
+S.laneQ = new Array(MAX_LANES).fill(0);
+function buildLanes() {
+  laneGroup.clear(); laneBars = []; laneClickable = [];
+  if (!LANES) { V = 1; laneZ = [0]; S.laneQ = [0]; return; }
+  V = Math.max(1, Math.min(MAX_LANES, LANES.countOf()));
+  laneZ = Array.from({ length: V }, (_, i) => (i - (V - 1) / 2) * 5.2);
+  for (let i = 0; i < V; i++) {
+    const z = laneZ[i];
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(1, 0.9, 3.6), new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.95 }));
+    bar.position.set(LANES.barX(), -9.5, z); laneGroup.add(bar); laneBars.push(bar);
+    for (const n of LANE_NODES) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(n.w || 3.4, n.h || 3.4, 5.2), new THREE.MeshStandardMaterial({ color: n.color, transparent: true, opacity: 0.5 }));
+      m.userData.key = n.key; laneClickable.push(m);
+      m.position.set(n.x() + (n.dx || 0), 0, z); laneGroup.add(m);
+    }
+  }
+  S.laneQ = new Array(MAX_LANES).fill(0);
+}
+function paintLanes() {
+  if (!LANES) return;
+  for (let i = 0; i < laneBars.length; i++) {
+    const fill = Math.min(1, S.laneQ[i] || 0);
+    const b = laneBars[i];
+    b.scale.x = Math.max(0.04, fill) * 16;
+    b.position.x = LANES.barX() - 8 + b.scale.x / 2;
+    b.material.color.set(fill > 0.8 ? 0xef4444 : fill > 0.35 ? 0xf59e0b : 0x22c55e);
+  }
+}
+// Làn nào cho một đơn vị tải: làn 0 là làn "ồn ào" nếu hệ thống có khái niệm đó.
+function pickLane() {
+  if (!LANES) return 0;
+  const hot = LANES.hot && Math.random() < (P.hot || 0) / 100;
+  return hot ? 0 : (V > 1 ? 1 + Math.floor(Math.random() * (V - 1)) : 0);
+}
+
+/* ---------- Hạt = một nhóm đơn vị tải đi qua hệ thống ---------- */
+const MAXP = 3500, COLORS = { ok: 0x38bdf8, llm: 0xf97316, rej: 0xef4444, cache: 0xa78bfa, write: 0x22c55e };
+const pMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.42, 8, 6), new THREE.MeshBasicMaterial(), MAXP);
+pMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); pMesh.frustumCulled = false; scene.add(pMesh);
+const parts = Array.from({ length: MAXP }, () => ({ alive: false, pts: null, seg: 0, pos: new THREE.Vector3(), lane: 0, queued: [] }));
+const dummy = new THREE.Object3D(), col = new THREE.Color();
+let cursor = 0;
+function spawn(pts, kind, lane, queued) {
+  for (let n = 0; n < MAXP; n++) {
+    const p = parts[cursor = (cursor + 1) % MAXP];
+    if (p.alive) continue;
+    p.alive = true; p.pts = pts; p.seg = 0; p.pos.copy(pts[0]); p.lane = lane || 0; p.queued = queued || [];
+    pMesh.setColorAt(cursor, col.set(COLORS[kind])); pMesh.instanceColor.needsUpdate = true;
+    return;
+  }
+}
+// Tỉ lệ một nhánh trong dòng chảy, dùng để quyết định số phận của một hạt.
+const share = (part, whole) => part / Math.max(1, whole);
+function moveParticles(dt) {
+  const base = 28;
+  for (let i = 0; i < MAXP; i++) {
+    const p = parts[i];
+    if (!p.alive) { dummy.position.set(0, -999, 0); dummy.updateMatrix(); pMesh.setMatrixAt(i, dummy.matrix); continue; }
+    let speed = base;
+    if (p.queued.includes(p.seg)) {          // đang trong tầng có hàng đợi: càng đầy càng chậm
+      const q = Math.min(1, S.laneQ[p.lane] || 0);
+      speed = base * Math.max(0.07, 1 - q * 0.95);
+    }
+    const target = p.pts[p.seg + 1], d = p.pos.distanceTo(target), stepLen = speed * dt;
+    if (stepLen >= d) { p.pos.copy(target); if (++p.seg >= p.pts.length - 1) p.alive = false; }
+    else p.pos.lerp(target, stepLen / d);
+    dummy.position.copy(p.pos); dummy.updateMatrix(); pMesh.setMatrixAt(i, dummy.matrix);
+  }
+  pMesh.instanceMatrix.needsUpdate = true;
+}
+// ── systems/platform/modules/01-client/model.js ──
+// Chia lưu lượng: một phần vẫn do phiên bản 1 phục vụ. GIẢ ĐỊNH về tỉ lệ.
+Object.assign(P, { v1Share: 35 });
+STAGES.push((f) => {
+  f.hotShare = (P.hot || 0) / 100;
+  f.v1 = f.inn * (P.v1Share / 100);
+  f.rest = f.inn - f.v1;            // phần còn lại đi vào nền tảng phiên bản 2
+});
+// ── systems/platform/modules/02-edge/model.js ──
+// Giới hạn tốc độ ở biên và quota theo tenant. GIẢ ĐỊNH: ngưỡng và tỉ lệ.
+Object.assign(P, { edgeLimit: 2600, quotaOn: true });
+STAGES.push((f) => {
+  const over = Math.max(0, f.rest - P.edgeLimit);
+  const quota = P.quotaOn ? f.rest * f.hotShare * 0.45 : 0;   // phần của tenant ồn ào bị quota cắt
+  f.blocked = over + quota;
+  f.rest = Math.max(0, f.rest - f.blocked);
+});
+// ── systems/platform/modules/03-identity/model.js ──
+// Token hỏng hoặc hết hạn. GIẢ ĐỊNH: 2% lưu lượng.
+Object.assign(P, { authFail: 2 });
+STAGES.push((f) => {
+  f.unauth = f.rest * (P.authFail / 100);
+  f.rest = Math.max(0, f.rest - f.unauth);
+});
+// ── systems/platform/modules/04-tenancy/model.js ──
+// Không phân giải được tenant. GIẢ ĐỊNH: 0,1% lưu lượng.
+STAGES.push((f) => {
+  f.tenantMiss = f.rest * 0.001;
+  f.rest = Math.max(0, f.rest - f.tenantMiss);
+});
+// ── systems/platform/modules/05-authz/model.js ──
+// Bị từ chối quyền, và độ trễ khi OpenFGA không với tới được. GIẢ ĐỊNH toàn bộ.
+Object.assign(P, { fgaUp: true, denyRate: 3 });
+STAGES.push((f) => {
+  f.denied = f.rest * (P.denyRate / 100);
+  f.rest = Math.max(0, f.rest - f.denied);
+  if (!P.fgaUp) { f.failed += f.rest; f.wait += 10; f.rest = 0; }   // chặn mặc định: gói tin bị thả, hiện ra thành timeout 10 giây
+});
+// ── systems/platform/modules/06-workspace/model.js ──
+// Một phần yêu cầu trả được từ bộ nhớ tạm, không xuống database. GIẢ ĐỊNH: 22%.
+STAGES.push((f) => { f.cached = f.rest * 0.22; });
+// ── systems/platform/modules/07-agent/model.js ──
+// Sức xử lý của bộ chạy agent. GIẢ ĐỊNH: mỗi bản chạy phục vụ 14 lượt agent mỗi giây.
+Object.assign(P, { pods: 6, perPod: 14, auto: false, toolsPerTurn: 2.1 });
+STAGES.push((f) => {
+  f.pods = P.auto ? Math.max(P.pods, Math.ceil(f.rest / P.perPod)) : P.pods;
+  f.cap = f.pods * P.perPod;
+  f.agentTurns = Math.min(f.rest, f.cap);
+  f.util = f.cap > 0 ? f.rest / f.cap : 0;
+  const overflow = Math.max(0, f.rest - f.cap);
+  f.failed += overflow;
+  f.rest = f.agentTurns;
+  f.toolCalls = f.agentTurns * P.toolsPerTurn;
+  f.wait += f.util > 1 ? Math.min(30, (f.util - 1) * 2.5) : f.util * 0.08;
+  for (let i = 0; i < MAX_LANES; i++) S.laneQ[i] = Math.min(1.4, f.util * (i === 0 ? 1 + f.hotShare * 2 : 1));
+});
+// ── systems/platform/modules/08-knowledge/model.js ──
+// Lượt tra tri thức sinh ra từ lượt agent. GIẢ ĐỊNH: 62% lượt có tra, mỗi lượt 2,4 truy vấn.
+Object.assign(P, { kbShare: 62 });
+STAGES.push((f) => { f.kbQ = f.agentTurns * (P.kbShare / 100) * 2.4; });
+// ── systems/platform/modules/09-genai/model.js ──
+// Lượt gọi mô hình. GIẢ ĐỊNH: mỗi lượt agent gọi mô hình 1,6 lần.
+Object.assign(P, { litellmUp: true, llmPerTurn: 1.6 });
+STAGES.push((f) => {
+  f.llm = f.agentTurns * P.llmPerTurn;
+  if (!P.litellmUp) { f.llmFail = f.llm; f.llm = 0; f.failed += f.agentTurns; f.rest = 0; }
+});
+// ── systems/platform/modules/10-automation/model.js ──
+// Bước tự động chạy nền, phần lớn không do người dùng gõ. GIẢ ĐỊNH toàn bộ.
+Object.assign(P, { autoSteps: 40 });
+STAGES.push((f) => { f.auto = P.autoSteps + f.agentTurns * 0.05; });
+// ── systems/platform/modules/11-integrations/model.js ──
+// Lời gọi ra hệ thống bên ngoài, sinh ra từ công cụ mà agent dùng. GIẢ ĐỊNH: 18% lượt gọi công cụ đi ra ngoài.
+STAGES.push((f) => { f.conn = f.toolCalls * 0.18 + f.auto * 0.3; });
+// ── systems/platform/modules/12-data/model.js ──
+// Tải lên database và xe buýt sự kiện. GIẢ ĐỊNH: kích thước pool và hệ số truy vấn.
+Object.assign(P, { dbPool: 90 });
+STAGES.push((f) => {
+  f.dbQ = (f.rest - f.cached) * 2.2 + f.kbQ * 1.8 + f.auto * 1.2;
+  f.dbCap = P.dbPool * 12;                       // GIẢ ĐỊNH: mỗi kết nối phục vụ 12 truy vấn mỗi giây
+  f.dbOver = Math.max(0, f.dbQ - f.dbCap);
+  if (f.dbOver > 0) { f.wait += Math.min(20, f.dbOver / Math.max(1, f.dbCap) * 3); f.failed += f.dbOver * 0.04; }
+  f.evts = f.agentTurns * 1.4 + f.auto * 2 + f.conn * 0.5;
+});
+// ── systems/platform/modules/13-governance/model.js ──
+// Sổ kiểm toán ghi lại sự kiện. Không chặn đường đi của request.
+STAGES.push((f) => { f.audited = f.evts * 0.85; });
+// ── systems/platform/modules/14-v1/model.js ──
+// Phiên bản 1 vẫn phục vụ phần lưu lượng của nó, và vẫn bị phiên bản 2 tra cứu.
+STAGES.push((f) => { f.v1Lookups = f.agentTurns * 3; });   // GIẢ ĐỊNH: khoảng 3 điểm gọi sang blocky mỗi lượt agent
+// ── systems/platform/modules/15-obs/model.js ──
+// Dòng log sinh ra. GIẢ ĐỊNH: mỗi request khoảng 6 dòng.
+STAGES.push((f) => { f.logLines = (f.inn + f.auto) * 6; });
+// ── systems/platform/modules/01-client/scene.js ──
+const m_client = box('client', 'Mặt tiền', 'frontend, backoffice, add-in, widget', X.client, 0, 0, 9, 9, 30, 0x7dd3fc);
+// ── systems/platform/modules/02-edge/scene.js ──
+const m_edge = box('edge', 'Biên', 'Cloudflare, Ingress, Tyk', X.edge, 0, 0, 7, 11, 26, 0x38bdf8);
+// ── systems/platform/modules/03-identity/scene.js ──
+const m_identity = box('identity', 'Danh tính', 'Zitadel, gateway-auth, iam', X.identity, 0, 0, 7, 10, 22, 0xa78bfa);
+// ── systems/platform/modules/04-tenancy/scene.js ──
+const m_tenancy = box('tenancy', 'Tenant', 'tenancy, tenants', X.tenancy, 0, 0, 6, 9, 20, 0x818cf8);
+// ── systems/platform/modules/05-authz/scene.js ──
+const m_authz = box('authz', 'Quyền', 'OpenFGA, access', X.authz, 0, 0, 6, 9, 18, 0xc084fc);
+// ── systems/platform/modules/06-workspace/scene.js ──
+const m_workspace = box('workspace', 'workspace', 'agent, mẫu, hiện vật', X.workspace, 0, 0, 7, 9, 18, 0x34d399);
+// ── systems/platform/modules/07-agent/scene.js ──
+const m_agent = box('agent', 'mastra-operators', 'bộ chạy agent', X.agent, 0, 0, 13, 13, 26, 0xf59e0b);
+// ── systems/platform/modules/08-knowledge/scene.js ──
+const m_knowledge = box('knowledge', 'Tri thức', 'knowledge-service, files, media-server', X.knowledge, 0, 0, 9, 11, 22, 0x22c55e);
+// ── systems/platform/modules/09-genai/scene.js ──
+const m_genai = box('genai', 'Mô hình', 'genai-hub, LiteLLM', X.genai, 0, 0, 7, 11, 18, 0xf97316);
+// ── systems/platform/modules/10-automation/scene.js ──
+const m_automation = box('automation', 'Tự động', 'workflows, sandboxes', X.automation, 0, 28, 8, 8, 16, 0x2dd4bf);
+// ── systems/platform/modules/11-integrations/scene.js ──
+const m_integrations = box('integrations', 'Kết nối', 'integrations, external-connections', X.integrations, 0, 28, 8, 9, 18, 0xfacc15);
+// ── systems/platform/modules/12-data/scene.js ──
+const m_data = box('data', 'Nền móng', 'Postgres, NATS, Redis, S3, Restate', X.data, 0, -30, 10, 10, 20, 0x60a5fa);
+// ── systems/platform/modules/13-governance/scene.js ──
+const m_governance = box('governance', 'Tuân thủ', 'audit, disclosure, data-keys', X.governance, 0, -30, 8, 9, 18, 0xf472b6);
+// ── systems/platform/modules/14-v1/scene.js ──
+const m_v1 = box('v1', 'Phiên bản 1', 'blocky, textract, v1-frontend', X.v1, 0, 28, 9, 9, 20, 0x94a3b8);
+// ── systems/platform/modules/15-obs/scene.js ──
+const m_obs = box('obs', 'Quan sát', 'Alloy, Loki, Grafana', X.obs, 0, -30, 8, 8, 16, 0x38bdf8);
+// ── systems/platform/modules/01-client/info.js ──
+SHORT.client = 'Mặt tiền';
+INFO.client = {
+  title: 'Mặt tiền: web, back-office, add-in, web component',
+  tag: 'Người dùng',
+  role: 'Chỗ người dùng thật sự gõ câu hỏi và tải tài liệu lên. Trong repo có nhiều mặt tiền khác nhau cùng gọi vào một nền tảng: frontend (React Router 7) cho khách hàng, backoffice cho nhân viên Blockbrain, v1-frontend (Next.js) cho nền tảng cũ, các add-in Office và SharePoint, cùng web component nhúng vào trang web của khách qua public-bot-gate.',
+  how: [
+    'frontend là ứng dụng React Router 7 chạy trên Bun, dựng cả phía máy chủ, cổng 5173 khi chạy máy cá nhân.',
+    'backoffice là host riêng cho nhân viên, đăng nhập OIDC với PKCE, token nằm ở Redis chứ không xuống trình duyệt.',
+    'Các add-in Office (Word, Excel, PowerPoint, Outlook, OneNote) và phần mở rộng SharePoint gọi cùng API như web.',
+    'Web component nhúng vào trang khách hàng đi qua public-bot-gate, không nói chuyện thẳng với các service bên trong.',
+    'Mọi mặt tiền đều gửi kèm token của người dùng, không có mặt tiền nào tự gọi database.',
+  ],
+  use: [
+    'Nhân viên của một khách hàng hỏi chatbot một câu dựa trên tài liệu nội bộ.',
+    'Người dựng bot tải tài liệu lên knowledge base rồi chỉnh cấu hình agent.',
+    'Nhân viên Blockbrain mở back-office để xem và sửa cấu hình của một tenant.',
+    'Người dùng cuối bấm vào widget trên website công khai của khách hàng.',
+  ],
+  issues: [
+    ['Mỗi mặt tiền tự suy ra tenant một kiểu', 'Chuỗi tenant được dựng ở nhiều chỗ khác nhau, ứng dụng chính và provider của web component không dùng chung một hàm.', 'Gom về một hàm duy nhất mỗi phía, rồi thêm kiểm thử so khớp hai phía. Quy tắc feature-flag-parity trong repo nói rõ điều này.'],
+    ['Cờ tính năng lệch giữa mặt tiền và backend', 'Mặt tiền hỏi cờ với bối cảnh khác backend, nên giao diện bật mà API lại từ chối.', 'Mọi phía gửi đủ tenant và vai trò người dùng khi hỏi cờ, và kiểm thử cả hai nhánh bật tắt.'],
+    ['Thêm dấu gạch chéo cuối URL là 404', 'Hono không khớp đường dẫn có dấu gạch chéo thừa, nên gọi /tenants/ trả về 404 trong khi /tenants thì chạy.', 'Bỏ dấu gạch chéo trước phần truy vấn khi dựng URL ở mặt tiền.'],
+  ],
+  stack: 'React Router 7, Vite, TailwindCSS, Next.js (v1-frontend), Office.js, Lit (web component). Chạy trên Bun, đóng gói bằng Docker, điều phối bằng moonrepo.',
+  live: (r) => `${fmt(r.inn)} request/giây đi vào nền tảng`,
+};
+// ── systems/platform/modules/02-edge/info.js ──
+SHORT.edge = 'Biên';
+INFO.edge = {
+  title: 'Biên: Cloudflare, Ingress, Tyk gateway',
+  tag: 'Biên mạng',
+  role: 'Cửa vào duy nhất của cụm. Cloudflare đứng ngoài cùng, Ingress controller đưa lưu lượng vào trong cụm, rồi Tyk OSS gateway định tuyến từng đường dẫn tới đúng service và áp quota. tyk-reconciler giữ cho định nghĩa API trong Tyk luôn khớp với OpenAPI sống của từng service.',
+  how: [
+    'Cloudflare chặn lưu lượng rác và áp giới hạn tốc độ trước khi chạm vào cụm.',
+    'Cloudflare giới hạn kích thước một request khoảng 100 MB, nên tệp lớn phải đi đường tải lên nhiều phần.',
+    'Tyk OSS gateway nhận mọi đường dẫn và chuyển tiếp tới service tương ứng bên trong cụm.',
+    'tyk-reconciler đọc OpenAPI sống của từng service rồi cập nhật định nghĩa API trong Tyk, không cần triển khai lại gateway.',
+    'Quota theo tenant được áp ở đây, trước khi request tiêu tốn tài nguyên của service.',
+  ],
+  use: [
+    'Chặn một đợt lưu lượng bất thường trước khi nó vào tới service.',
+    'Thêm một service mới vào gateway mà không phải sửa tay một tệp đặc tả trung tâm.',
+    'Áp quota cho một tenant đang gọi quá nhiều.',
+  ],
+  issues: [
+    ['Giới hạn 100 MB của Cloudflare', 'Một request tải tệp lớn bị chặn ở biên, không bao giờ tới service.', 'Dùng đường tải lên nhiều phần. Lưu ý quy tắc prior-art trong repo: giới hạn này từng là thứ duy nhất chặn việc tải nguyên tệp rất lớn xuống bộ nhớ, nên khi đi vòng qua nó phải đặt giới hạn mới ở chỗ khác.'],
+    ['Định nghĩa API trong Tyk lệch với service', 'Service đổi đường dẫn nhưng gateway chưa cập nhật, nên trả về 404 dù mã nguồn đã đúng.', 'Chạy đồng bộ Tyk sau mỗi lần đổi cấu hình gateway. Repo có skill tyk-sync cho việc này.'],
+    ['Service mới chưa được khai báo ở gateway', 'Đường dẫn của service mới chưa có trong Tyk nên không ai gọi được.', 'Thêm đặc tả và cấu hình môi trường cho service rồi đồng bộ lại, theo skill tyk-add-service.'],
+  ],
+  stack: 'Cloudflare, Kubernetes Ingress, Tyk OSS gateway (không dùng bản thương mại), tyk-reconciler viết bằng TypeScript chạy một bản sao duy nhất trong namespace tyk.',
+  live: (r) => `${fmt(r.blocked)}/giây bị chặn ở biên`,
+};
+// ── systems/platform/modules/03-identity/info.js ──
+SHORT.identity = 'Danh tính';
+INFO.identity = {
+  title: 'Danh tính: Zitadel, gateway-auth, iam',
+  tag: 'Danh tính',
+  role: 'Trả lời câu hỏi người gọi là ai. Zitadel là nơi con người thật sự đăng nhập. gateway-auth là biên phantom token: nó đổi khóa API dạng sk-… thành JWT RS256 ngắn hạn và công bố khóa công khai để cả nền tảng tin được. iam sở hữu orgId và liên kết mỗi tổ chức với tổ chức bên nhà cung cấp danh tính.',
+  how: [
+    'Người dùng đăng nhập ở Zitadel, nhận JWT, mặt tiền gửi kèm JWT đó ở mọi lời gọi.',
+    'Máy gọi máy thì dùng khóa API dạng sk-…, gateway-auth đổi nó lấy một phantom token RS256 ngắn hạn.',
+    'gateway-auth công bố khóa công khai, nên service nào cũng kiểm được chữ ký mà không phải hỏi lại.',
+    'iam mint và sở hữu orgId, liên kết tổ chức với bên nhà cung cấp danh tính, đình chỉ hoặc khôi phục tổ chức.',
+    'iam không tự xác thực con người (Zitadel làm việc đó) và không quyết định tenant nào tồn tại (tenancy làm việc đó).',
+    'Thư viện dùng chung @botticelli/auth giữ phần kiểm token, không service nào tự viết lại.',
+  ],
+  use: [
+    'Một người dùng đăng nhập rồi gọi API bằng JWT của Zitadel.',
+    'Một hệ thống của khách hàng gọi API bằng khóa sk-… và nhận phantom token.',
+    'Đình chỉ một tổ chức khi hợp đồng kết thúc.',
+  ],
+  issues: [
+    ['Kiểm token viết lại trong từng service', 'Mỗi service tự nội soi token theo cách riêng nên hành vi bảo mật lệch nhau.', 'Bắt buộc dùng @botticelli/auth. Quy tắc này nằm ngay trong CLAUDE.md của repo.'],
+    ['Khóa API của v1 vẫn do blocky kiểm', 'media-server vẫn gọi hàm nội soi khóa sk-… của blocky, nên bỏ blocky là mọi khóa API v1 ngừng hoạt động.', 'Chuyển sang gateway-auth trước, giữ đường cũ chạy song song, chỉ cắt khi không còn ai gọi.'],
+    ['Phantom token hết hạn giữa một tác vụ dài', 'Token rất ngắn hạn, tác vụ chạy lâu dùng lại token cũ thì bị từ chối.', 'Lấy token mới ngay trước mỗi chặng gọi, đừng giữ token qua các bước dài.'],
+  ],
+  stack: 'Zitadel làm nhà cung cấp danh tính, gateway-auth (Hono, Bun, Redis, cổng 4080) phát JWT RS256, iam giữ orgId trong Postgres. Thư viện dùng chung @botticelli/auth.',
+  live: (r) => `${fmt(r.unauth)}/giây bị loại vì token hỏng`,
+};
+// ── systems/platform/modules/04-tenancy/info.js ──
+SHORT.tenancy = 'Tenant';
+INFO.tenancy = {
+  title: 'Tenant: tenancy và tenants',
+  tag: 'Ranh giới',
+  role: 'Trả lời câu hỏi request này thuộc tenant nào và tenant đó được phép gì. tenancy là nguồn sự thật về tenant nào tồn tại, đang ở trạng thái gì, đặt ở đâu và theo chính sách nào. tenants giữ bản ghi tenant chuẩn cùng các thiết lập guardrail và embedding mà agent đọc.',
+  how: [
+    'Mọi bối cảnh khác đều khóa theo một TenantId, và TenantId sinh ra từ tenancy.',
+    'tenancy gọi tổ chức bằng orgId bất biến của iam, không tự mint và không lưu id của Zitadel.',
+    'tenants giữ bản ghi tenant chuẩn, cùng thiết lập guardrail và embedding theo từng tổ chức.',
+    'Dữ liệu tách theo tenant: mỗi tenant một database hoặc một schema riêng, tùy service.',
+    'tenants và knowledge-service cấp phát database theo tenant ngay lúc chạy, nên không bao giờ trỏ migration phá hủy vào database dùng chung.',
+  ],
+  use: [
+    'Tạo một tenant mới khi có khách hàng mới.',
+    'Đình chỉ một tenant mà không đụng tới các tenant khác trên cùng cụm.',
+    'Đọc thiết lập guardrail của một tổ chức trước khi agent trả lời.',
+  ],
+  issues: [
+    ['Không phân giải được tenant', 'Bối cảnh thiếu thông tin tenant nên request không biết đọc dữ liệu ở đâu.', 'Từ chối sớm và rõ ràng, đừng đoán tenant mặc định. Đoán sai là rò dữ liệu chéo tenant.'],
+    ['Một tenant ồn ào chiếm hết tài nguyên dùng chung', 'Tính toán dùng chung còn dữ liệu mới tách riêng, nên một tenant gọi nhiều làm chậm mọi tenant khác.', 'Áp quota theo tenant ở Tyk, và theo dõi phần lưu lượng của từng tenant.'],
+    ['Migration phá hủy trỏ vào database dùng chung', 'tenants và knowledge-service cấp database lúc chạy, nên một migration sai phạm vào dữ liệu khách hàng.', 'Không bao giờ trỏ migration phá hủy vào database dùng chung. Quy tắc atrio-v1-safety của repo ghi rõ điều này.'],
+  ],
+  stack: 'tenancy và tenants đều là Hono trên Bun với Drizzle và Postgres, cổng 4087 và 4061. tenancy theo kiến trúc bounded context đóng, với thư mục context, contracts và apps.',
+  live: (r) => `${nf.format(P.tenants)} tenant trên cụm, ${fmt(r.tenantMiss)}/giây không phân giải được`,
+};
+// ── systems/platform/modules/05-authz/info.js ──
+SHORT.authz = 'Quyền';
+INFO.authz = {
+  title: 'Quyền: OpenFGA và access',
+  tag: 'Phân quyền',
+  role: 'Trả lời câu hỏi người này có được làm việc này trên đối tượng kia không. OpenFGA giữ quan hệ quyền theo mô hình quan hệ, access là service quản lý khóa API, vai trò, nhóm và chính sách truy cập tính năng, đồng thời là mặt điều khiển của OpenFGA.',
+  how: [
+    'access giữ sổ khóa API và điểm phân giải theo kiểu phantom token, cùng vai trò, nhóm và chính sách truy cập tính năng.',
+    'OpenFGA trả lời câu hỏi quan hệ: người dùng này có quan hệ gì với knowledge base hay workflow kia.',
+    'Sáu nơi trong repo gọi OpenFGA: access, blocky, integrations, knowledge-service, workflows, workspace.',
+    'OpenFGA chạy sau tường lửa mặc định chặn, nên mỗi service gọi nó đều phải nằm trong danh sách cho phép.',
+    'Thiếu danh sách cho phép thì lời gọi bị thả im lặng và hiện ra thành timeout 10 giây, không phải lỗi từ chối.',
+  ],
+  use: [
+    'Kiểm tra một người dùng có được đọc một knowledge base không.',
+    'Cấp quyền chạy một workflow cho một nhóm người.',
+    'Thu hồi một khóa API đang dùng.',
+  ],
+  issues: [
+    ['Service mới gọi OpenFGA bị timeout 10 giây', 'Namespace của service chưa có trong danh sách cho phép, nên gói tin bị thả, không phải bị từ chối.', 'Thêm namespace vào openfga.fromNamespaces ở mọi môi trường cùng lúc. Quy tắc openfga-client-onboarding của repo mô tả đúng ca này, nó từng tốn nhiều giờ khi đưa access lên.'],
+    ['Thiếu URL của service trong cấu hình đã triển khai', 'Mã nguồn để mặc định là localhost, nên khi triển khai lời gọi thất bại và hiện ra thành lỗi phân quyền.', 'Thêm URL của service đích vào cấu hình triển khai ở mọi môi trường, và ghi URL vào log khi lỗi.'],
+    ['Mô hình quan hệ và mã nguồn lệch nhau', 'Mô hình trong OpenFGA đổi nhưng service vẫn hỏi theo quan hệ cũ.', 'Đưa mô hình vào mã nguồn và áp dụng khi khởi động, rồi kiểm thử với một store thật.'],
+  ],
+  stack: 'OpenFGA chạy riêng trong namespace openfga, access là Hono trên Bun với Postgres, cổng 4081. Chính sách mạng dùng Cilium ở htz-dev, staging và prod, Calico ở stackit.',
+  live: (r) => `${fmt(r.denied)}/giây bị từ chối quyền`,
+};
+// ── systems/platform/modules/06-workspace/info.js ──
+SHORT.workspace = 'Workspace';
+INFO.workspace = {
+  title: 'workspace: agent, mẫu, hiện vật',
+  tag: 'Sản phẩm',
+  role: 'Giữ những thứ người dùng tự định nghĩa trong sản phẩm chat lấy agent làm trung tâm: agent, mẫu dựng sẵn ở dạng chỉ đọc, hiện vật và tệp đính kèm. Khi người dùng mở một cuộc trò chuyện, đây là nơi nói agent đó là ai và được trang bị những gì.',
+  how: [
+    'Sở hữu định nghĩa agent phiên bản 1, và mẫu ở dạng chỉ đọc.',
+    'Giữ hiện vật và tệp đính kèm sinh ra trong lúc trò chuyện.',
+    'Gọi OpenFGA để biết ai được xem và sửa agent nào.',
+    'Dự án và supervisor tùy biến mới là phần dành sẵn cho phiên bản 2, chưa dựng.',
+    'Có khu quản trị riêng cho thư viện agent, plugin và skill dựng sẵn.',
+  ],
+  use: [
+    'Người dựng bot tạo một agent mới từ mẫu.',
+    'Chia sẻ một agent cho một nhóm trong tổ chức.',
+    'Mở lại một hiện vật mà agent đã tạo ở lần trò chuyện trước.',
+  ],
+  issues: [
+    ['Agent trỏ tới knowledge base đã xóa', 'Định nghĩa agent giữ id của knowledge base, nhưng bên kia xóa mà không ai báo lại.', 'Kiểm tra lúc đọc agent và báo rõ phần nào không còn, thay vì để agent chạy rồi hỏng giữa chừng.'],
+    ['Quyền trên agent và quyền trên dữ liệu lệch nhau', 'Người dùng xem được agent nhưng không xem được knowledge base mà agent đọc.', 'Kiểm quyền ở cả hai nơi, và nói rõ trong giao diện phần nào bị thiếu.'],
+    ['Mẫu dựng sẵn thiếu tài nguyên đi kèm', 'Mẫu tham chiếu tới biểu tượng hoặc skill chưa được đóng gói cùng.', 'Đóng gói tài nguyên đi kèm vào chính bản dựng và kiểm thử từng mẫu.'],
+  ],
+  stack: 'Hono trên Bun, Drizzle và Postgres, NATS, OpenFGA. Cổng 4242 khi chạy máy cá nhân.',
+  live: (r) => `${fmt(r.rest)}/giây tới được lớp sản phẩm`,
+};
+// ── systems/platform/modules/07-agent/info.js ──
+SHORT.agent = 'Agent';
+INFO.agent = {
+  title: 'mastra-operators: bộ chạy agent',
+  tag: 'Lõi AI',
+  role: 'Trái tim của sản phẩm phiên bản 2. Nhận câu hỏi, chọn công cụ, gọi mô hình, đọc tri thức, rồi trả câu trả lời về theo từng mẩu chữ. Dựng trên Mastra, và là nơi tập trung nhiều phụ thuộc nhất trong repo.',
+  how: [
+    'Một lượt của agent gồm nhiều bước: hiểu câu hỏi, chọn công cụ, gọi mô hình, ghép câu trả lời.',
+    'Công cụ gồm tìm trong knowledge base, gọi API bên ngoài qua integrations, chạy mã trong sandbox.',
+    'Gọi mô hình luôn đi qua LiteLLM, không gọi thẳng nhà cung cấp.',
+    'Đọc bộ nhớ dài hạn từ service memory để nhớ giữa các cuộc trò chuyện.',
+    'Vẫn còn khoảng hai mươi lăm điểm gọi sang blocky, trong đó chừng ba điểm chạy trong mỗi lượt agent bình thường.',
+    'Vẫn đọc collection documents-text-data trong MongoDB của blocky để lấy chữ đã bóc từ tài liệu.',
+    'Trả kết quả về mặt tiền theo dòng sự kiện, nên người dùng thấy chữ hiện dần.',
+  ],
+  use: [
+    'Trả lời một câu hỏi dựa trên tài liệu nội bộ của tổ chức.',
+    'Chạy một tác vụ nhiều bước, ví dụ soạn một bản trình bày.',
+    'Gọi một hệ thống bên ngoài thay người dùng, ví dụ tra một phiếu công việc.',
+  ],
+  issues: [
+    ['Một lượt agent chạm quá nhiều service', 'Mỗi lượt gọi nhiều service, nên một service chậm làm cả lượt chậm theo.', 'Đặt hạn thời gian cho từng lời gọi và suy giảm có kiểm soát, đừng chờ vô hạn. Quy tắc bounded-client-startup của repo sinh ra từ đúng loại sự cố này.'],
+    ['Phụ thuộc còn lại vào blocky', 'Bỏ blocky là hỏng lượt agent và tra cứu chữ của tài liệu.', 'Dựng đường riêng cho phiên bản 2 trước, chạy song song, chỉ cắt khi không còn ai gọi. Không bao giờ để phiên bản 2 quay về gọi blocky khi lỗi.'],
+    ['Chờ cờ tính năng vô hạn lúc khởi động', 'Thiếu khóa của Unleash thì client không đồng bộ được và lời chờ không bao giờ trả về, làm mọi request treo.', 'Đặt hạn thời gian cho mọi lời chờ phụ thuộc bên ngoài, khởi động ở trạng thái suy giảm và ghi log rõ ràng.'],
+  ],
+  stack: 'Mastra trên Bun, Hono, Postgres, NATS, LiteLLM. Cổng 4111, và cổng này cũng là cổng khi triển khai vì không môi trường nào đặt lại.',
+  live: (r) => `${fmt(r.agentTurns)} lượt agent/giây, ${fmt(r.toolCalls)} lượt gọi công cụ/giây`,
+};
+// ── systems/platform/modules/08-knowledge/info.js ──
+SHORT.knowledge = 'Tri thức';
+INFO.knowledge = {
+  title: 'Tri thức: knowledge-service, files, media-server',
+  tag: 'Tri thức',
+  role: 'Biến tài liệu thành thứ agent tra được, rồi phục vụ lại nội dung gốc một cách an toàn. knowledge-service nhận tệp, chạy qua một đường ống bền mười một chặng rồi lưu vector vào Postgres. files giữ tệp và quyết định đọc có an toàn không. media-server phục vụ nội dung từ kho đối tượng theo phiên có kiểm soát.',
+  how: [
+    'knowledge-service nhận tệp rồi chạy đường ống mười một chặng, dùng Restate để chặng nào hỏng thì chạy lại đúng chặng đó.',
+    'Kết quả là các đoạn chữ cùng vector, lưu trong Postgres với pgvector.',
+    'Khi agent hỏi, service tìm theo ngữ nghĩa rồi trả về các đoạn hợp nhất.',
+    'files chỉ lưu tệp và quyết định đọc có an toàn không, nó không hiểu nội dung bên trong.',
+    'Việc tách đoạn và lập chỉ mục thuộc về knowledge-service, còn ai được đọc thì do media-server và OpenFGA quyết.',
+    'media-server cấp phiên truy cập rồi phục vụ nội dung theo cookie, và vẫn dùng hàm nội soi khóa API của blocky cho khóa sk-…',
+  ],
+  use: [
+    'Tải một bộ tài liệu nội bộ lên rồi hỏi agent dựa trên đó.',
+    'Tìm theo ngữ nghĩa trong một knowledge base rất lớn.',
+    'Phục vụ lại một trang tài liệu gốc kèm trích dẫn.',
+  ],
+  issues: [
+    ['Tệp rất lớn làm cạn bộ nhớ', 'Đường tải lên nhiều phần đi vòng qua giới hạn 100 MB của Cloudflare, mà bên trong lại tải nguyên tệp xuống bộ nhớ.', 'Giữ lại các giới hạn mà phiên bản 1 đã đặt: loại tệp cho phép, trần dung lượng theo vai trò, trần riêng cho âm thanh và video. Đây chính là ca mà quy tắc prior-art-guard-rails của repo ghi lại.'],
+    ['Một chặng của đường ống hỏng giữa chừng', 'Nạp tài liệu là việc dài nhiều bước, hỏng ở giữa thì không biết nên chạy lại từ đâu.', 'Dùng Restate để mỗi chặng bền và chạy lại được, thay vì chạy lại cả đường ống.'],
+    ['Khóa API của phiên bản 1 phụ thuộc blocky', 'media-server nội soi khóa sk-… qua blocky, nên cắt blocky là mọi khóa API ngừng chạy.', 'Chuyển sang gateway-auth trước, giữ hai đường song song, chỉ cắt khi đã hết người gọi.'],
+  ],
+  stack: 'knowledge-service là Hono trên Bun với Restate và Postgres kèm pgvector, cổng 4060. files và media-server cũng Hono trên Bun, cổng 4092 và 8123. Kho đối tượng dùng S3, chạy máy cá nhân thì dùng MinIO.',
+  live: (r) => `${fmt(r.kbQ)} lượt tra tri thức/giây`,
+};
+// ── systems/platform/modules/09-genai/info.js ──
+SHORT.genai = 'Mô hình';
+INFO.genai = {
+  title: 'Mô hình: genai-hub và LiteLLM',
+  tag: 'Mô hình',
+  role: 'Cửa duy nhất ra mọi mô hình ngôn ngữ. genai-hub là nguồn sự thật về thông tin mô hình: danh mục, vòng đời, ánh xạ theo tenant, cấu hình dự phòng. LiteLLM là chỗ lời gọi thật sự đi ra tới nhà cung cấp.',
+  how: [
+    'genai-hub giữ danh mục mô hình, trạng thái vòng đời, giá, và mô hình nào bật cho tenant nào.',
+    'LiteLLM nhận lời gọi rồi chuyển tới nhà cung cấp tương ứng, nên phần còn lại của nền tảng chỉ biết một giao diện.',
+    'Năm nơi gọi LiteLLM: genai-hub, knowledge-service, mastra-operators, memory, decision-map.',
+    'Việc xếp hạng lại kết quả tìm cũng đi qua LiteLLM, tới một mô hình cross-encoder riêng.',
+    'Không service nào gọi thẳng nhà cung cấp mô hình.',
+  ],
+  use: [
+    'Đổi mô hình mặc định của một tenant mà không phải triển khai lại service nào.',
+    'Thêm một mô hình mới vào danh mục rồi bật cho vài tenant trước.',
+    'Chuyển sang mô hình dự phòng khi nhà cung cấp chính gặp sự cố.',
+  ],
+  issues: [
+    ['LiteLLM chết là mọi tính năng AI chết', 'Mọi lời gọi mô hình đi qua một chỗ, nên chỗ đó hỏng là hỏng hết.', 'Cấu hình dự phòng trong genai-hub, đặt hạn thời gian rõ ràng, và báo lỗi tử tế thay vì treo.'],
+    ['Danh mục mô hình lệch với thực tế nhà cung cấp', 'Nhà cung cấp bỏ một mô hình nhưng danh mục vẫn còn, nên lời gọi hỏng ở tận nơi.', 'Rà danh mục theo định kỳ và đánh dấu vòng đời, repo có skill genai-hub-curate cho việc này.'],
+    ['Một tenant tiêu quá nhiều token', 'Chi phí mô hình dồn vào một tenant mà không ai thấy cho tới khi nhận hóa đơn.', 'Đẩy sự kiện dùng token lên NATS để analytics-service áp hạn mức Compute Block.'],
+  ],
+  stack: 'genai-hub là Hono trên Bun, cổng 4073. LiteLLM là dịch vụ Python chạy trong container, cổng 4001 khi chạy máy cá nhân, kèm một mô hình xếp hạng lại riêng.',
+  live: (r) => `${fmt(r.llm)} lượt gọi mô hình/giây`,
+};
+// ── systems/platform/modules/10-automation/info.js ──
+SHORT.automation = 'Tự động';
+INFO.automation = {
+  title: 'Tự động hóa: workflows và sandboxes',
+  tag: 'Tự động hóa',
+  role: 'Chạy việc nhiều bước mà không cần người ngồi chờ. workflows giữ đồ thị các bước, quyền chạy, biến và bí mật, còn sandboxes cấp môi trường cách ly để chạy mã hoặc một bước của workflow.',
+  how: [
+    'Một workflow là đồ thị gồm các nút và cạnh, lưu trong Postgres cùng với quyền và biến.',
+    'workflows dùng Restate để một lần chạy là bền, hỏng giữa chừng vẫn chạy tiếp đúng chỗ.',
+    'sandboxes cấp một pod gVisor cho mỗi người dùng, dựng theo yêu cầu rồi dọn khi nhàn rỗi hoặc quá hạn.',
+    'Bên cạnh đó có sandbox ngắn hạn cho một bước của workflow, chỉ dành cho máy gọi máy.',
+    'Có nút phê duyệt, nên một bước có thể dừng chờ người bấm đồng ý.',
+    'workflows gọi OpenFGA để biết ai được chạy và sửa workflow nào.',
+  ],
+  use: [
+    'Chạy định kỳ một việc tổng hợp rồi gửi kết quả đi.',
+    'Để agent chạy mã trong môi trường cách ly thay vì trong chính service.',
+    'Bắt một bước nhạy cảm phải có người phê duyệt.',
+  ],
+  issues: [
+    ['Sandbox bị bỏ quên vẫn chiếm tài nguyên', 'Pod dựng theo yêu cầu nhưng người dùng rời đi mà không ai dọn.', 'Quét theo nhàn rỗi, theo kẹt và theo hạn lưu, đúng như thiết kế của service.'],
+    ['Một lần chạy kẹt ở bước phê duyệt', 'Không ai bấm đồng ý nên lần chạy treo vô hạn và giữ tài nguyên.', 'Đặt hạn cho bước phê duyệt và báo cho người có quyền, hết hạn thì kết thúc có trạng thái rõ ràng.'],
+    ['Bí mật của workflow lọt vào log', 'Biến và bí mật đi qua nhiều bước, in ra log là rò.', 'Che bí mật ở lớp ghi log và không bao giờ ghi nguyên giá trị biến.'],
+  ],
+  stack: 'workflows là Hono trên Bun với Drizzle, Postgres, Restate và OpenFGA, cổng 4083. sandboxes cấp pod gVisor, cổng 4091, ảnh chạy nằm ở sandbox-daemon.',
+  live: (r) => `${fmt(r.auto)} bước tự động/giây`,
+};
+// ── systems/platform/modules/11-integrations/info.js ──
+SHORT.integrations = 'Kết nối';
+INFO.integrations = {
+  title: 'Kết nối: integrations và external-connections',
+  tag: 'Bên ngoài',
+  role: 'Chỗ nền tảng chạm vào hệ thống của bên thứ ba. integrations lo đăng nhập một lần, OAuth qua Nango, danh mục công cụ và năng lực, OAuth cho MCP, kho chứa thông tin đăng nhập, cấp phát tenant, quyền lợi và SCIM. external-connections giữ quyền truy cập vào hệ thống bên ngoài và vòng đời của token.',
+  how: [
+    'integrations đã ôm rất nhiều việc, nên repo đặt quy tắc không thêm trách nhiệm mới vào nó.',
+    'Thêm một nhà cung cấp Nango hay một mục trong danh mục thì được, thêm một loại việc mới như đồng bộ nội dung thì không.',
+    'external-connections thay phần xác thực và vòng đời token mà trước đây Nango lo.',
+    'Vẫn đọc MongoDB theo tenant của blocky cho đường SCIM, nên cấp phát người dùng cho khách hàng đang chạy phụ thuộc vào đó.',
+    'Các connector DMZ là máy chủ MCP viết bằng Rust, dùng để với tới hệ thống nằm trong mạng của khách hàng.',
+  ],
+  use: [
+    'Nối tài khoản SharePoint của người dùng để agent đọc được tệp trong lúc trả lời.',
+    'Cấp phát người dùng từ hệ thống nhân sự của khách hàng qua SCIM.',
+    'Cho agent gọi một API nội bộ của khách hàng qua connector DMZ.',
+  ],
+  issues: [
+    ['integrations phình thành service ôm đồm', 'Nó đã có sẵn token OAuth nên việc gì cần token cũng bị đẩy vào đây.', 'Bối cảnh mới thì lập package riêng và chỉ dùng integrations qua API sẵn có. Đây là một mục tiêu dài hạn đã chốt của repo.'],
+    ['Tin vào một cờ của API bên thứ ba mà chưa kiểm thật', 'Một cờ của SharePoint có giá trị đúng trên gần như mọi site, kể cả khi tính năng tắt, nên nhánh từ chối không bao giờ chạy và người dùng nhận lỗi 500 thô.', 'Kiểm từng trạng thái mà mã nguồn rẽ nhánh trên một tenant thật, và không bao giờ cho kiểm thử tự bỏ qua dựa trên chính giá trị nó cần kiểm.'],
+    ['Phụ thuộc MongoDB của blocky cho SCIM', 'Đường SCIM đọc thẳng MongoDB theo tenant của blocky, nên MongoDB phải sống tới khi có đường thay thế.', 'Dựng đường thay thế trước, chạy song song, rồi mới cắt.'],
+  ],
+  stack: 'integrations là Hono trên Bun với Postgres và MongoDB, cổng 8787. external-connections theo kiến trúc bounded context đóng, cổng 4084. Nango chạy riêng, cổng 3003 khi chạy máy cá nhân. Connector DMZ viết bằng Rust.',
+  live: (r) => `${fmt(r.conn)} lượt gọi ra ngoài/giây`,
+};
+// ── systems/platform/modules/12-data/info.js ──
+SHORT.data = 'Dữ liệu';
+INFO.data = {
+  title: 'Nền móng dữ liệu: Postgres, NATS, Redis, S3, Restate',
+  tag: 'Nền móng',
+  role: 'Lớp hạ tầng mà gần như mọi service đứng lên. Postgres giữ dữ liệu nghiệp vụ và cả vector, NATS là xương sống sự kiện giữa các service, Redis giữ phiên và bộ nhớ tạm, kho đối tượng giữ tệp gốc, Restate làm cho các đường ống dài trở nên bền.',
+  how: [
+    'Mỗi service giữ dữ liệu của riêng nó, không service nào đọc bảng của service khác.',
+    'Dữ liệu tách theo tenant: database hoặc schema riêng, tùy service.',
+    'NATS JetStream mang sự kiện giữa các service, chủ đề đặt theo dạng ai.blockbrain.<miền>.<việc>.vN.',
+    'Sự kiện không xử lý được sẽ rơi vào hàng đợi thư chết, chủ đề bắt đầu bằng ai.blockbrain.dlq.',
+    'Restate làm đường ống dài trở nên bền, hiện dùng ở knowledge-service và workflows.',
+    'Migration luôn sinh bằng công cụ, không bao giờ viết tay, vì viết tay làm hỏng dấu thời gian và bản chụp.',
+  ],
+  use: [
+    'Một service đẩy sự kiện ra để service khác tự xử lý, không phải gọi thẳng.',
+    'Tìm theo vector ngay trong Postgres thay vì dựng thêm một kho vector riêng.',
+    'Chạy lại đúng chặng đã hỏng của một lần nạp tài liệu.',
+  ],
+  issues: [
+    ['Sự kiện rơi vào thư chết mà không ai nhìn', 'Người tiêu thụ hỏng thì sự kiện vào hàng đợi thư chết và nằm im ở đó.', 'Theo dõi số lượng trong hàng đợi thư chết và báo động khi nó tăng, đừng chỉ dựa vào log.'],
+    ['Pool kết nối database cạn', 'Khi tải cao, số kết nối cần vượt pool, nên request xếp hàng rồi hỏng.', 'Đặt kích thước pool theo số bản chạy, và suy giảm có kiểm soát thay vì để treo.'],
+    ['Migration viết tay làm lệch nhật ký', 'Dấu thời gian và bản chụp sai thì rất khó sửa sau khi đã nhập vào nhánh chính.', 'Luôn sinh migration bằng công cụ và không sửa tay tệp nhật ký hay bản chụp.'],
+  ],
+  stack: 'PostgreSQL với pgvector, NATS JetStream, Redis, S3 (MinIO khi chạy máy cá nhân), Restate. Truy cập qua Drizzle và thư viện dùng chung @botticelli/pg-kit, @botticelli/events, @botticelli/nats.',
+  live: (r) => `${fmt(r.dbQ)} truy vấn/giây, ${fmt(r.evts)} sự kiện/giây`,
+};
+// ── systems/platform/modules/13-governance/info.js ──
+SHORT.governance = 'Tuân thủ';
+INFO.governance = {
+  title: 'Tuân thủ: audit, disclosure, data-keys',
+  tag: 'Tuân thủ',
+  role: 'Ba bối cảnh trả lời ba câu hỏi tách bạch. audit ghi việc gì đã xảy ra trong một tenancy, theo thứ tự nào, và bản ghi đó có đủ và còn nguyên không. disclosure quyết dữ liệu nào được rời nền tảng, đi tới đâu, dưới dạng gì. data-keys giữ khóa dữ liệu theo từng chủ thể và quyết khóa đó được giao cho ai.',
+  how: [
+    'audit nhận các sự kiện mà service khác công bố, xếp từng cái thành một mục trong sổ, và neo chuỗi để phát hiện sửa đổi.',
+    'audit phát hiện được cả chỗ thủng trong dòng sự kiện, nên biết bản ghi có đủ không.',
+    'disclosure từ chối giao một bản ghi khi chính sách xuất của nền tảng không cho phép.',
+    'data-keys chỉ quyết khóa có tồn tại không và giao cho ai, nó không quyết cái gì được niêm phong.',
+    'Service nào niêm phong một trường cá nhân thì hỏi data-keys xin khóa.',
+    'Cả ba theo kiến trúc bounded context đóng, với thư mục context, contracts và apps riêng.',
+  ],
+  use: [
+    'Trả lời câu hỏi của kiểm toán về việc gì đã xảy ra với dữ liệu của một tenant.',
+    'Chặn một đường xuất dữ liệu chưa được chính sách cho phép.',
+    'Hủy khóa của một chủ thể khi thực hiện quyền xóa dữ liệu.',
+  ],
+  issues: [
+    ['Thủng trong dòng sự kiện', 'Nếu thiếu sự kiện thì sổ không còn đầy đủ, mà thiếu thì im lặng.', 'audit phát hiện thủng và công bố ra một sự kiện riêng, nên phải theo dõi sự kiện đó.'],
+    ['Xuất dữ liệu đi vòng qua chính sách', 'Một đường xuất mới được thêm ở chỗ khác mà không hỏi disclosure.', 'Mọi sink phải đăng ký, và việc giao dữ liệu đi qua đúng một cửa.'],
+    ['Hủy khóa trong khi vẫn còn bản ghi cần đọc', 'Hủy khóa là không lấy lại được, nên hủy sai thì mất dữ liệu vĩnh viễn.', 'Tách rõ việc hủy khóa với việc xóa bản ghi, và giữ dấu kiểm toán cho từng lần hủy.'],
+  ],
+  stack: 'Ba service Hono trên Bun theo kiến trúc bounded context đóng, với Postgres và NATS, cổng 4085, 4088 và 4086.',
+  live: (r) => `${fmt(r.evts)} sự kiện/giây được ghi sổ`,
+};
+// ── systems/platform/modules/14-v1/info.js ──
+SHORT.v1 = 'Phiên bản 1';
+INFO.v1 = {
+  title: 'Phiên bản 1: blocky, textract, v1-frontend',
+  tag: 'Hệ thống cũ',
+  role: 'Nền tảng cũ, vẫn đang phục vụ khách hàng thật. blocky là backend một khối viết bằng FastAPI, textract nạp tài liệu, v1-frontend là giao diện Next.js. blocky đã bị đánh dấu ngừng phát triển, chỉ nhận sửa lỗi nghiêm trọng, nhưng chưa thể tắt vì nhiều service của phiên bản 2 còn phụ thuộc vào nó.',
+  how: [
+    'blocky là một khối FastAPI dùng chung cho mọi tenant, dữ liệu tách riêng theo database và schema.',
+    'textract bóc chữ, cắt đoạn và tạo vector cho phiên bản 1, chạy bất đồng bộ qua Redis.',
+    'mastra-operators vẫn đọc collection documents-text-data trong MongoDB của blocky.',
+    'integrations vẫn dùng MongoDB theo tenant của blocky cho đường SCIM.',
+    'analytics-service và reporting vẫn gọi blocky để lấy tên người dùng, tên bot và miền của tenant.',
+    'media-server vẫn nhờ blocky nội soi khóa API dạng sk-…',
+    'Có một mục tiêu đã chốt: không thêm bất kỳ lời gọi mới nào vào blocky, và phiên bản 2 không bao giờ quay về gọi blocky khi lỗi.',
+  ],
+  use: [
+    'Khách hàng đang dùng phiên bản 1 vẫn trò chuyện và tải tài liệu bình thường.',
+    'Widget nhúng trên website công khai của khách hàng vẫn chạy qua public-bot-gate.',
+    'Phiên bản 2 tra chữ của tài liệu mà phiên bản 1 đã bóc.',
+  ],
+  issues: [
+    ['Phiên bản 2 vẫn phụ thuộc phiên bản 1', 'Nhiều đường còn chạy qua blocky, nên không tắt blocky được.', 'Dựng đường thay thế cho từng đường một, chạy song song, chỉ cắt khi đã hết người gọi. Danh sách phụ thuộc còn sống nằm trong quy tắc atrio-v1-safety.'],
+    ['Sửa phiên bản 2 vô tình chạm phiên bản 1', 'Hai hệ thống nằm chung một repo và dùng chung thư viện, nên một giá trị mặc định đổi là cả hai đổi.', 'Thêm mới trước, đừng thay thế. Không sửa tệp cấu hình môi trường dùng chung. Luôn nói rõ trong pull request thay đổi chạm tới mặt nào của phiên bản 1.'],
+    ['Phiên bản 2 quay về gọi phiên bản 1 khi lỗi', 'Làm vậy thì không biết hệ thống nào đã trả lời, và phiên bản 1 bị trói vào công việc của phiên bản 2.', 'Khi nguồn của phiên bản 2 hỏng thì trả lỗi 502 hoặc 503 kèm mã, tuyệt đối không quay về gọi blocky.'],
+  ],
+  stack: 'blocky là Python FastAPI với MongoDB, PostgreSQL (cần vector, vectorscale và pg_textsearch), Redis và textract, cổng 8765. textract là Python với Redis, Postgres và S3, cổng 2701. v1-frontend là Next.js, cổng 3000.',
+  live: (r) => `${fmt(r.v1)}/giây vẫn đi qua phiên bản 1`,
+};
+// ── systems/platform/modules/15-obs/info.js ──
+SHORT.obs = 'Quan sát';
+INFO.obs = {
+  title: 'Quan sát: Alloy, Loki, Grafana',
+  tag: 'Vận hành',
+  role: 'Chỗ nhìn thấy chuyện gì đang xảy ra khi đã triển khai. Alloy thu log của container, Loki lưu, Grafana hiển thị và cho truy vấn. Bên cạnh đó analytics-service, reporting và product-insights trả lời câu hỏi về mức dùng và chi phí.',
+  how: [
+    'Mọi service đã triển khai đẩy log container về Loki.',
+    'Có hai Grafana riêng: một cho htz-dev và staging, một cho prod và stackit kể từ ngày 11 tháng 11 năm 2026.',
+    'Nhãn quan trọng là env (cụm) và deploy (tên deployment của Kubernetes, không phải tên service).',
+    'Tên deploy có khi khác tên service, ví dụ blocky hiện ra thành botticelli-blocky-blocky.',
+    'Hỏi sai Grafana hoặc sai nhãn deploy thì trả về không dòng nào, không báo lỗi, trông y như service đang im lặng.',
+    'analytics-service nhận sự kiện dùng tài nguyên từ NATS rồi áp hạn mức Compute Block theo người dùng.',
+  ],
+  use: [
+    'Tìm nguyên nhân một lỗi đã triển khai mà không cần quyền vào cụm.',
+    'Xem một tenant đang tiêu bao nhiêu token và chi phí bao nhiêu.',
+    'Cảnh báo khi một người dùng chạm hạn mức Compute Block.',
+  ],
+  issues: [
+    ['Truy vấn đúng nhưng hỏi nhầm Grafana', 'Log của prod đã chuyển sang Grafana khác, nên hỏi chỗ cũ trả về rỗng mà không báo lỗi.', 'Chọn Grafana theo môi trường và theo khoảng thời gian trước khi kết luận là không có log.'],
+    ['Đoán sai nhãn deploy', 'Bộ chọn luồng của Loki so khớp đúng tuyệt đối, nên sai một chút là ra rỗng.', 'Liệt kê giá trị nhãn deploy rồi mới truy vấn.'],
+    ['Chi phí mô hình phát hiện quá muộn', 'Token tiêu rồi mới thấy trên báo cáo.', 'Đẩy sự kiện dùng token ngay lúc dùng và áp hạn mức Compute Block theo thời gian thực.'],
+  ],
+  stack: 'Grafana Alloy thu log, Loki lưu, Grafana hiển thị. analytics-service, reporting và product-insights là Hono trên Bun với Postgres và NATS, cổng 4070, 4071 và 4098.',
+  live: (r) => `${fmt(r.logLines)} dòng log/giây`,
+};
+// ── systems/platform/modules/01-client/io.js ──
+INFO.client.io = {
+  in: [
+    ['Thao tác của người dùng', 'Gõ câu hỏi, tải tệp, bấm nút trong giao diện'],
+    ['Token đăng nhập', 'JWT của Zitadel, hoặc phiên đăng nhập của back-office'],
+  ],
+  out: [
+    ['Lời gọi HTTPS', 'Đi tới gateway, luôn kèm token và bối cảnh tenant'],
+    ['Luồng SSE', 'Nhận câu trả lời của agent theo từng mẩu chữ'],
+  ],
+  examples: [
+    { title: 'Người dùng hỏi một câu trong giao diện web', in: 'POST /v2/api/chat/stream\nAuthorization: Bearer <JWT của Zitadel>\n{ "agentId": "agt_8f21", "message": "Chính sách nghỉ phép năm nay thế nào?" }', out: 'HTTP/1.1 200 OK\ncontent-type: text/event-stream\n\ndata: {"type":"text","value":"Theo tài liệu nhân sự"}\ndata: {"type":"source","doc":"so-tay-nhan-su.pdf","page":12}' },
+  ],
+};
+// ── systems/platform/modules/02-edge/io.js ──
+INFO.edge.io = {
+  in: [
+    ['Request HTTPS từ Internet', 'Mọi lời gọi từ mặt tiền và từ hệ thống của khách hàng'],
+    ['OpenAPI của từng service', 'tyk-reconciler đọc để dựng định nghĩa API'],
+  ],
+  out: [
+    ['Request đã định tuyến', 'Chuyển tới đúng service trong cụm'],
+    ['429 hoặc 413', 'Khi vượt giới hạn tốc độ hoặc vượt kích thước cho phép'],
+  ],
+  examples: [
+    { title: 'Vượt quota của tenant', in: 'POST /v2/api/chat/stream\nHost: khach-hang.example\nX-Forwarded-For: 203.0.113.44', out: 'HTTP/1.1 429 Too Many Requests\nretry-after: 30\n{ "error": "quota_exceeded", "scope": "tenant" }' },
+  ],
+};
+// ── systems/platform/modules/03-identity/io.js ──
+INFO.identity.io = {
+  in: [
+    ['JWT của Zitadel', 'Token của một con người đã đăng nhập'],
+    ['Khóa API sk-…', 'Khóa mờ của một hệ thống gọi máy sang máy'],
+  ],
+  out: [
+    ['Phantom token', 'JWT RS256 ngắn hạn, ký bởi gateway-auth'],
+    ['Bối cảnh người dùng', 'userId, orgId và vai trò, đọc từ claim'],
+  ],
+  examples: [
+    { title: 'Đổi khóa API lấy phantom token', in: 'POST /api/v1/internal/token\n{ "apiKey": "sk-giả-lập-không-dùng-thật" }', out: '{ "access_token": "<JWT RS256>", "expires_in": 300, "org_id": "org_41d2" }' },
+  ],
+};
+// ── systems/platform/modules/04-tenancy/io.js ──
+INFO.tenancy.io = {
+  in: [
+    ['orgId từ iam', 'Tên bất biến của một tổ chức'],
+    ['Bối cảnh request', 'Tên miền hoặc claim trong token'],
+  ],
+  out: [
+    ['TenantId', 'Khóa mà mọi bối cảnh khác dùng'],
+    ['Chính sách của tenant', 'Trạng thái, nơi đặt, guardrail, thiết lập embedding'],
+  ],
+  examples: [
+    { title: 'Phân giải tenant từ tên miền', in: 'GET /api/v1/internal/tenants/resolve?host=khach-hang.example', out: '{ "tenantId": "tnt_7a3c", "orgId": "org_41d2", "state": "active", "placement": "htz-dev" }' },
+  ],
+};
+// ── systems/platform/modules/05-authz/io.js ──
+INFO.authz.io = {
+  in: [
+    ['Bối cảnh người dùng', 'userId, orgId, vai trò'],
+    ['Câu hỏi quan hệ', 'Đối tượng và hành động cần kiểm'],
+  ],
+  out: [
+    ['Cho phép hoặc từ chối', 'Một câu trả lời nhị phân'],
+    ['Danh sách đối tượng', 'Những thứ người này được xem'],
+  ],
+  examples: [
+    { title: 'Kiểm quyền đọc một knowledge base', in: 'POST /stores/<store>/check\n{ "tuple_key": { "user": "user:usr_19b4", "relation": "viewer", "object": "knowledge_base:kb_55a1" } }', out: '{ "allowed": true }' },
+  ],
+};
+// ── systems/platform/modules/06-workspace/io.js ──
+INFO.workspace.io = {
+  in: [
+    ['Yêu cầu mở hoặc sửa agent', 'Kèm bối cảnh người dùng và tenant'],
+    ['Tệp đính kèm', 'Người dùng gửi lên trong lúc trò chuyện'],
+  ],
+  out: [
+    ['Định nghĩa agent', 'Tên, hướng dẫn, công cụ, knowledge base gắn kèm'],
+    ['Hiện vật', 'Kết quả agent tạo ra, lưu lại để mở sau'],
+  ],
+  examples: [
+    { title: 'Đọc định nghĩa một agent', in: 'GET /api/v1/agents/agt_8f21\nAuthorization: Bearer <phantom token>', out: '{ "id": "agt_8f21", "name": "Trợ lý nhân sự", "tools": ["kb_search", "web_fetch"], "knowledgeBases": ["kb_55a1"] }' },
+  ],
+};
+// ── systems/platform/modules/07-agent/io.js ──
+INFO.agent.io = {
+  in: [
+    ['Câu hỏi của người dùng', 'Kèm id agent và lịch sử trò chuyện'],
+    ['Định nghĩa agent', 'Từ workspace'],
+    ['Đoạn tri thức', 'Từ knowledge-service'],
+  ],
+  out: [
+    ['Dòng sự kiện trả lời', 'Từng mẩu chữ cùng nguồn trích dẫn'],
+    ['Sự kiện dùng tài nguyên', 'Đẩy lên NATS cho analytics và reporting'],
+  ],
+  examples: [
+    { title: 'Một lượt agent có dùng tri thức', in: '{ "agentId": "agt_8f21", "message": "Chính sách nghỉ phép năm nay thế nào?", "threadId": "thr_2c90" }', out: '{ "steps": [ { "tool": "kb_search", "hits": 4 }, { "model": "gpt-4o-mini", "tokens": 1830 } ],\n  "answer": "Theo sổ tay nhân sự, mỗi nhân viên có 12 ngày phép năm.",\n  "sources": [ { "doc": "so-tay-nhan-su.pdf", "page": 12 } ] }' },
+  ],
+};
+// ── systems/platform/modules/08-knowledge/io.js ──
+INFO.knowledge.io = {
+  in: [
+    ['Tệp tải lên', 'Tài liệu, bảng tính, bản trình bày, âm thanh, video'],
+    ['Câu truy vấn', 'Từ agent, kèm phạm vi knowledge base'],
+  ],
+  out: [
+    ['Đoạn chữ kèm vector', 'Lưu trong Postgres với pgvector'],
+    ['Kết quả tìm', 'Các đoạn hợp nhất kèm nguồn'],
+  ],
+  examples: [
+    { title: 'Tìm theo ngữ nghĩa trong một knowledge base', in: 'POST /api/v1/knowledge-bases/kb_55a1/chunks/search\n{ "query": "nghỉ phép năm", "topK": 4 }', out: '{ "hits": [ { "docId": "doc_77e2", "page": 12, "score": 0.83, "text": "Mỗi nhân viên có 12 ngày phép năm." } ] }' },
+  ],
+};
+// ── systems/platform/modules/09-genai/io.js ──
+INFO.genai.io = {
+  in: [
+    ['Yêu cầu sinh chữ', 'Từ agent, knowledge-service hoặc memory'],
+    ['Danh mục và ánh xạ tenant', 'Ai được dùng mô hình nào'],
+  ],
+  out: [
+    ['Câu trả lời của mô hình', 'Chữ hoặc dòng chữ'],
+    ['Số token đã dùng', 'Đẩy lên NATS để tính chi phí'],
+  ],
+  examples: [
+    { title: 'Gọi mô hình qua LiteLLM', in: 'POST /v1/chat/completions\n{ "model": "gpt-4o-mini", "messages": [ { "role": "user", "content": "Tóm tắt đoạn này" } ] }', out: '{ "choices": [ { "message": { "content": "Đoạn này nói về chính sách nghỉ phép." } } ],\n  "usage": { "prompt_tokens": 1420, "completion_tokens": 410 } }' },
+  ],
+};
+// ── systems/platform/modules/10-automation/io.js ──
+INFO.automation.io = {
+  in: [
+    ['Kích hoạt', 'Theo lịch, theo webhook, hoặc do agent gọi'],
+    ['Định nghĩa workflow', 'Nút, cạnh, biến, bí mật'],
+  ],
+  out: [
+    ['Kết quả từng bước', 'Lưu lại để xem lại và chạy tiếp'],
+    ['Webhook báo xong', 'Gọi về hệ thống của khách hàng'],
+  ],
+  examples: [
+    { title: 'Chạy một workflow hai bước', in: 'POST /api/v1/workflows/wf_3b7a/runs\n{ "input": { "kbId": "kb_55a1" } }', out: '{ "runId": "run_91c2", "status": "running",\n  "steps": [ { "id": "n1", "type": "kb_search", "state": "done" }, { "id": "n2", "type": "approval", "state": "waiting" } ] }' },
+  ],
+};
+// ── systems/platform/modules/11-integrations/io.js ──
+INFO.integrations.io = {
+  in: [
+    ['Yêu cầu nối tài khoản', 'Người dùng đồng ý cho truy cập'],
+    ['Webhook của Nango', 'Báo trạng thái kết nối đổi'],
+  ],
+  out: [
+    ['Lời gọi tới hệ thống bên ngoài', 'Kèm token còn hạn'],
+    ['Danh mục công cụ', 'Agent biết mình được dùng công cụ nào'],
+  ],
+  examples: [
+    { title: 'Liệt kê công cụ đang bật của một tenant', in: 'GET /api/v1/tools\nAuthorization: Bearer <phantom token>', out: '{ "tools": [ { "id": "sharepoint_search", "state": "enabled" }, { "id": "jira_issue_read", "state": "disabled" } ] }' },
+  ],
+};
+// ── systems/platform/modules/12-data/io.js ──
+INFO.data.io = {
+  in: [
+    ['Truy vấn từ các service', 'Đọc và ghi dữ liệu nghiệp vụ'],
+    ['Sự kiện được công bố', 'Việc đã xảy ra ở một bối cảnh'],
+  ],
+  out: [
+    ['Kết quả truy vấn', 'Hàng dữ liệu hoặc kết quả tìm theo vector'],
+    ['Sự kiện giao cho người tiêu thụ', 'Theo chủ đề mà mỗi service đăng ký'],
+  ],
+  examples: [
+    { title: 'Một sự kiện dùng token đi qua NATS', in: 'SUBJECT ai.blockbrain.analytics.token-usage.v1\n{ "tenantId": "tnt_7a3c", "userId": "usr_19b4", "model": "gpt-4o-mini", "promptTokens": 1420, "completionTokens": 410 }', out: 'analytics-service nhận, ghi vào Postgres, cập nhật mức dùng Compute Block của người dùng' },
+  ],
+};
+// ── systems/platform/modules/13-governance/io.js ──
+INFO.governance.io = {
+  in: [
+    ['Sự kiện từ các bối cảnh', 'Việc đã xảy ra ở nơi khác'],
+    ['Yêu cầu xuất dữ liệu', 'Kèm sink và dạng dữ liệu'],
+  ],
+  out: [
+    ['Mục trong sổ kiểm toán', 'Có neo để phát hiện sửa đổi'],
+    ['Cho phép hoặc từ chối xuất', 'Kèm lý do'],
+  ],
+  examples: [
+    { title: 'Ghi một việc vào sổ kiểm toán', in: 'SUBJECT ai.blockbrain.external-connections.connection-authorized.v1\n{ "tenantId": "tnt_7a3c", "system": "sharepoint", "actor": "usr_19b4" }', out: '{ "entryId": "ent_4410", "seq": 90213, "chain": "ok", "anchoredAt": "2026-12-05T08:00:00Z" }' },
+  ],
+};
+// ── systems/platform/modules/14-v1/io.js ──
+INFO.v1.io = {
+  in: [
+    ['Request của khách hàng phiên bản 1', 'Từ v1-frontend và từ widget'],
+    ['Lời gọi từ service phiên bản 2', 'Tra tên người dùng, tên bot, chữ của tài liệu'],
+  ],
+  out: [
+    ['Câu trả lời của bot phiên bản 1', 'Kèm nguồn trích dẫn'],
+    ['Dữ liệu tra cứu', 'Cho analytics, reporting và agent'],
+  ],
+  examples: [
+    { title: 'Phiên bản 2 tra tên người dùng từ blocky', in: 'GET /api/v1/users/usr_19b4\nX-Tenant: tnt_7a3c', out: '{ "id": "usr_19b4", "displayName": "Người dùng giả lập", "groups": ["nhan-su"] }' },
+  ],
+};
+// ── systems/platform/modules/15-obs/io.js ──
+INFO.obs.io = {
+  in: [
+    ['Log của container', 'Từ mọi service đã triển khai'],
+    ['Sự kiện dùng tài nguyên', 'Token, lượt gọi, chi phí'],
+  ],
+  out: [
+    ['Kết quả truy vấn log', 'Theo môi trường và theo deployment'],
+    ['Báo cáo mức dùng', 'Theo tenant, theo người dùng, theo bot'],
+  ],
+  examples: [
+    { title: 'Lấy log của blocky trên môi trường dev', in: '{deploy="botticelli-blocky-blocky", env="htz-dev"} |= "error"', out: '2026-12-05T08:00:01Z  ERROR  tenant tnt_7a3c: không phân giải được knowledge base kb_55a1' },
+  ],
+};
+// ── systems/platform/modules/02-edge/ui.js ──
+HUDS.push((r) => { $('mEdge').textContent = fmt(r.blocked); cls($('mEdge'), r.blocked > 1 ? 'warn' : ''); });
+STORIES.push((r) => r.blocked > r.inn * 0.1 ? [{ level: 'main', html: `<p><b class="warn">Biên đang cắt bớt lưu lượng.</b> ${fmt(r.blocked)}/giây bị chặn vì vượt giới hạn tốc độ hoặc quota tenant. Giảm tải vào, nâng ngưỡng ở biên, hoặc tắt quota để xem phần nào do tenant ồn ào gây ra.</p>` }] : []);
+// ── systems/platform/modules/03-identity/ui.js ──
+HUDS.push((r) => { $('mAuth').textContent = fmt(r.unauth + r.denied); });
+// ── systems/platform/modules/05-authz/ui.js ──
+HUDS.push((r) => { $('mFga').textContent = P.fgaUp ? 'bình thường' : 'không với tới được'; cls($('mFga'), P.fgaUp ? '' : 'bad'); });
+STORIES.push((r) => !P.fgaUp ? [{ level: 'main', html: '<p><b class="bad">Không với tới OpenFGA.</b> Dưới chính sách mạng chặn mặc định, gói tin bị thả chứ không bị từ chối, nên mọi lượt kiểm quyền treo tới hết hạn 10 giây rồi hỏng. Triệu chứng là timeout, không phải lỗi 401, nên dễ bị đọc nhầm thành sự cố của OpenFGA. Kiểm tra namespace của service có trong danh sách cho phép ở mọi môi trường không.</p>' }] : []);
+// ── systems/platform/modules/07-agent/ui.js ──
+HUDS.push((r) => {
+  $('mPods').textContent = nf.format(r.pods); $('mUtil').textContent = Math.round(r.util * 100) + '%';
+  cls($('mUtil'), r.util > 1 ? 'bad' : r.util > 0.8 ? 'warn' : '');
+  setBar('bAgent', r.util);
+  $('mTurns').textContent = fmt(r.agentTurns);
+  m_agent.material.color.copy(cGreen).lerp(cRed, Math.min(1, Math.max(0, r.util - 0.5) / 0.6));
+});
+STORIES.push((r) => r.util > 1 ? [{ level: 'main', html: `<p><b class="bad">Bộ chạy agent quá tải.</b> ${fmt(r.inn)} request/giây vào, nhưng ${nf.format(r.pods)} bản chạy chỉ kham được ${fmt(r.cap)} lượt/giây, nên ${fmt(r.failed)}/giây hỏng và độ trễ xếp hàng lên ${fmtWait(r.wait)}. Bật tự co giãn, hoặc tăng số bản chạy.</p>` }] : []);
+// ── systems/platform/modules/09-genai/ui.js ──
+HUDS.push((r) => { $('mLlm').textContent = fmt(r.llm); $('mLlmState').textContent = P.litellmUp ? 'bình thường' : 'sự cố'; cls($('mLlmState'), P.litellmUp ? '' : 'bad'); });
+STORIES.push((r) => !P.litellmUp ? [{ level: 'main', html: '<p><b class="bad">LiteLLM đang có sự cố.</b> Mọi lời gọi mô hình đi qua đúng một cửa, nên mọi tính năng AI dừng cùng lúc: trả lời của agent, tóm tắt, xếp hạng lại kết quả tìm. Phần không cần mô hình vẫn chạy. Cách giảm đau là cấu hình mô hình dự phòng trong genai-hub và đặt hạn thời gian rõ ràng để báo lỗi thay vì treo.</p>' }] : []);
+// ── systems/platform/modules/12-data/ui.js ──
+HUDS.push((r) => {
+  $('mDb').textContent = fmt(r.dbQ); $('mEvt').textContent = fmt(r.evts);
+  setBar('bDb', r.dbCap > 0 ? r.dbQ / r.dbCap : 0);
+  cls($('mDb'), r.dbOver > 0 ? 'bad' : '');
+});
+STORIES.push((r) => r.dbOver > 0 ? [{ level: 'main', html: `<p><b class="bad">Pool kết nối database đã cạn.</b> Cần ${fmt(r.dbQ)} truy vấn/giây nhưng pool chỉ kham ${fmt(r.dbCap)}, nên ${fmt(r.dbOver)}/giây phải xếp hàng và độ trễ cộng thêm. Nâng kích thước pool, hoặc giảm số truy vấn mỗi lượt, hoặc tăng tỉ lệ trả từ bộ nhớ tạm.</p>` }] : []);
+// ── systems/platform/modules/14-v1/ui.js ──
+HUDS.push((r) => { $('mV1').textContent = fmt(r.v1); $('mV1Look').textContent = fmt(r.v1Lookups); });
+STORIES.push((r) => r.v1Lookups > 0 ? [{ level: 'note', html: `<p class="muted">Phiên bản 2 vẫn tra sang blocky khoảng ${fmt(r.v1Lookups)} lần mỗi giây (giả định khoảng ba điểm gọi mỗi lượt agent). Chừng nào những đường này còn, blocky chưa tắt được.</p>` }] : []);
+// ── systems/platform/modules/15-obs/ui.js ──
+HUDS.push((r) => { $('mLog').textContent = fmt(r.logLines); });
+// ── systems/platform/scene.js ──
+/* ---------- Cách sinh hạt: một request đi từ mặt tiền sang phải qua cả nền tảng ---------- */
+function spawnRequest() {
+  const s = S.r;
+  const lane = pickLane(), z = laneZ[lane] ?? 0;
+  const from = v(X.client, (Math.random() - .5) * 4, z + (Math.random() - .5) * 3);
+  // Một phần lưu lượng rẽ xuống phiên bản 1 và kết thúc ở đó.
+  if (Math.random() < share(s.v1, s.inn)) return spawn([from, v(X.v1 - 10, 0, 28), v(X.v1, 0, 28)], 'ok', lane);
+  const edge = v(X.edge, 0, z);
+  if (Math.random() < share(s.blocked, s.inn)) return spawn([from, edge, v(X.edge + 3, -10 - Math.random() * 4, z)], 'rej', lane);
+  const idn = v(X.identity, 0, z), ten = v(X.tenancy, 0, z), az = v(X.authz, 0, z);
+  if (Math.random() < share(s.unauth, s.inn)) return spawn([from, edge, idn, v(X.identity + 3, -10 - Math.random() * 4, z)], 'rej', lane);
+  if (Math.random() < share(s.denied + s.tenantMiss, s.inn)) return spawn([from, edge, idn, ten, az, v(X.authz + 3, -10 - Math.random() * 4, z)], 'rej', lane);
+  const ws = v(X.workspace, 0, z), ag = v(X.agent, 0, z);
+  // Trả từ bộ nhớ tạm ở lớp sản phẩm, không chạm bộ chạy agent.
+  if (Math.random() < share(s.cached, s.inn)) return spawn([from, edge, idn, ten, az, ws, v(X.workspace, 14, z)], 'cache', lane);
+  // Hỏng vì bộ chạy agent quá tải hoặc phụ thuộc chết.
+  if (Math.random() < share(s.failed, s.inn)) return spawn([from, edge, idn, ten, az, ws, ag, v(X.agent + 4, -11 - Math.random() * 4, z)], 'rej', lane, [6]);
+  const path = [from, edge, idn, ten, az, ws, ag];
+  const usesKb = Math.random() < share(s.kbQ, Math.max(1, s.agentTurns) * 2.4);
+  if (usesKb) path.push(v(X.knowledge, 0, z));
+  const usesLlm = Math.random() < share(s.llm, Math.max(1, s.agentTurns) * 1.6);
+  if (usesLlm) path.push(v(X.genai, 0, z));
+  spawn(path, usesLlm ? 'llm' : 'ok', lane, [6]);
+  // Nhánh phụ: sự kiện đi xuống nền móng dữ liệu rồi sang tuân thủ, và log đi ra lớp quan sát.
+  if (Math.random() < 0.3) setTimeout(() => spawn([v(X.agent, -1, z), v(X.data, -6, -30), v(X.governance, -6, -30)], 'write', lane), 600);
+  if (Math.random() < 0.2) setTimeout(() => spawn([v(X.agent, -1, z), v(X.obs - 14, -6, -30), v(X.obs, -6, -30)], 'write', lane), 900);
+  // Nhánh phụ: công cụ của agent gọi ra hệ thống bên ngoài.
+  if (usesKb && Math.random() < 0.18) setTimeout(() => spawn([v(X.agent, 1, z), v(X.automation, 0, 28), v(X.integrations, 0, 28)], 'ok', lane), 500);
+}
+// ── systems/platform/scenarios.js ──
+/* Kịch bản của hệ thống này. Mỗi kịch bản chỉ ghi tham số khác mặc định.
+   MỌI CON SỐ LÀ GIẢ ĐỊNH, chọn sao cho mỗi kịch bản làm nổi đúng MỘT nút thắt. */
+const SCENARIO_BASE = { ...P };
+addScenario('normal', 'Ngày thường, cả hai thế hệ cùng chạy', {});
+addScenario('peak', 'Cao điểm giờ hành chính, chưa co giãn', {rps: 2400});
+addScenario('scaled', 'Cao điểm, đã bật tự co giãn', {rps: 2400, auto: true});
+addScenario('noisy', 'Một tenant ồn ào chiếm 65% lưu lượng', {rps: 1600, hot: 65});
+addScenario('fga', 'Service mới chưa có trong danh sách cho phép của OpenFGA', {rps: 900, fgaUp: false});
+addScenario('llmdown', 'LiteLLM sự cố, mọi tính năng AI dừng', {rps: 900, litellmUp: false});
+addScenario('dbout', 'Pool kết nối database cạn', {rps: 1800, dbPool: 20});
+addScenario('cutover', 'Đã chuyển phần lớn lưu lượng sang Atrio', {rps: 1400, v1Share: 5});
+// ── kit/js/5-ui.js ──
+/* ======================================================================
+   GIAO DIỆN — KIT: nút kịch bản, thanh trượt, ghép số liệu và lời diễn giải của các khối.
+   Thanh trượt và công tắc KHÔNG cần viết JS: chỉ cần HTML có thuộc tính data-param ghi tên tham số trong P.
+     <b data-val="pods"></b>                          hiển thị giá trị (thêm data-unit="%" nếu cần đơn vị)
+     <input type="range" data-param="pods" …>         đổi P.pods
+     <input type="checkbox" data-param="auto">        đổi P.auto
+     thêm thuộc tính data-rebuild nếu đổi tham số này phải dựng lại các làn
+   Phần riêng của hệ thống: SYS.rpsMax, SYS.scaleText(), SYS.defaultStory(), SYS.statusNote.
+   ====================================================================== */
+const RPS_DECADES = Math.log10((SYS.rpsMax || 50000) / 10);
+const rpsFromSlider = (s) => Math.round(Math.pow(10, 1 + (s / 1000) * RPS_DECADES));
+const sliderFromRps = (e) => Math.round((Math.log10(Math.max(10, e)) - 1) / RPS_DECADES * 1000);
+let activePreset = '', viewReady = false;
+
+function syncInputs() {
+  $('rps').value = sliderFromRps(P.rps); $('vRps').textContent = fmt(P.rps);
+  document.querySelectorAll('[data-param]').forEach((el) => { if (el.type === 'checkbox') el.checked = !!P[el.dataset.param]; else el.value = P[el.dataset.param]; });
+  document.querySelectorAll('[data-val]').forEach((el) => { el.textContent = nf.format(P[el.dataset.val]) + (el.dataset.unit || ''); });
+  document.querySelectorAll('[data-preset]').forEach((b) => b.classList.toggle('active', b.dataset.preset === activePreset));
+}
+function rebuild() { resetState(); buildLanes(); if (viewReady) applyView(); }
+function apply(key) {
+  const sc = SCENARIOS.find((x) => x.key === key); if (!sc) return;
+  Object.assign(P, SCENARIO_BASE, sc.values); activePreset = key;
+  rebuild(); syncInputs();
+}
+SCENARIOS.forEach((sc, i) => {
+  const b = document.createElement('button'); b.dataset.preset = sc.key; b.textContent = `${i + 1}. ${sc.label}`;
+  b.addEventListener('click', () => apply(sc.key)); $('scenarios').append(b);
+});
+$('rps').addEventListener('input', (e) => { P.rps = rpsFromSlider(+e.target.value); activePreset = ''; syncInputs(); });
+document.querySelectorAll('[data-param]').forEach((el) => el.addEventListener(el.type === 'checkbox' ? 'change' : 'input', () => {
+  P[el.dataset.param] = el.type === 'checkbox' ? el.checked : +el.value; activePreset = '';
+  if (el.dataset.rebuild !== undefined) rebuild();
+  syncInputs();
+}));
+$('reset').addEventListener('click', resetState);
+
+function story() {
+  const main = [], notes = [];
+  for (const fn of STORIES) for (const item of fn(S.r) || []) (item.level === 'note' ? notes : main).push(item.html);
+  if (!main.length) main.push(SYS.defaultStory(S.r));
+  notes.push(`<p class="muted">${SYS.statusNote}</p>`);
+  $('storyText').innerHTML = main.concat(notes).join('');
+}
+function hud() {
+  const r = S.r;
+  $('sIn').textContent = fmt(r.inn);
+  $('sServed').textContent = fmt(r.served);
+  $('sFail').textContent = fmt(r.failed + r.blocked + (r.unauth || 0)); cls($('sFail'), (r.failed + r.blocked) > 1 ? 'bad' : '');
+  $('sWait').textContent = fmtWait(r.wait); cls($('sWait'), r.wait > 1 ? 'bad' : r.wait > 0.2 ? 'warn' : '');
+  $('tServed').textContent = fmt(S.tot.served); $('tFail').textContent = fmt(S.tot.failed + S.tot.blocked);
+  const llmCell = opt('tLlm'); if (llmCell) llmCell.textContent = fmt(S.tot.llm);
+  for (const fn of HUDS) fn(r);
+  $('scale').textContent = SYS.scaleText(r);
+}
+const spawnRate = () => Math.min(420, Math.max(12, Math.sqrt(P.rps) * 6));       // hạt/giây hiển thị
+// ── kit/js/6-review.js ──
+/* ======================================================================
+   REVIEW THEO MODULE (lõi)
+   Mỗi module có một ô ghi chú riêng trong bảng chi tiết; phần giới thiệu chung có ô riêng ở cuối bảng giới thiệu.
+   Ghi chú lưu trong localStorage của trình duyệt. File HTML này không tự gọi được Claude:
+   nút "Sao chép prompt" tạo sẵn một prompt chỉ rõ thư mục module được phép sửa, để dán vào một phiên Claude.
+   ====================================================================== */
+const REVIEW_KEY = `sim3d-review-${SYS.key}`;
+let REVIEWS = {};
+try { REVIEWS = JSON.parse(localStorage.getItem(REVIEW_KEY) || '{}') || {}; } catch { REVIEWS = {}; }
+const reviewTitle = (key) => key === 'overview' ? 'Giới thiệu chung' : INFO[key].title;
+const reviewDir = (key) => `docs/simulation/systems/${SYS.key}/modules/${MODULE_DIRS[key]}/`;
+
+function saveReview(key, text) {
+  if (text.trim()) REVIEWS[key] = text; else delete REVIEWS[key];
+  try { localStorage.setItem(REVIEW_KEY, JSON.stringify(REVIEWS)); } catch { /* không lưu được thì ghi chú chỉ tồn tại trong lần mở này */ }
+  markReviews(); if (typeof cloudSaveReview === 'function') cloudSaveReview(key);
+}
+function markReviews() {
+  const n = Object.keys(REVIEWS).length;
+  $('rvAll').textContent = `Review: ${n}`; $('rvAll').disabled = n === 0;
+  document.querySelectorAll('#chips button').forEach((b) => b.classList.toggle('has-review', !!REVIEWS[b.dataset.key]));
+}
+// ---- Context của module: thư mục, các file, tham số, dữ liệu nó ghi và đọc. Dùng để hiển thị và để kèm vào prompt.
+const FILE_ROLE = {
+  'info.js': 'nội dung bảng chi tiết (SHORT, INFO)', 'io.js': 'đầu vào, đầu ra và ví dụ', 'scene.js': 'khối 3D và đường nối', 'model.js': 'tham số và tầng mô hình (STAGES, RESETS)',
+  'ui.js': 'số liệu, màu khối, lời diễn giải (HUDS, STORIES)', 'controls.html': 'thanh trượt và công tắc (data-param)', 'stats.html': 'các dòng số liệu',
+};
+const RULES = SYS.rules;
+function moduleContext(key) {
+  const files = (MODULE_FILES[key] || []).map((f) => `${f}${FILE_ROLE[f] ? ' : ' + FILE_ROLE[f] : f.startsWith('intro/') ? ' : một mục trong bảng giới thiệu' : ''}`);
+  const params = [...document.querySelectorAll('[data-param]')].filter((el) => (MODULE_PARAMS[key] || []).includes(el.dataset.param)).map((el) => `P.${el.dataset.param} = ${P[el.dataset.param]}`);
+  return { title: reviewTitle(key), dir: reviewDir(key), files, params };
+}
+function contextText(key) {
+  const c = moduleContext(key);
+  return `Module: ${c.title} (khóa: ${key})
+Thư mục: ${c.dir}
+File trong module:
+${c.files.map((f) => '- ' + f).join('\n')}${c.params.length ? '\nTham số điều khiển của module (giá trị đang đặt): ' + c.params.join(', ') : ''}
+Quy tắc:
+${RULES.map((r) => '- ' + r).join('\n')}`;
+}
+function loadContext(key) {
+  const c = moduleContext(key), esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  $('ctxBody').innerHTML = `<p>Thư mục: <code>${c.dir}</code></p><ul>${c.files.map((f) => `<li><code>${esc(f.split(' : ')[0])}</code>${f.includes(' : ') ? ': ' + esc(f.split(' : ')[1]) : ''}</li>`).join('')}</ul>
+    ${c.params.length ? `<p>Tham số điều khiển: <code>${c.params.join(', ')}</code></p>` : ''}<p class="muted">Quy tắc khi sửa:</p><ul>${RULES.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>
+    <p class="muted">Phần context này được kèm sẵn trong prompt khi bấm “Sao chép prompt”.</p>`;
+  $('ctxMd').textContent = CONTEXT_MD;
+}
+const fullContext = () => ($('rvFull').checked ? `\n\n===== Toàn bộ CONTEXT.md của hệ thống =====\n${CONTEXT_MD}` : '');
+function reviewPrompt(key) {
+  return `Sửa module "${reviewTitle(key)}" (khóa: ${key}) của file mô phỏng 3D "${SYS.title}".
+
+Context:
+${contextText(key)}
+
+Cách làm:
+1. Đọc docs/simulation/systems/${SYS.key}/CONTEXT.md nếu cần chi tiết hơn phần context ở trên.
+2. Sửa theo yêu cầu bên dưới, chỉ trong ${reviewDir(key)}
+3. Chạy: node docs/simulation/build.mjs --only ${SYS.key}, lỗi thì sửa cho tới khi qua.
+4. Báo lại ngắn gọn: đã sửa file nào, kết quả build.
+
+Yêu cầu review của tôi:
+${REVIEWS[key].trim()}${fullContext()}`;
+}
+function allReviewsPrompt() {
+  const keys = ['overview', ...ORDER].filter((k) => REVIEWS[k]);
+  return `Sửa file mô phỏng 3D "${SYS.title}" theo các ghi chú review dưới đây, mỗi ghi chú thuộc một module độc lập.
+
+Quy tắc chung:
+${RULES.map((r) => '- ' + r).join('\n')}
+
+Cách làm: sửa lần lượt từng module trong thư mục của nó, rồi chạy node docs/simulation/build.mjs --only ${SYS.key} và báo lại theo từng module.
+
+${keys.map((k) => { const c = moduleContext(k); return `### ${c.title} (khóa: ${k})\nThư mục: ${c.dir}\nFile: ${c.files.map((f) => f.split(' : ')[0]).join(', ')}\nYêu cầu:\n${REVIEWS[k].trim()}`; }).join('\n\n')}${fullContext()}`;
+}
+async function copyText(text, statusEl) {
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch {
+    const t = document.createElement('textarea'); t.value = text; t.style.cssText = 'position:fixed;opacity:0'; document.body.append(t); t.select();
+    try { ok = document.execCommand('copy'); } catch { ok = false; }
+    t.remove();
+  }
+  statusEl.textContent = ok ? 'Đã sao chép. Dán vào phiên Claude.' : 'Trình duyệt chặn sao chép. Hãy chọn và sao chép thủ công.';
+  setTimeout(() => { statusEl.textContent = ''; }, 4000);
+}
+// Bảng chi tiết: showInfo() gọi loadReview(key) mỗi lần mở một module.
+function loadReview(key) {
+  $('rvText').value = REVIEWS[key] || ''; $('rvStatus').textContent = '';
+  $('rvPath').textContent = `Thư mục của module: ${reviewDir(key)}`;
+  $('rvCopy').disabled = !REVIEWS[key];
+}
+$('rvText').addEventListener('input', (e) => { if (openKey) { saveReview(openKey, e.target.value); $('rvCopy').disabled = !REVIEWS[openKey]; } });
+$('rvText').addEventListener('keydown', (e) => { if (e.key !== 'Escape') e.stopPropagation(); });      // gõ chữ không kích hoạt phím tắt
+$('rvCopy').addEventListener('click', () => copyText(reviewPrompt(openKey), $('rvStatus')));
+$('rvClear').addEventListener('click', () => { saveReview(openKey, ''); loadReview(openKey); });
+$('rvOvText').value = REVIEWS.overview || ''; $('rvOvCopy').disabled = !REVIEWS.overview;
+$('rvOvText').addEventListener('input', (e) => { saveReview('overview', e.target.value); $('rvOvCopy').disabled = !REVIEWS.overview; });
+$('rvOvText').addEventListener('keydown', (e) => { if (e.key !== 'Escape') e.stopPropagation(); });
+$('rvOvCopy').addEventListener('click', () => copyText(reviewPrompt('overview'), $('rvOvStatus')));
+$('rvAll').addEventListener('click', () => copyText(allReviewsPrompt(), $('rvAll')).then(() => setTimeout(markReviews, 1500)));
+// ── kit/js/7-info-interact.js ──
+let openKey = null, glow = null;
+const li = (xs) => '<ul>' + xs.map((x) => `<li>${x}</li>`).join('') + '</ul>';
+function showInfo(key, mesh) {
+  const d = INFO[key]; if (!d) return;
+  openKey = key;
+  $('dTag').textContent = d.tag; $('dTitle').textContent = d.title;
+  $('dBody').innerHTML = `<p>${d.role}</p><div class="live" id="dLive"></div>
+    <h2 data-sec="d:in">Đầu vào</h2><dl class="io">${d.io.in.map(([n, t]) => `<dt>${n}</dt><dd>${t}</dd>`).join('')}</dl>
+    <h2 data-sec="d:out">Đầu ra</h2><dl class="io">${d.io.out.map(([n, t]) => `<dt>${n}</dt><dd>${t}</dd>`).join('')}</dl>
+    <h2 data-sec="d:ex">Ví dụ</h2><div>${d.io.examples.map((x) => `<div class="ex"><b>${escHtml(x.title)}</b><span class="exl">Vào</span><pre>${escHtml(x.in)}</pre><span class="exl">Ra</span><pre>${escHtml(x.out)}</pre></div>`).join('')}<p class="muted">Dữ liệu trong ví dụ là dữ liệu giả lập.</p></div>
+    <h2 data-sec="d:how">Hoạt động thế nào</h2>${li(d.how)}
+    <h2 data-sec="d:use">Use case hay gặp</h2>${li(d.use)}
+    <h2 data-sec="d:issues">Vấn đề thường xảy ra và cách giải quyết</h2>
+    <div>${d.issues.map(([name, why, fix]) => `<div class="issue"><b>${name}</b><span>${why}</span><br><em>Cách xử lý:</em> <span>${fix}</span></div>`).join('')}</div>
+    <h2 data-sec="d:stack">Công nghệ và triển khai</h2><p>${d.stack}</p>`;
+  $('dLive').textContent = d.live(S.r); loadReview(key); loadContext(key); if (viewReady) { detailSections(); foldLabel(); }
+  $('detail').classList.add('open'); document.body.classList.add('detail-open'); $('detail').scrollTop = 0; $('detail').focus();
+  if (glow) glow.material.emissive.setHex(0);
+  glow = mesh && mesh.material && mesh.material.emissive ? mesh : clickable.find((o) => o.userData.key === key && o.material.emissive) || laneClickable.find((o) => o.userData.key === key && o.material.emissive && o.material !== laneMat) || null;
+  if (glow) glow.material.emissive.setHex(0x335577);
+  document.querySelectorAll('#chips button').forEach((b) => b.classList.toggle('active', b.dataset.key === key));
+}
+function hideInfo() {
+  openKey = null; $('detail').classList.remove('open'); document.body.classList.remove('detail-open');
+  if (glow) { glow.material.emissive.setHex(0); glow = null; }
+  document.querySelectorAll('#chips button').forEach((b) => b.classList.remove('active'));
+}
+$('closeDetail').addEventListener('click', hideInfo);
+addEventListener('keydown', (e) => { if (e.key === 'Escape') hideInfo(); });
+for (const k of ORDER) { const b = document.createElement('button'); b.textContent = SHORT[k]; b.dataset.key = k; b.addEventListener('click', () => showInfo(k)); $('chips').append(b); }
+markReviews();
+
+// Bấm vào khối trong cảnh 3D (phân biệt với kéo để xoay)
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+function hit(ev) {
+  const r = renderer.domElement.getBoundingClientRect();
+  mouse.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(mouse, camera);
+  const h = ray.intersectObjects([...clickable, ...laneClickable], false)[0];
+  return h ? h.object : null;
+}
+let downAt = null;
+renderer.domElement.addEventListener('pointerdown', (e) => { downAt = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener('pointerup', (e) => {
+  if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 5) return;
+  const o = hit(e); if (o) showInfo(o.userData.key, o.isSprite ? null : o);
+});
+renderer.domElement.addEventListener('pointermove', (e) => { renderer.domElement.style.cursor = hit(e) ? 'pointer' : 'grab'; });
+
+
+// ── kit/js/8-view.js ──
+/* ======================================================================
+   3c. ẨN / HIỆN TÙY CHỈNH — bảng, lớp hiển thị 3D, từng mục trong bảng
+   Lựa chọn được nhớ lại cho lần mở sau (localStorage, nếu trình duyệt cho phép).
+   ====================================================================== */
+const VIEW = { controls: true, stats: true, story: true, labels: true, particles: true, grid: true, running: true, closed: [] };
+const KEY = `sim3d-view-${SYS.key}`;
+try { Object.assign(VIEW, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* không lưu được thì dùng mặc định */ }
+VIEW.running = true;      // luôn bắt đầu ở trạng thái chạy
+const saveView = () => { try { localStorage.setItem(KEY, JSON.stringify(VIEW)); } catch { /* bỏ qua */ } };
+function applyView() {
+  for (const k of ['controls', 'stats', 'story']) document.body.classList.toggle('no-' + k, !VIEW[k]);
+  scene.traverse((o) => { if (o.isSprite) o.visible = VIEW.labels; });
+  pMesh.visible = VIEW.particles; grid.visible = VIEW.grid;
+  document.querySelectorAll('[data-toggle]').forEach((b) => {
+    const k = b.dataset.toggle; b.setAttribute('aria-pressed', String(!!VIEW[k]));
+    if (k === 'running') b.textContent = VIEW.running ? 'Đang chạy' : 'Đã tạm dừng';
+  });
+  const allHidden = !VIEW.controls && !VIEW.stats && !VIEW.story;
+  $('hideAll').textContent = allHidden ? 'Hiện tất cả bảng' : 'Ẩn tất cả bảng';
+  saveView();
+}
+function toggleView(k) { VIEW[k] = !VIEW[k]; applyView(); }
+function toggleAll() {
+  const show = !VIEW.controls && !VIEW.stats && !VIEW.story;
+  VIEW.controls = VIEW.stats = VIEW.story = show;
+  if (!show) hideInfo();
+  applyView();
+}
+document.querySelectorAll('[data-toggle]').forEach((b) => b.addEventListener('click', () => toggleView(b.dataset.toggle)));
+$('hideAll').addEventListener('click', toggleAll);
+addEventListener('keydown', (e) => {
+  if (e.target.matches('input, textarea, select') || e.ctrlKey || e.metaKey || e.altKey || $('intro').classList.contains('open')) return;
+  const map = { 1: 'controls', 2: 'stats', 3: 'story', 4: 'labels', 5: 'particles', 6: 'grid' };
+  if (map[e.key]) toggleView(map[e.key]);
+  else if (e.key === ' ' && !e.target.matches('button')) { e.preventDefault(); toggleView('running'); }
+  else if (e.key === 'h' || e.key === 'H') toggleAll();
+});
+/* ---------- Giao diện sáng / tối ---------- */
+function applyTheme(name) {
+  theme = name === 'light' ? 'light' : 'dark';
+  const t = THEME[theme];
+  document.body.classList.toggle('light', theme === 'light');
+  scene.background.setHex(t.bg); scene.fog.color.setHex(t.bg);
+  scene.remove(grid); grid.geometry.dispose();
+  grid = new THREE.GridHelper(220, 44, t.grid1, t.grid2); grid.position.y = -6; grid.visible = VIEW.grid; scene.add(grid);
+  for (const hook of THEME_HOOKS) hook(t);
+  scene.traverse((o) => { if (o.isSprite && o.userData.text) drawLabel(o); });
+  $('themeBtn').textContent = theme === 'light' ? 'Giao diện: Sáng' : 'Giao diện: Tối';
+  $('themeBtn').setAttribute('aria-label', 'Đổi giao diện, hiện tại ' + (theme === 'light' ? 'sáng' : 'tối'));
+  VIEW.theme = theme; saveView();
+}
+// Các bảng luôn nằm dưới thanh công cụ, kể cả khi thanh công cụ xuống dòng trên màn hình hẹp
+new ResizeObserver(() => document.documentElement.style.setProperty('--top', ($('bar').offsetHeight + 24) + 'px')).observe($('bar'));
+$('themeBtn').addEventListener('click', () => applyTheme(theme === 'light' ? 'dark' : 'light'));
+addEventListener('keydown', (e) => {
+  if ((e.key === 't' || e.key === 'T') && !e.target.matches('input, textarea, select') && !e.ctrlKey && !e.metaKey && !e.altKey) applyTheme(theme === 'light' ? 'dark' : 'light');
+});
+// Thu gọn từng mục: bấm vào tiêu đề (h2). Dùng cho bảng Điều khiển, Chỉ số, bảng chi tiết module và bảng giới thiệu.
+// id phải ổn định để trạng thái đóng/mở được nhớ lại (lưu trong VIEW.closed).
+function collapsible(h, id) {
+  if (h.classList.contains('sec')) return;
+  const body = [];
+  for (let n = h.nextElementSibling; n && n.tagName !== 'H2'; n = n.nextElementSibling) body.push(n);
+  h.classList.add('sec'); h.tabIndex = 0; h.setAttribute('role', 'button'); h.dataset.sec = id;
+  const set = (closed) => { h.classList.toggle('closed', closed); h.setAttribute('aria-expanded', String(!closed)); body.forEach((n) => n.classList.toggle('sec-hidden', closed)); };
+  h.setClosed = (closed) => { set(closed); VIEW.closed = VIEW.closed.filter((x) => x !== id); if (closed) VIEW.closed.push(id); saveView(); };
+  const flip = () => h.setClosed(!h.classList.contains('closed'));
+  h.addEventListener('click', flip);
+  h.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); flip(); } });
+  set(VIEW.closed.includes(id));
+}
+document.querySelectorAll('#controls h2, #stats h2').forEach((h, i) => collapsible(h, 's' + i));
+// Bảng chi tiết: các mục cố định (Context, Review) gắn một lần; các mục nội dung gắn lại mỗi lần mở module (xem showInfo).
+// Trạng thái đóng/mở dùng chung cho mọi module: thu gọn "Use case" ở một module thì module khác cũng thu gọn.
+document.querySelectorAll('#detail section > h2[data-sec]').forEach((h) => collapsible(h, h.dataset.sec));
+function detailSections() { document.querySelectorAll('#dBody h2[data-sec]').forEach((h) => collapsible(h, h.dataset.sec)); }
+$('dFold').addEventListener('click', () => {
+  const hs = [...document.querySelectorAll('#detail h2.sec')], close = hs.some((h) => !h.classList.contains('closed'));
+  hs.forEach((h) => h.setClosed(close)); foldLabel();
+});
+function foldLabel() { $('dFold').textContent = [...document.querySelectorAll('#detail h2.sec')].some((h) => !h.classList.contains('closed')) ? 'Thu gọn tất cả' : 'Mở tất cả'; }
+$('detail').addEventListener('click', (e) => { if (e.target.closest('h2.sec')) foldLabel(); });
+document.querySelectorAll('#introText section > h2').forEach((h) => collapsible(h, 'i:' + h.parentElement.id));
+
+
+
+// Kéo mép trái bảng chi tiết để đổi chiều rộng (ô review rộng theo). Bấm đúp: về mặc định. Phím ← →: mỗi lần 24px.
+const DW_DEFAULT = 410, dwMax = () => Math.max(320, Math.min(1100, innerWidth - 340));
+function setDetailWidth(w, save = true) {
+  w = Math.round(Math.max(320, Math.min(dwMax(), w)));
+  document.documentElement.style.setProperty('--dw', w + 'px'); $('dGrip').setAttribute('aria-valuenow', w);
+  if (save) { VIEW.detailW = w; saveView(); }
+}
+if (Number.isFinite(VIEW.detailW)) setDetailWidth(VIEW.detailW, false);
+$('dGrip').addEventListener('pointerdown', (e) => {
+  e.preventDefault(); $('dGrip').setPointerCapture(e.pointerId); $('dGrip').classList.add('drag'); document.body.classList.add('resizing');
+  const move = (ev) => setDetailWidth(innerWidth - ev.clientX - 12 - 5, false);
+  const up = () => { $('dGrip').removeEventListener('pointermove', move); $('dGrip').classList.remove('drag'); document.body.classList.remove('resizing'); setDetailWidth($('detail').offsetWidth); };
+  $('dGrip').addEventListener('pointermove', move); $('dGrip').addEventListener('pointerup', up, { once: true }); $('dGrip').addEventListener('pointercancel', up, { once: true });
+});
+$('dGrip').addEventListener('dblclick', () => setDetailWidth(DW_DEFAULT));
+$('dGrip').addEventListener('keydown', (e) => {
+  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+  e.preventDefault(); e.stopPropagation(); setDetailWidth($('detail').offsetWidth + (e.key === 'ArrowLeft' ? 24 : -24));
+});
+addEventListener('resize', () => { if ($('detail').offsetWidth > dwMax()) setDetailWidth(dwMax(), false); });
+// ── kit/js/9-intro.js ──
+/* ======================================================================
+   3d. GIỚI THIỆU DỰ ÁN — mở bằng nút trên thanh công cụ hoặc phím I
+   ====================================================================== */
+const intro = $('intro'), introText = $('introText');
+// Các mục được ghép từ modules/*/intro/*.html theo thứ tự tên file; số thứ tự được đánh tự động ở đây.
+introText.querySelectorAll('section:not(.review)').forEach((sec, n) => {
+  const h = sec.querySelector('h2'); h.textContent = `${n + 1}. ${h.textContent}`;
+  const a = document.createElement('a'); a.href = '#' + sec.id; a.textContent = sec.querySelector('h2').textContent;
+  a.addEventListener('click', (e) => { e.preventDefault(); sec.scrollIntoView({ block: 'start' }); });
+  $('introToc').append(a);
+});
+introText.addEventListener('scroll', () => {
+  let cur = null;
+  introText.querySelectorAll('section:not(.review)').forEach((sec) => { if (sec.offsetTop - introText.scrollTop < 140) cur = sec.id; });
+  $('introToc').querySelectorAll('a').forEach((a) => a.classList.toggle('on', a.getAttribute('href') === '#' + cur));
+});
+function openIntro() { intro.classList.add('open'); intro.focus(); introText.dispatchEvent(new Event('scroll')); }
+function closeIntro() { intro.classList.remove('open'); }
+$('openIntro').addEventListener('click', openIntro);
+$('closeIntro').addEventListener('click', closeIntro);
+intro.addEventListener('mousedown', (e) => { if (e.target === intro) closeIntro(); });
+introText.querySelectorAll('[data-goto]').forEach((b) => b.addEventListener('click', () => { closeIntro(); if (!VIEW.labels) toggleView('labels'); showInfo(b.dataset.goto); }));
+addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeIntro();
+  else if ((e.key === 'i' || e.key === 'I') && !e.target.matches('input, textarea, select') && !e.ctrlKey && !e.metaKey) (intro.classList.contains('open') ? closeIntro : openIntro)();
+});
+
+// ── kit/js/10-loop.js ──
+/* ======================================================================
+   4. VÒNG LẶP
+   ====================================================================== */
+let last = performance.now(), carry = 0, uiTimer = 0;
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (VIEW.running) {
+    step(dt);
+    carry += spawnRate() * dt;
+    while (carry >= 1) { spawnRequest(); carry -= 1; }
+    moveParticles(dt); paintLanes();
+  }
+  if ((uiTimer += dt) > 0.25) { hud(); story(); if (openKey && $('dLive')) $('dLive').textContent = INFO[openKey].live(S.r); uiTimer = 0; }
+  orbit.update(); renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+apply(SCENARIOS[0] && SCENARIOS[0].key); step(0.016); hud(); story(); viewReady = true; if (openKey) { detailSections(); foldLabel(); } applyView(); applyTheme(VIEW.theme || 'dark');
+try { if (!localStorage.getItem(`sim3d-intro-${SYS.key}`)) { openIntro(); localStorage.setItem(`sim3d-intro-${SYS.key}`, '1'); } } catch { /* bỏ qua */ }
+window.__sim = { SYS, P, S, apply, showInfo, INFO, VIEW };          // tiện kiểm tra trong console
+requestAnimationFrame(frame);
+// ── kit/js/11-cloud.js ──
+/* ======================================================================
+   SỬA TRỰC TIẾP BẰNG CLAUDE (lõi) — chỉ hoạt động khi trang được mở trong Claude (artifact).
+   Mở file HTML trên máy thì window.claude không tồn tại: mọi thứ ở đây tự ẩn, cách "Sao chép prompt" vẫn dùng được.
+
+   Ba việc:
+   1. Ghi chú review lưu vào kho dữ liệu của trang (db: reviews/<khóa>) để phiên Claude đọc được mà không cần dán.
+   2. Nút "Sửa ngay bằng Claude": gửi nội dung chữ hiện tại của module + ghi chú cho Claude, nhận đề xuất,
+      người dùng xem rồi bấm "Áp dụng". Bản đã áp dụng lưu ở db: content/<khóa> và đè lên nội dung gốc khi trang mở.
+   3. Yêu cầu vượt ngoài phần chữ (khối 3D, mô hình, thanh điều khiển, phần giới thiệu) không sửa tại trang được:
+      ghi chú vẫn nằm trong db, phiên Claude sẽ sửa file nguồn rồi xuất bản lại.
+
+   Câu trả lời của Claude và dữ liệu trong db luôn được coi là CHỮ THƯỜNG: escape toàn bộ, chỉ `…` được hiển thị thành <code>.
+   ====================================================================== */
+const TEXT_FIELDS = ['title', 'tag', 'role', 'stack'], LIST_FIELDS = ['how', 'use'];
+const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+const toPlain = (html) => String(html).replace(/<code>(.*?)<\/code>/g, '`$1`').replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+const toHtml = (plain) => esc(plain).replace(/`([^`\n]+)`/g, '<code>$1</code>');
+const snapshotOf = (key) => ({ short: SHORT[key], ...Object.fromEntries(TEXT_FIELDS.map((f) => [f, INFO[key][f]])), ...Object.fromEntries(LIST_FIELDS.map((f) => [f, [...INFO[key][f]]])), issues: INFO[key].issues.map((x) => [...x]) });
+const ORIGINAL = Object.fromEntries(ORDER.map((k) => [k, snapshotOf(k)]));      // nội dung gốc (HTML tin cậy, do build sinh ra)
+const plainOf = (key) => { const c = snapshotOf(key), p = (v) => toPlain(v); return { short: p(c.short), title: p(c.title), tag: p(c.tag), role: p(c.role), how: c.how.map(p), use: c.use.map(p), issues: c.issues.map((x) => ({ name: p(x[0]), cause: p(x[1]), fix: p(x[2]) })), stack: p(c.stack) }; };
+
+const canon = (c) => JSON.stringify(['short', 'title', 'tag', 'role', 'how', 'use', 'issues', 'stack'].map((f) => c[f]));
+// Kiểm tra hình dạng dữ liệu (từ Claude hoặc từ db) trước khi dùng. Trả về bản sạch hoặc null.
+function cleanContent(v) {
+  const str = (x, max) => typeof x === 'string' && x.trim() && x.length <= max ? x.trim() : null;
+  if (!v || typeof v !== 'object') return null;
+  const out = { short: str(v.short, 40), title: str(v.title, 120), tag: str(v.tag, 120), role: str(v.role, 1500), stack: str(v.stack, 800) };
+  for (const f of LIST_FIELDS) out[f] = Array.isArray(v[f]) && v[f].length && v[f].length <= 12 && v[f].every((x) => str(x, 600)) ? v[f].map((x) => x.trim()) : null;
+  out.issues = Array.isArray(v.issues) && v.issues.length && v.issues.length <= 12 && v.issues.every((x) => x && str(x.name, 120) && str(x.cause, 600) && str(x.fix, 800)) ? v.issues.map((x) => ({ name: x.name.trim(), cause: x.cause.trim(), fix: x.fix.trim() })) : null;
+  return Object.values(out).every((x) => x !== null) ? out : null;
+}
+function applyContent(key, c) {      // c: bản chữ thường đã qua cleanContent, hoặc null để trả về nội dung gốc
+  const src = c ? { short: esc(c.short), title: c.title, tag: c.tag, role: toHtml(c.role), stack: toHtml(c.stack), how: c.how.map(toHtml), use: c.use.map(toHtml), issues: c.issues.map((x) => [esc(x.name), toHtml(x.cause), toHtml(x.fix)]) } : ORIGINAL[key];
+  SHORT[key] = c ? c.short : ORIGINAL[key].short;       // SHORT, title, tag được gán bằng textContent nên giữ chữ thường
+  Object.assign(INFO[key], { title: src.title, tag: src.tag, role: src.role, stack: src.stack, how: src.how, use: src.use, issues: src.issues });
+  const chip = document.querySelector(`#chips button[data-key="${key}"]`); if (chip) chip.textContent = SHORT[key];
+  if (openKey === key) { const top = $('detail').scrollTop; showInfo(key); $('detail').scrollTop = top; }
+}
+
+const CLOUD = { db: null, sample: null, edited: new Set(), timers: {}, busy: {}, ctl: null, proposal: null };
+const cloudNote = (el, text) => { el.textContent = text; el.hidden = !text; };
+
+// ---- 1. Ghi chú review ↔ db
+function cloudSaveReview(key) {
+  if (!CLOUD.db) return;
+  clearTimeout(CLOUD.timers[key]);
+  CLOUD.timers[key] = setTimeout(async () => {
+    CLOUD.timers[key] = null;
+    if (CLOUD.busy[key]) { cloudSaveReview(key); return; }           // mỗi lúc chỉ một lượt ghi cho một tài liệu
+    CLOUD.busy[key] = true;
+    try {
+      const ref = CLOUD.db.doc('reviews/' + key);
+      if (REVIEWS[key]) await ref.set({ key, module: reviewTitle(key), dir: reviewDir(key), text: REVIEWS[key], status: 'open', updatedAt: new Date().toISOString() });
+      else await ref.delete();
+      if ((openKey === key || key === 'overview') && REVIEWS[key] && !CLOUD.ctl && !CLOUD.proposal) cloudNote(key === 'overview' ? $('rvOvCloud') : $('rvCloud'), 'Ghi chú đã lưu vào trang. Phiên Claude đọc được, không cần dán.');
+    } catch (e) {
+      if (openKey === key) cloudNote($('rvCloud'), e && e.code === 'quota_exceeded' ? 'Kho dữ liệu của trang đã đầy; ghi chú chỉ lưu trong trình duyệt này.' : 'Chưa lưu được ghi chú vào trang; ghi chú vẫn nằm trong trình duyệt này.');
+    } finally { CLOUD.busy[key] = false; }
+  }, 900);
+}
+
+// ---- 2. Sửa ngay bằng Claude
+function fixPrompt(key) {
+  return `Bạn đang sửa NỘI DUNG CHỮ của một module trong trang mô phỏng 3D "${SYS.title}" (${SYS.subject}). Người dùng đã review module này và ghi yêu cầu sửa.
+
+Quy tắc bắt buộc:
+- Viết bằng tiếng Việt, ngắn gọn, đúng kỹ thuật.
+- Đây là THIẾT KẾ ĐỀ XUẤT cho một dự án nội bộ của Blocky (nền tảng chatbot doanh nghiệp nhiều tenant): log của các dịch vụ đi qua Alloy, rẽ sang Kafka, worker Go chuẩn hóa và phát hiện tấn công, dùng Redis, Elasticsearch, PostgreSQL, xem trên Grafana; chạy trên Kubernetes. Chưa triển khai. Không viết như thể đang chạy production hay đã đo được. Con số là giả định. Không bịa benchmark, sự cố thật, tên miền nội bộ.
+- Mọi event, bộ đếm và alert gắn tenant; không lưu user_email.
+- Chỉ sửa những gì yêu cầu nói tới; giữ nguyên phần còn lại, kể cả thứ tự.
+- Chữ thường, không HTML, không Markdown. Riêng tên kỹ thuật (topic, lệnh, trường) có thể đặt giữa hai dấu \` để hiện dạng mã.
+- Bạn chỉ sửa được các trường chữ bên dưới. Nếu yêu cầu đòi sửa thứ khác (khối 3D, màu, vị trí, mô hình tính toán, thanh điều khiển, số liệu, phần giới thiệu dự án), hoặc yêu cầu không rõ, hãy trả về {"cannot": "lý do ngắn gọn bằng tiếng Việt"}.
+
+Module: ${reviewTitle(key)} (khóa: ${key})
+
+Nội dung hiện tại (JSON):
+${JSON.stringify(plainOf(key), null, 1)}
+
+Yêu cầu review của người dùng:
+${REVIEWS[key].trim()}
+
+Trả về DUY NHẤT một đối tượng JSON, không kèm lời giải thích, theo đúng dạng:
+{"summary": "một câu nói đã đổi gì", "content": {"short": "tên ngắn trên nút, tối đa 30 ký tự", "title": "…", "tag": "…", "role": "…", "how": ["…"], "use": ["…"], "issues": [{"name": "…", "cause": "…", "fix": "…"}], "stack": "…"}}
+hoặc {"cannot": "…"}.`;
+}
+function showProposal(key, summary, c) {
+  const cur = plainOf(key), same = (a, b) => JSON.stringify(a) === JSON.stringify(b), parts = [];
+  const names = { short: 'Tên ngắn', title: 'Tiêu đề', tag: 'Nhãn', role: 'Vai trò', how: 'Hoạt động thế nào', use: 'Use case hay gặp', issues: 'Vấn đề và cách giải quyết', stack: 'Công nghệ và triển khai' };
+  for (const f of Object.keys(names)) {
+    if (same(cur[f], c[f])) continue;
+    const body = f === 'issues' ? '<ul>' + c.issues.map((x) => `<li><b>${esc(x.name)}</b> — ${toHtml(x.cause)} <em>Cách xử lý:</em> ${toHtml(x.fix)}</li>`).join('') + '</ul>'
+      : Array.isArray(c[f]) ? '<ul>' + c[f].map((x) => `<li>${toHtml(x)}</li>`).join('') + '</ul>' : `<p>${toHtml(c[f])}</p>`;
+    parts.push(`<h4>${names[f]}</h4>${body}`);
+  }
+  if (!parts.length) { cloudNote($('rvCloud'), 'Claude không đổi gì so với nội dung hiện tại. Hãy ghi yêu cầu cụ thể hơn.'); return; }
+  CLOUD.proposal = { key, content: c };
+  $('rvPropNote').textContent = (summary ? summary + ' ' : '') + 'Dưới đây là các mục thay đổi; mục không liệt kê được giữ nguyên.';
+  $('rvPropBody').innerHTML = parts.join('');
+  $('rvProposal').hidden = false; $('rvProposal').scrollIntoView({ block: 'nearest' });
+}
+function hideProposal() { CLOUD.proposal = null; $('rvProposal').hidden = true; $('rvPropBody').innerHTML = ''; }
+const SAMPLE_COPY = {
+  not_granted: 'Bạn chưa cho phép trang này dùng Claude, nên không sửa trực tiếp được.', sampling_disabled: 'Tài khoản này không dùng được Claude trong trang.',
+  rate_limited: 'Đang bị giới hạn lượt gọi. Thử lại sau ít phút.', session_expired: 'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.',
+  refused: 'Claude từ chối yêu cầu này. Hãy viết lại ghi chú.', invalid_json: 'Claude trả lời sai định dạng. Bấm lại để thử lần nữa.', prompt_too_large: 'Ghi chú quá dài. Hãy rút gọn.',
+};
+async function fixNow() {
+  const key = openKey; if (!key || !REVIEWS[key] || !CLOUD.sample) return;
+  hideProposal(); CLOUD.ctl = new AbortController();
+  $('rvFix').disabled = true; $('rvStop').hidden = false; cloudNote($('rvCloud'), 'Claude đang đọc ghi chú và soạn lại nội dung…');
+  try {
+    const res = await CLOUD.sample.json(fixPrompt(key), { signal: CLOUD.ctl.signal, cache: false, onText: ({ text }) => cloudNote($('rvCloud'), `Claude đang soạn… (${text.length} ký tự)`) });
+    if (openKey !== key) return;      // người dùng đã chuyển sang module khác
+    if (res && typeof res.cannot === 'string') { cloudNote($('rvCloud'), `Không sửa tại trang được: ${res.cannot} Ghi chú vẫn được lưu; trong cuộc trò chuyện với Claude chỉ cần nhắn “xử lý review” để sửa vào file nguồn.`); return; }
+    const c = cleanContent(res && res.content);
+    if (!c) { cloudNote($('rvCloud'), 'Đề xuất của Claude thiếu trường hoặc quá dài nên không dùng được. Bấm lại để thử lần nữa.'); return; }
+    cloudNote($('rvCloud'), ''); showProposal(key, typeof res.summary === 'string' ? res.summary.slice(0, 300) : '', c);
+  } catch (e) {
+    const code = e && e.code;
+    if (code === 'cancelled') cloudNote($('rvCloud'), 'Đã dừng.');
+    else cloudNote($('rvCloud'), SAMPLE_COPY[code] || 'Không gọi được Claude lúc này. Thử lại sau.');
+    if (['not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled', 'capability_removed'].includes(code)) { CLOUD.sample = null; $('rvFix').hidden = true; }
+  } finally { $('rvFix').disabled = false; $('rvStop').hidden = true; CLOUD.ctl = null; }
+}
+async function applyProposal() {
+  const p = CLOUD.proposal; if (!p) return;
+  $('rvApply').disabled = true;
+  try {
+    if (CLOUD.db) await CLOUD.db.doc('content/' + p.key).set({ ...p.content, key: p.key, dir: reviewDir(p.key), request: (REVIEWS[p.key] || '').slice(0, 4000), updatedAt: new Date().toISOString() });
+    CLOUD.edited.add(p.key); applyContent(p.key, p.content); hideProposal();
+    saveReview(p.key, ''); loadReview(p.key); cloudExtras(p.key);
+    cloudNote($('rvCloud'), CLOUD.db ? 'Đã áp dụng và lưu vào trang. File nguồn trên máy chưa đổi; nhắn Claude “đồng bộ nội dung về file nguồn” khi cần.' : 'Đã áp dụng cho lần mở này (không lưu được vào trang).');
+  } catch { cloudNote($('rvCloud'), 'Chưa lưu được vào trang. Thử bấm “Áp dụng” lại.'); }
+  finally { $('rvApply').disabled = false; }
+}
+async function restoreOriginal() {
+  const key = openKey; if (!key) return;
+  $('rvRestore').disabled = true;
+  try { if (CLOUD.db) await CLOUD.db.doc('content/' + key).delete(); CLOUD.edited.delete(key); applyContent(key, null); cloudExtras(key); cloudNote($('rvCloud'), 'Đã trả về nội dung gốc của module.'); }
+  catch { cloudNote($('rvCloud'), 'Chưa khôi phục được. Thử lại.'); }
+  finally { $('rvRestore').disabled = false; }
+}
+// Trạng thái các nút phụ thuộc module đang mở; showInfo() gọi lại qua loadReview → ở đây bắt bằng sự kiện bấm chip/khối.
+function cloudExtras(key) {
+  $('rvFix').hidden = !CLOUD.sample; $('rvFix').disabled = !REVIEWS[key] || !!CLOUD.ctl;
+  $('rvRestore').hidden = !CLOUD.edited.has(key);
+}
+const loadReviewBase = loadReview;
+loadReview = function (key) { loadReviewBase(key); if (CLOUD.proposal && CLOUD.proposal.key !== key) hideProposal(); if (CLOUD.ctl) CLOUD.ctl.abort(); cloudNote($('rvCloud'), ''); cloudExtras(key); };
+$('rvText').addEventListener('input', () => { if (openKey) cloudExtras(openKey); });
+$('rvFix').addEventListener('click', fixNow);
+$('rvStop').addEventListener('click', () => CLOUD.ctl && CLOUD.ctl.abort());
+$('rvApply').addEventListener('click', applyProposal);
+$('rvDiscard').addEventListener('click', () => { hideProposal(); cloudNote($('rvCloud'), 'Đã bỏ đề xuất. Ghi chú vẫn còn.'); });
+$('rvRestore').addEventListener('click', restoreOriginal);
+
+// ---- Khởi động: chỉ khi trang chạy trong Claude
+(async () => {
+  if (!window.claude || typeof window.claude.use !== 'function') return;
+  const [db, sample] = await Promise.all([window.claude.use('db').catch(() => null), window.claude.use('sample').catch(() => null)]);
+  CLOUD.db = db; CLOUD.sample = sample;
+  if (openKey) cloudExtras(openKey);
+  if (sample || db) cloudNote($('rvOvCloud'), db ? 'Ghi chú ở đây được lưu vào trang. Phần giới thiệu không sửa tại trang được: trong cuộc trò chuyện với Claude chỉ cần nhắn “xử lý review”.' : '');
+  if (!db) return;
+  let first = true;
+  db.collection('reviews').onSnapshot((snap) => {
+    const remote = {};
+    for (const d of snap.docs) { const v = d.data(); if (v && typeof v.text === 'string' && (d.id === 'overview' || ORDER.includes(d.id))) remote[d.id] = v.text.slice(0, 8000); }
+    const editing = document.activeElement === $('rvText') ? openKey : document.activeElement === $('rvOvText') ? 'overview' : null;
+    if (first && !snap.metadata.fromCache) { first = false; for (const k of Object.keys(REVIEWS)) if (!(k in remote)) cloudSaveReview(k); }      // ghi chú cũ trong trình duyệt được đưa lên trang
+    else if (!first) for (const k of Object.keys(REVIEWS)) if (!(k in remote) && k !== editing && !CLOUD.timers[k]) delete REVIEWS[k];      // phiên Claude đã xử lý và xóa ghi chú
+    for (const [k, text] of Object.entries(remote)) if (k !== editing) REVIEWS[k] = text;
+    try { localStorage.setItem(REVIEW_KEY, JSON.stringify(REVIEWS)); } catch { /* bỏ qua */ }
+    markReviews();
+    if (openKey && openKey !== editing) { $('rvText').value = REVIEWS[openKey] || ''; $('rvCopy').disabled = !REVIEWS[openKey]; cloudExtras(openKey); }
+    if (editing !== 'overview') { $('rvOvText').value = REVIEWS.overview || ''; $('rvOvCopy').disabled = !REVIEWS.overview; }
+  }, () => { /* mất kết nối với kho dữ liệu: ghi chú vẫn nằm trong trình duyệt */ });
+  db.collection('content').onSnapshot((snap) => {
+    const seen = new Set();
+    for (const d of snap.docs) {
+      if (!ORDER.includes(d.id)) continue;
+      const c = cleanContent(d.data()); if (!c) continue;
+      seen.add(d.id);
+      if (canon(plainOf(d.id)) !== canon(c)) applyContent(d.id, c);
+    }
+    for (const k of [...CLOUD.edited]) if (!seen.has(k) && !snap.metadata.fromCache) applyContent(k, null);
+    if (!snap.metadata.fromCache || seen.size) CLOUD.edited = seen;
+    if (openKey) cloudExtras(openKey);
+  }, () => { /* không đọc được: trang hiện nội dung gốc */ });
+})();
+</script>
+</body>
+</html>

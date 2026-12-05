@@ -1,0 +1,2 @@
+HUDS.push((r) => { $('mCalls').textContent = fmt(r.calls); $('mDeps').textContent = P.depsUp ? 'bình thường' : 'không trả lời'; cls($('mDeps'), P.depsUp ? '' : 'bad'); });
+STORIES.push((r) => !P.depsUp ? [{ level: 'main', html: '<p><b class="bad">Phụ thuộc không trả lời.</b> Service này cần service khác để hoàn tất công việc, nên khi phụ thuộc im lặng thì nó trả lỗi 502 hoặc 503 kèm mã, chứ không quay về đường cũ. Kiểm URL trong cấu hình đã triển khai và hạn thời gian của lời gọi.</p>' }] : []);

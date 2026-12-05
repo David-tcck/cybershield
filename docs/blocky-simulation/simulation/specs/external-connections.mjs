@@ -1,0 +1,55 @@
+import { serviceSpec } from './_service-kit.mjs';
+
+export default serviceSpec({
+  key: 'external-connections', name: 'external-connections', port: 4084, deploy: 'botticelli-external-connections',
+  group: 'Quản trị và tuân thủ',
+  title: 'external-connections: giữ quyền truy cập hệ thống bên ngoài còn dùng được',
+  subject: 'bối cảnh quyết một tổ chức có đang giữ quyền truy cập dùng được vào một hệ thống bên ngoài không',
+  stackLine: 'Hono, Postgres, NATS, bounded context',
+  lead: 'Bên trong <b>external-connections</b>. Nó sở hữu đúng một quyết định: tổ chức này có đang giữ một quyền truy cập dùng được vào hệ thống bên ngoài kia không, và được làm gì để giữ cho nó dùng được. Thay phần xác thực và vòng đời token của Nango. <b>Mọi con số là giả định, chưa đo.</b>',
+  introSub: 'Mô phỏng nội bộ · service đang chạy · Hono trên Bun, PostgreSQL, NATS, kiến trúc bounded context đóng',
+  rps: 55, rpsMax: 6000, pods: 2, perPod: 70, dbPool: 12, qPerWork: 2.4, evtPerWork: 1.3, callPerWork: 0.9,
+  pipeline: ['caller', 'http', 'auth', 'app', 'store', 'bus', 'out', 'obs'],
+  routes: [],
+  tables: [],
+  pub: ['ai.blockbrain.external-connections.connection-authorized.v1', 'ai.blockbrain.external-connections.connection-enabled.v1', 'ai.blockbrain.external-connections.connection-disabled.v1', 'ai.blockbrain.external-connections.connection-revoked.v1', 'ai.blockbrain.external-connections.connection-needs-reauth.v1', 'ai.blockbrain.external-connections.consenter-removed.v1', 'ai.blockbrain.external-connections.registration-client-repointed.v1'],
+  sub: ['ai.blockbrain.events.published-digest.v1'],
+  calls: ['nhà cung cấp OAuth bên ngoài', 'data-keys'],
+  callers: [
+    '<b>integrations</b>: hỏi một kết nối còn dùng được không trước khi gọi ra ngoài.',
+    '<b>mastra-operators</b>: công cụ của agent cần một quyền truy cập còn hạn.',
+    '<b>audit và disclosure</b>: nghe sự kiện kết nối để ghi sổ và xét chính sách.',
+  ],
+  appRole: 'Bối cảnh này sở hữu một quyết định duy nhất: tổ chức này có đang giữ một quyền truy cập dùng được vào hệ thống bên ngoài kia không, và được làm gì để giữ cho nó dùng được. Nó thay phần xác thực và vòng đời token mà trước đây Nango lo, theo PDEV-9051 trong epic PDEV-8087.',
+  appSub: 'quyền truy cập và vòng đời token',
+  appHow: [
+    'Giữ trạng thái của từng kết nối: đã cấp quyền, đang bật, đã tắt, đã thu hồi, cần cấp quyền lại.',
+    'Làm mới token trước khi hết hạn, và công bố sự kiện khi cần người cấp quyền lại.',
+    'Theo dõi ai là người đã đồng ý, và công bố sự kiện khi người đó rời tổ chức.',
+    'Cho phép trỏ lại đăng ký client sang một ứng dụng OAuth khác mà không mất kết nối.',
+    'Theo kiến trúc bounded context đóng, hợp đồng sự kiện nằm trong contracts.',
+  ],
+  appUse: [
+    'Giữ kết nối SharePoint của một tổ chức luôn dùng được mà không phải bắt người dùng đăng nhập lại mỗi ngày.',
+    'Tắt một kết nối khi hợp đồng với nhà cung cấp kết thúc.',
+    'Phát hiện người đã đồng ý rời công ty, và xin đồng ý lại từ người khác.',
+  ],
+  appIssues: [
+    ['Người đồng ý rời tổ chức', 'Quyền truy cập gắn với một người, người đó nghỉ thì quyền thành mồ côi.', 'Công bố sự kiện consenter-removed và yêu cầu một người khác cấp quyền lại, đừng để kết nối chết âm thầm.'],
+    ['Token hết hạn giữa một tác vụ', 'Token của bên thứ ba có hạn riêng, không theo hạn của nền tảng.', 'Làm mới trước khi hết hạn, và nếu không làm mới được thì công bố sự kiện cần cấp quyền lại.'],
+    ['Thu hồi ở phía nhà cung cấp mà nền tảng chưa biết', 'Người quản trị bên khách hàng gỡ ứng dụng, nền tảng chỉ biết khi gọi và bị từ chối.', 'Đánh dấu kết nối cần cấp quyền lại ngay lần gọi đầu bị từ chối, và báo cho người dùng.'],
+  ],
+  appIo: {
+    in: [['Kết quả cấp quyền OAuth', 'Sau khi người dùng đồng ý'], ['Yêu cầu kiểm kết nối', 'Trước khi gọi ra hệ thống bên ngoài']],
+    out: [['Trạng thái kết nối', 'Dùng được hay cần cấp quyền lại'], ['Sự kiện vòng đời kết nối', 'Cho integrations, audit và disclosure']],
+    examples: [
+      { title: 'Kiểm một kết nối trước khi gọi ra ngoài', in: 'GET /connections/con_7d31/state\nX-Tenant: tnt_7a3c', out: '{ "state": "needs_reauth", "since": "2026-12-04T22:10:00Z", "reason": "refresh_token_rejected" }' },
+    ],
+  },
+  introOverview: '<b>external-connections</b> giữ quyền truy cập và thông tin đăng nhập cho hệ thống bên ngoài. Nó sở hữu đúng một quyết định: tổ chức này có đang giữ một quyền truy cập dùng được vào hệ thống kia không, và được làm gì để giữ cho nó dùng được. Nó thay phạm vi xác thực và vòng đời token của Nango.',
+  introProblem: 'OAuth không phải việc làm một lần. Token hết hạn, người đồng ý nghỉ việc, quản trị bên kia gỡ ứng dụng. Nếu mỗi nơi tự lo thì trạng thái kết nối sẽ lệch nhau, và người dùng chỉ biết khi agent báo lỗi giữa câu trả lời.',
+  introNotThis: 'nó không quyết dữ liệu nào được rời nền tảng (disclosure làm việc đó) và không giữ danh mục công cụ (integrations làm việc đó).',
+  introArch: 'Hono trên Bun theo kiến trúc bounded context đóng, cổng 4084. Phần lớn giao tiếp ra ngoài bối cảnh đi bằng sự kiện trên NATS, và hợp đồng sự kiện nằm trong <code>src/contracts/events/</code>.',
+  introScale: 'Việc tốn nhất không phải trả lời truy vấn mà là làm mới token đúng lúc cho rất nhiều kết nối. Đó là công việc nền theo lịch, nên nó cần chịu được việc chạy lại và chịu được nhà cung cấp bên ngoài chậm.',
+  introStatus: 'Service đang chạy theo kiến trúc bounded context mới nhất, và đang nhận dần phạm vi xác thực từ Nango theo PDEV-9051 trong epic PDEV-8087.',
+});

@@ -1,0 +1,5 @@
+        <section id="sec-scale">
+          <h2>Nút thắt và chịu lỗi</h2>
+          <p>Đây là một trong những service bị đọc nhiều nhất, vì mỗi lượt agent đều cần guardrail và thiết lập mô hình. Cách đúng là nhớ tạm ở phía gọi chứ không phải mở rộng vô hạn ở đây. Rủi ro nghiêm trọng hơn là việc cấp database lúc chạy: nhầm một migration là mất dữ liệu khách hàng.</p>
+          <p class="muted">Nguyên tắc chung của repo: mọi lời chờ một phụ thuộc bên ngoài phải có hạn thời gian và khởi động ở trạng thái suy giảm, không bao giờ treo vô hạn. Quy tắc này sinh ra sau một sự cố thật, khi thiếu một khóa cấu hình làm client cờ tính năng không bao giờ đồng bộ xong và mọi request treo.</p>
+        </section>

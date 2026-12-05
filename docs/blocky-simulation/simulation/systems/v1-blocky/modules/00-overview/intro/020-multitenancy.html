@@ -1,0 +1,18 @@
+        <section id="i-multitenancy"><h2>Một cụm phục vụ rất nhiều tenant, không phải một</h2>
+          <p>Đây là điều dễ hiểu nhầm nhất, và nó đổi hẳn cách đọc toàn bộ sơ đồ. Ranh giới của một cụm là <b>môi trường và chủ quyền dữ liệu</b>, không phải khách hàng.</p>
+          <p>Bên trong một cụm: <b>tính toán dùng chung, dữ liệu tách riêng.</b></p>
+          <table>
+            <thead><tr><th>Tầng</th><th>Cách tách tenant</th><th>Mạnh hay yếu</th></tr></thead>
+            <tbody>
+              <tr><td>Pod blocky</td><td><b>Không tách.</b> Mọi tenant dùng chung cùng tập pod và cùng hàng chờ.</td><td>Không có hàng rào nào</td></tr>
+              <tr><td>MongoDB</td><td>Mỗi tenant một <b>database</b> riêng trong cùng một cụm Mongo.</td><td>Mạnh: nhầm database thì không có dữ liệu để đọc</td></tr>
+              <tr><td>PostgreSQL</td><td>Mỗi tenant một <b>schema</b>, chung một database. Chọn schema bằng <code>SET LOCAL search_path</code> ở đầu mỗi giao dịch.</td><td>Yếu hơn: phụ thuộc kỷ luật mã, không có Row Level Security</td></tr>
+              <tr><td>Log</td><td>Mỗi dòng log tự động mang nhãn tenant.</td><td>Đủ để tra cứu</td></tr>
+            </tbody>
+          </table>
+          <p>Hai hệ quả đáng chú ý, và mô phỏng dựng ra đúng để thấy chúng:</p>
+          <ul>
+            <li><b>Hàng xóm ồn ào.</b> Một tenant nặng tải làm chậm mọi tenant khác, vì họ dùng chung pod. Hạ tầng không ngăn được. Lớp duy nhất trên đường đi phân biệt được tenant trước khi chạm vào pod là <button data-goto="tyk">quota ở Tyk</button>.</li>
+            <li><b>Cách ly Postgres là quy ước, không phải hàng rào.</b> Chính mã nguồn cảnh báo rằng lệnh đặt schema không có tác dụng ở chế độ autocommit. Sai một đường code là đọc nhầm dữ liệu của công ty khác. <button data-goto="postgres">Xem chi tiết</button></li>
+          </ul>
+        </section>

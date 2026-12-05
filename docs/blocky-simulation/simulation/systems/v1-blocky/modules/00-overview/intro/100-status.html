@@ -1,0 +1,16 @@
+        <section id="i-status"><h2>Hiện trạng: blocky đang được rút ruột</h2>
+          <p>blocky là monolith v1 và đã được đánh dấu deprecated. Logic đang chuyển dần sang các service riêng theo từng domain. Phần lớn domain ở trạng thái <b>chạy song song</b>: cả blocky lẫn service mới cùng tồn tại, thường sau một cờ tính năng, và chỉ một phần lưu lượng đã cắt sang.</p>
+          <table>
+            <thead><tr><th>Domain</th><th>Service tiếp quản</th><th>Trạng thái</th></tr></thead>
+            <tbody>
+              <tr><td>Hồ sơ tenant</td><td><code>tenants</code></td><td>Một phần</td></tr>
+              <tr><td>Nhóm, vai trò, quyền</td><td><code>access</code></td><td>Một phần</td></tr>
+              <tr><td>Chat và hội thoại</td><td><code>mastra-operators</code></td><td>Một phần, hai thế hệ luồng cũ vẫn sống</td></tr>
+              <tr><td>Nạp tài liệu và knowledge graph</td><td><code>knowledge-service</code></td><td>Một phần, phần tìm kiếm cố ý giữ lại ở blocky</td></tr>
+              <tr><td>Phục vụ file và ảnh</td><td><code>media-server</code></td><td>Một phần, auth khóa API vẫn gọi ngược về blocky</td></tr>
+              <tr><td>Xác thực bằng khóa <code>sk-</code></td><td>chưa có</td><td>Chưa di cư</td></tr>
+              <tr><td>Thanh toán, thông báo, sinh ảnh, giọng nói</td><td>chưa có</td><td>Chưa di cư</td></tr>
+            </tbody>
+          </table>
+          <p>Quy tắc hiện hành của repo: <b>không thêm tính năng mới vào blocky</b>, chỉ sửa lỗi nghiêm trọng. Việc mới thuộc về service riêng của domain đó.</p>
+        </section>

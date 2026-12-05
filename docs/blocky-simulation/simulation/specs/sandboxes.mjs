@@ -1,0 +1,56 @@
+import { serviceSpec } from './_service-kit.mjs';
+
+export default serviceSpec({
+  key: 'sandboxes', name: 'sandboxes', port: 4091, deploy: 'botticelli-sandboxes',
+  group: 'Lõi sản phẩm',
+  title: 'sandboxes: môi trường cách ly cho mỗi người dùng',
+  subject: 'service cấp pod gVisor theo yêu cầu, relay từng byte, và quét khi nhàn rỗi hoặc quá hạn',
+  stackLine: 'Hono, Postgres, Kubernetes, gVisor, NATS',
+  lead: 'Bên trong <b>sandboxes</b>: một pod gVisor cho mỗi người, dựng theo yêu cầu, relay từng byte, quét khi nhàn rỗi, kẹt hoặc quá hạn lưu. Bên cạnh đó là sandbox ngắn hạn cho một bước của workflow. <b>Mọi con số là giả định, chưa đo.</b>',
+  introSub: 'Mô phỏng nội bộ · service đang chạy · Hono trên Bun, PostgreSQL, Kubernetes, gVisor, NATS',
+  rps: 25, rpsMax: 4000, pods: 2, perPod: 40, dbPool: 10, qPerWork: 2.0, evtPerWork: 1.1, callPerWork: 1.0,
+  routes: ['/'],
+  tables: [],
+  pub: ['ai.blockbrain.agent-execution.sandbox-ready.v1', 'ai.blockbrain.agent-execution.sandbox-stopped.v1', 'ai.blockbrain.agent-execution.sandbox-destroyed.v1'],
+  sub: [],
+  calls: ['Kubernetes API', 'sandbox-daemon (trong pod)'],
+  callers: [
+    '<b>mastra-operators</b>: agent cần chạy mã hoặc mở một phiên làm việc có tệp.',
+    '<b>workflows</b>: một bước của workflow cần môi trường chạy ngắn hạn, chỉ dành cho máy gọi máy.',
+    '<b>frontend</b>: người dựng bot mở sandbox cá nhân của mình.',
+  ],
+  clientLib: '@botticelli/client-sandboxes',
+  appRole: 'sandboxes quyết định khi nào một người có môi trường chạy riêng, môi trường đó sống bao lâu, và khi nào nó bị thu hồi. Mỗi người một pod gVisor, dựng theo yêu cầu, và service này relay từng byte giữa người dùng với pod chứ không để ai nói thẳng với pod.',
+  appSub: 'pod gVisor theo người',
+  appHow: [
+    'Dựng một pod gVisor cho mỗi người khi có yêu cầu đầu tiên, không dựng sẵn.',
+    'Relay từng byte giữa bên gọi và pod, nên pod không lộ ra ngoài.',
+    'Quét pod khi nhàn rỗi, khi kẹt, hoặc khi quá hạn lưu.',
+    'Có loại sandbox ngắn hạn cho một bước workflow, chỉ dành cho máy gọi máy.',
+    'Công bố sự kiện khi sandbox sẵn sàng, dừng, hoặc bị hủy.',
+    'Phần này vốn nằm trong eddy, nay tách ra thành service riêng nên eddy trở thành bên gọi.',
+  ],
+  appUse: [
+    'Agent chạy một đoạn mã để tính toán rồi trả kết quả.',
+    'Người dựng bot mở một phiên làm việc có tệp và dòng lệnh.',
+    'Một bước workflow cần môi trường sạch chạy trong vài giây.',
+  ],
+  appIssues: [
+    ['Sandbox bị bỏ quên vẫn chiếm tài nguyên', 'Pod dựng theo yêu cầu nhưng người dùng rời đi mà không ai dọn.', 'Quét theo nhàn rỗi, theo kẹt và theo hạn lưu, đúng như thiết kế của service.'],
+    ['Pod dựng chậm làm người dùng chờ', 'Dựng theo yêu cầu nghĩa là lần đầu luôn tốn thời gian khởi động.', 'Báo trạng thái đang dựng cho người dùng thấy, và giữ pod sống thêm một lúc sau khi dùng xong.'],
+    ['Mã trong sandbox với ra ngoài', 'Sandbox để chạy mã không tin cậy, nên đường ra mạng là rủi ro.', 'Chạy trên gVisor, relay qua service thay vì phơi pod, và giới hạn đường ra bằng chính sách mạng.'],
+  ],
+  appIo: {
+    in: [['Yêu cầu mở sandbox', 'Kèm danh tính người dùng hoặc bối cảnh máy'], ['Dòng byte', 'Lệnh, tệp, phiên dòng lệnh']],
+    out: [['Sandbox sẵn sàng', 'Kèm mã phiên'], ['Dòng byte trả về', 'Kết quả lệnh, nội dung tệp'], ['Sự kiện vòng đời', 'Sẵn sàng, dừng, bị hủy']],
+    examples: [
+      { title: 'Mở một sandbox cho một người dùng', in: 'POST /sandboxes\n{ "ownerId": "usr_19b4", "purpose": "builder" }', out: '{ "sandboxId": "sbx_61a7", "state": "ready", "idleTimeoutSeconds": 900 }\nSUBJECT ai.blockbrain.agent-execution.sandbox-ready.v1' },
+    ],
+  },
+  introOverview: '<b>sandboxes</b> cấp môi trường chạy cách ly: một pod gVisor cho mỗi người, dựng theo yêu cầu, relay từng byte, quét khi nhàn rỗi, kẹt hoặc quá hạn. Bên cạnh đó có sandbox ngắn hạn cho một bước workflow, chỉ dành cho máy gọi máy. Phần này được nhấc ra từ bộ quản lý sandbox của eddy.',
+  introProblem: 'Agent cần chạy mã mà nó tự sinh ra. Chạy mã đó trong chính tiến trình service là không chấp nhận được. Cần một môi trường cách ly thật, dựng nhanh, và quan trọng nhất là tự biến mất khi không còn ai dùng.',
+  introNotThis: 'nó không phải ảnh chạy. Ảnh nằm ở <code>packages/sandbox-daemon</code> cho sandbox của người dùng, và <code>packages/coding-sandbox</code> cho tác vụ lập trình.',
+  introArch: 'Hono trên Bun theo kiến trúc bounded context đóng, cổng 4091. Nói chuyện với Kubernetes API để dựng và xóa pod, và relay tới daemon chạy bên trong pod.',
+  introScale: 'Thứ giới hạn ở đây là tài nguyên cụm, không phải số request. Mỗi người dùng đang hoạt động là một pod, nên trần thật nằm ở số pod cụm kham được. Vì vậy việc quét đúng lúc quan trọng hơn việc chạy nhanh.',
+  introStatus: 'Service đang chạy. Nó là nơi nhận phần quản lý sandbox trước đây nằm trong eddy, nên eddy nay là bên gọi chứ không còn tự chạy sandbox.',
+});

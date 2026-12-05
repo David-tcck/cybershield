@@ -1,0 +1,53 @@
+import { serviceSpec } from './_service-kit.mjs';
+
+export default serviceSpec({
+  key: 'frontend', name: 'frontend', port: 5173, deploy: 'botticelli-frontend',
+  group: 'Giao diện Atrio',
+  title: 'frontend: giao diện Atrio',
+  subject: 'ứng dụng React Router 7 phục vụ giao diện của nền tảng phiên bản 2',
+  stackLine: 'React Router 7, Vite, TailwindCSS',
+  lead: 'Bên trong <b>frontend</b>: giao diện của nền tảng Botticelli phiên bản 2, dựng bằng <b>React Router 7</b>, Vite và TailwindCSS, chạy trên Bun. <b>Nó không còn gọi blocky nữa.</b> <b>Mọi con số là giả định, chưa đo.</b>',
+  introSub: 'Mô phỏng nội bộ · giao diện Atrio · React Router 7, Vite, Bun',
+  rps: 70, rpsMax: 9000, pods: 3, perPod: 40, dbPool: 0, qPerWork: 0, evtPerWork: 0, callPerWork: 1.8,
+  pipeline: ['caller', 'http', 'auth', 'app', 'out', 'obs'],
+  routes: ['app/routes.ts (tuyến React Router)', 'features/auth', 'features/profile', 'features/workflows'],
+  tables: ['không có bảng, dữ liệu lấy từ các service phiên bản 2'],
+  pub: [], sub: [],
+  calls: ['Zitadel (userinfo)', 'integrations (danh bạ tổ chức)', 'workspace', 'knowledge-service', 'workflows', 'genai-hub', 'Unleash qua proxy cờ'],
+  callers: ['<b>Người dùng Atrio</b> qua trình duyệt.'],
+  clientLib: 'dùng các thư viện @botticelli/client-* để gọi service',
+  fgaObject: '', fgaRelation: '',
+  appRole: 'frontend là mặt tiền của Atrio. Điều quan trọng nhất về nó trong kiến trúc hiện nay là một điều phủ định: nó đã cắt hoàn toàn khỏi blocky. Người dùng lấy từ token và từ Zitadel userinfo, danh bạ tổ chức lấy từ integrations.',
+  appSub: 'giao diện phiên bản 2',
+  appHow: [
+    'Dựng bằng React 19 với React Router 7, trước đây tên là Remix, chạy trên Bun và Vite.',
+    'Dựng Docker nhiều tầng, tối ưu cho bản chạy thật.',
+    'Đã xóa app/lib/blocky-api-client.ts cùng use-bot và use-update-insight ở PDEV-8321.',
+    'use-user được giữ lại nhưng bỏ phần gọi blocky, nay nó đọc token.',
+    'Phần còn sót lại của blocky trong gói này chỉ là văn bản: một ví dụ trong chú thích, một câu chữ giao diện, và một chú thích nữa.',
+    'Đọc cờ tính năng bằng useFlag, với tenant và vai trò người dùng cấp từ FlagProvider ở một chỗ tập trung.',
+    'Gửi tín hiệu giao diện tới product-insights, luôn khai nền tảng là v2.',
+  ],
+  appUse: [
+    'Người dùng đăng nhập, mở không gian làm việc và chat với agent.',
+    'Người dùng dựng một quy trình trên khung vẽ workflow.',
+  ],
+  appIssues: [
+    ['Cờ tính năng lệch với backend', 'Giao diện bật tính năng còn backend đánh giá cờ ra sai là người dùng thấy lỗi ở thứ vừa được mời dùng.', 'Gửi đủ ngữ cảnh gồm tenant và vai trò ở mọi bên. Quy tắc feature-flag-parity nói rõ việc này.'],
+    ['Cách suy ra chuỗi tenant chưa gom về một chỗ', 'Ứng dụng chính và phần cung cấp cho web component đang suy ra riêng.', 'Gom về một hàm duy nhất cho phía giao diện, như quy tắc feature-flag-parity đề nghị.'],
+    ['Dấu vết blocky còn trong văn bản', 'Chú thích và câu chữ cũ dễ làm người đọc tưởng vẫn còn kết nối.', 'Đó chỉ là văn bản. Lời gọi đã bị xóa, và quy tắc atrio-v1-safety ghi rõ điều đó để không ai thêm lại.'],
+  ],
+  appIo: {
+    in: [['Thao tác người dùng', 'Qua trình duyệt'], ['Dữ liệu', 'Từ các service phiên bản 2']],
+    out: [['Trang đã dựng', 'React Router'], ['Lời gọi API', 'Qua thư viện khách']],
+    examples: [
+      { title: 'Nạp người dùng hiện tại', in: 'loader root.tsx', out: '{ "user": { "id": "usr_19b4", "name": "Người A", "org": "org_4f1" }, "source": "token + zitadel-userinfo" }' },
+    ],
+  },
+  introOverview: '<b>frontend</b> là giao diện của nền tảng Botticelli phiên bản 2, dựng bằng React Router 7, Vite và TailwindCSS, quản lý bằng Moonrepo.',
+  introProblem: 'Atrio cần một giao diện riêng, không kế thừa ràng buộc của v1. Việc khó không phải dựng giao diện mới mà là cắt được hết dây nối về blocky, vì nền tảng cũ vẫn chạy song song.',
+  introNotThis: 'nó không phải giao diện v1 (v1-frontend) và không phải nơi nhân viên đăng nhập (backoffice).',
+  introArch: 'React 19 với React Router 7 trên Bun và Vite, cổng 5173 khi phát triển. Không có cơ sở dữ liệu. Dữ liệu lấy từ các service phiên bản 2 qua thư viện khách dùng chung.',
+  introScale: 'Không có trạng thái nên mở rộng dễ. Trần thật nằm ở các service phía sau, nhất là mastra-operators trong một lượt chat.',
+  introStatus: 'Đang phát triển cùng Atrio. Việc cắt khỏi blocky đã xong ở PDEV-8321, và quy tắc long-term-goals cấm nối lại.',
+});

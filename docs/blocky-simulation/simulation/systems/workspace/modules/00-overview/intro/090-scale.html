@@ -1,0 +1,5 @@
+        <section id="sec-scale">
+          <h2>Nút thắt và chịu lỗi</h2>
+          <p>Mỗi lượt trò chuyện đều bắt đầu bằng một lượt đọc định nghĩa agent, nên đây là đường nóng. Nút thắt hay gặp là phân quyền: workspace hỏi OpenFGA cho hầu hết lời gọi, nên OpenFGA chậm là workspace chậm theo, và dưới chính sách mạng chặn mặc định thì triệu chứng là timeout 10 giây chứ không phải lỗi từ chối.</p>
+          <p class="muted">Nguyên tắc chung của repo: mọi lời chờ một phụ thuộc bên ngoài phải có hạn thời gian và khởi động ở trạng thái suy giảm, không bao giờ treo vô hạn. Quy tắc này sinh ra sau một sự cố thật, khi thiếu một khóa cấu hình làm client cờ tính năng không bao giờ đồng bộ xong và mọi request treo.</p>
+        </section>

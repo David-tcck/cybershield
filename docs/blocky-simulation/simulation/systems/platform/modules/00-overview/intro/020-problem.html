@@ -1,0 +1,10 @@
+        <section id="sec-problem">
+          <h2>Bài toán</h2>
+          <p>Một doanh nghiệp có rất nhiều tài liệu nội bộ và rất nhiều câu hỏi lặp lại. Nền tảng này cho họ dựng trợ lý trả lời dựa trên chính tài liệu của mình, có trích dẫn nguồn, và gọi được tới hệ thống nội bộ.</p>
+          <p>Ba ràng buộc định hình toàn bộ kiến trúc:</p>
+          <ul>
+          <li><b>Nhiều tenant trên một cụm.</b> Tính toán dùng chung, dữ liệu tách riêng. Một cụm phục vụ rất nhiều tổ chức, không phải một.</li>
+          <li><b>Chủ quyền dữ liệu.</b> Có cụm riêng theo vùng, ví dụ cụm STACKIT, và dữ liệu ở đó không rời khỏi đó.</li>
+          <li><b>Không được làm hỏng phiên bản 1.</b> Phiên bản 2 được dựng trong chính repo đang chạy phiên bản 1, nên mọi thay đổi đều có thể chạm tới khách hàng đang dùng.</li>
+          </ul>
+        </section>

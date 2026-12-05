@@ -1,0 +1,6 @@
+        <section id="sec-data">
+          <h2>Mô hình dữ liệu</h2>
+          <p>Nguyên tắc: <b>mỗi service sở hữu dữ liệu của mình</b>, không service nào đọc bảng của service khác. Muốn dữ liệu của nơi khác thì gọi API hoặc nghe sự kiện.</p>
+          <p>Tách theo tenant có hai dạng: <b>một database mỗi tenant</b> (phiên bản 1 dùng MongoDB kiểu này, tenants và knowledge-service cấp database lúc chạy) và <b>một schema mỗi tenant</b> trong Postgres. Vì cấp phát xảy ra lúc chạy, một migration phá hủy trỏ nhầm vào database dùng chung là mất dữ liệu khách hàng, không có đường lùi.</p>
+          <p>Migration luôn sinh bằng công cụ. Tệp nhật ký và bản chụp là sản phẩm sinh ra, sửa tay là làm lệch.</p>
+        </section>

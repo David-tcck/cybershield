@@ -1,0 +1,2 @@
+HUDS.push((r) => { $('mBad').textContent = fmt(r.badReq); cls($('mBad'), r.badReq > r.inn * 0.1 ? 'warn' : ''); });
+STORIES.push((r) => r.badReq > r.inn * 0.15 ? [{ level: 'main', html: `<p><b class="warn">Rất nhiều request bị trả 400.</b> ${fmt(r.badReq)}/giây không qua được bước kiểm dữ liệu. Thường là bên gọi dùng sai hình dạng dữ liệu, hoặc một trường vừa bị siết chặt hơn mà bên gọi chưa biết.</p>` }] : []);

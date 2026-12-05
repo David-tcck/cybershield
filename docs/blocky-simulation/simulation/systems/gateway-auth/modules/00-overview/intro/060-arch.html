@@ -1,0 +1,4 @@
+        <section id="sec-arch">
+          <h2>Kiến trúc bên trong</h2>
+          <p>Hono trên Bun, cổng 4080, dùng Redis cho bộ nhớ tạm. Phần lõi là thư viện chung <code>@botticelli/auth</code>, giữ việc ký, dựng claim và kiểm chữ ký. Service này chỉ nối thư viện đó với HTTP, Redis và access. Theo README của iam, việc đổi một thông tin đăng nhập lấy token ngắn hạn cũng là thứ ứng dụng <code>token-exchange</code> của iam sẽ nhận trong tương lai.</p>
+        </section>

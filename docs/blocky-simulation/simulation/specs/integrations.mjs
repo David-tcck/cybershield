@@ -1,0 +1,58 @@
+import { serviceSpec } from './_service-kit.mjs';
+
+export default serviceSpec({
+  key: 'integrations', name: 'integrations', port: 8787, deploy: 'botticelli-integrations',
+  group: 'Quản trị và tuân thủ',
+  title: 'integrations: SSO, OAuth, danh mục công cụ, SCIM',
+  subject: 'service ôm nhiều việc nhất của Atrio: SSO, OAuth qua Nango, danh mục công cụ, kho thông tin đăng nhập, cấp phát tenant, quyền lợi và SCIM',
+  stackLine: 'Hono, Postgres, MongoDB, Nango, OpenFGA',
+  lead: 'Bên trong <b>integrations</b>: SSO, OAuth qua Nango, danh mục công cụ và năng lực, OAuth cho MCP, kho thông tin đăng nhập, cấp phát tenant, quyền lợi và SCIM. Repo có mục tiêu đã chốt là <b>không thêm trách nhiệm mới</b> vào đây. <b>Mọi con số là giả định, chưa đo.</b>',
+  introSub: 'Mô phỏng nội bộ · service đang chạy · Hono trên Bun, PostgreSQL, MongoDB, Nango, OpenFGA, NATS',
+  rps: 140, rpsMax: 15000, pods: 4, perPod: 80, dbPool: 26, qPerWork: 2.8, evtPerWork: 0.6, callPerWork: 1.5,
+  routes: ['/api/v1/connect', '/api/v1/connectors', '/api/v1/mcp-servers', '/api/v1/tools', '/api/v1/entra-authz', '/api/v1/staff/connectors', '/api/v1/public/connector-tokens', '/api/v1/public/tenants', '/Users', '/Groups', '/agents', '/admin'],
+  tables: ['tenant_configs', 'scim_tokens', 'entra_graph_credentials'],
+  pub: ['ai.blockbrain.integrations-staff.connector-version-published.v1', 'ai.blockbrain.integrations-staff.connector-retired.v1', 'ai.blockbrain.integrations-staff.connector-distribution-changed.v1', 'ai.blockbrain.integrations-staff.connector-change-refused.v1'],
+  sub: ['ai.blockbrain.iam.tenant-provisioned.v1'],
+  calls: ['Nango', 'OpenFGA', 'access', 'blocky MongoDB (đường SCIM)', 'connector DMZ'],
+  callers: [
+    '<b>mastra-operators</b>: hỏi danh mục công cụ đang bật, và gọi ra hệ thống bên ngoài qua đây.',
+    '<b>frontend</b>: người dùng nối tài khoản bên thứ ba.',
+    '<b>Hệ thống nhân sự của khách hàng</b>: đẩy người dùng và nhóm sang qua SCIM.',
+    '<b>backoffice</b>: nhân viên quản lý danh mục connector.',
+  ],
+  clientLib: '@botticelli/client-integrations',
+  fgaObject: 'connector', fgaRelation: 'can_use',
+  appRole: 'integrations là chỗ nền tảng chạm vào thế giới bên ngoài. Nó giữ SSO, OAuth qua Nango, danh mục công cụ và năng lực, OAuth cho MCP, kho thông tin đăng nhập, cấp phát tenant, quyền lợi và SCIM. Đó là rất nhiều việc cho một package, và repo thừa nhận điều đó bằng một mục tiêu dài hạn: không thêm trách nhiệm mới vào đây nữa.',
+  appSub: 'kết nối, danh mục, SCIM',
+  appHow: [
+    'Quản lý kết nối của người dùng tới dịch vụ bên thứ ba qua OAuth và khóa API, dùng Nango làm nền.',
+    'Giữ danh mục công cụ và năng lực, quyết công cụ nào bật cho tenant nào.',
+    'Xử lý webhook của Nango khi trạng thái kết nối đổi.',
+    'Cấp phát người dùng và nhóm từ hệ thống của khách hàng qua SCIM, đường này đọc thẳng MongoDB theo tenant của blocky.',
+    'Giữ OAuth cho máy chủ MCP, và danh mục connector DMZ viết bằng Rust.',
+    'Có khu quản trị riêng cho nhân viên Blockbrain, với sự kiện khi một bản connector được xuất bản, thu hồi hoặc bị từ chối.',
+  ],
+  appUse: [
+    'Người dùng nối tài khoản SharePoint để agent đọc được tệp khi trả lời.',
+    'Khách hàng đẩy danh sách nhân viên sang bằng SCIM.',
+    'Agent gọi một API nội bộ của khách hàng qua connector DMZ.',
+  ],
+  appIssues: [
+    ['Service phình thành nơi ôm đồm', 'Nó đã có sẵn token OAuth, nên việc gì cần token cũng bị đẩy vào đây.', 'Bối cảnh mới thì lập package riêng và chỉ dùng integrations qua API sẵn có. Thêm nhà cung cấp Nango hay mục danh mục thì được, thêm một loại việc mới như đồng bộ nội dung thì không.'],
+    ['Tin một cờ của API bên thứ ba mà chưa kiểm thật', 'Một cờ của SharePoint trả về đúng trên gần như mọi site kể cả khi tính năng tắt, nên nhánh từ chối không bao giờ chạy và người dùng nhận lỗi 500 thô.', 'Kiểm từng trạng thái mà mã nguồn rẽ nhánh trên một tenant thật, và không để kiểm thử tự bỏ qua dựa trên chính giá trị nó cần kiểm.'],
+    ['Đường SCIM phụ thuộc MongoDB của blocky', 'SCIM đọc thẳng MongoDB theo tenant của blocky, nên MongoDB phải sống tới khi có đường thay thế.', 'Dựng đường thay thế trước, chạy song song, rồi mới cắt. Đây là một trong hai chỗ cuối cùng còn dùng MongoDB trong repo.'],
+  ],
+  appIo: {
+    in: [['Yêu cầu nối tài khoản', 'Người dùng đồng ý cho truy cập'], ['Webhook của Nango', 'Trạng thái kết nối đổi'], ['Yêu cầu SCIM', 'Người dùng và nhóm từ hệ thống khách hàng']],
+    out: [['Danh mục công cụ', 'Agent biết mình được dùng gì'], ['Lời gọi ra hệ thống bên ngoài', 'Kèm token còn hạn'], ['Sự kiện danh mục connector', 'Cho bối cảnh khác và cho sổ kiểm toán']],
+    examples: [
+      { title: 'Liệt kê công cụ đang bật của một tenant', in: 'GET /api/v1/tools\nAuthorization: Bearer <phantom token>', out: '{ "tools": [ { "id": "sharepoint_search", "state": "enabled" }, { "id": "jira_issue_read", "state": "disabled" } ] }' },
+    ],
+  },
+  introOverview: '<b>integrations</b> quản lý kết nối tới hệ thống bên thứ ba, dùng <a href="https://nango.dev">Nango</a> làm nền. Thực tế nó ôm rộng hơn tên gọi: SSO, OAuth, danh mục công cụ và năng lực, OAuth cho MCP, kho thông tin đăng nhập, cấp phát tenant, quyền lợi và SCIM.',
+  introProblem: 'Trợ lý chỉ thật sự hữu ích khi nó với được tới hệ thống mà doanh nghiệp đang dùng. Việc đó cần OAuth cho từng nhà cung cấp, cần giữ token còn hạn, cần biết công cụ nào được bật cho tenant nào, và cần một đường để khách hàng đẩy danh sách nhân viên sang.',
+  introNotThis: 'nó không đồng bộ nội dung. Repo có mục tiêu đã chốt là không xây connector kéo nội dung từ Google Drive, SharePoint hay Dropbox về kho của mình. Agent đọc tệp ngay lúc cần rồi thôi.',
+  introArch: 'Hono trên Bun, cổng 8787, với Postgres cho dữ liệu của chính nó và MongoDB cho đường SCIM kế thừa từ phiên bản 1. Dùng OpenFGA, NATS, capability-registry và exchange-onprem. Bề mặt rất rộng: đường người dùng, đường công khai, đường SCIM theo chuẩn, và đường quản trị cho nhân viên.',
+  introScale: 'Phần lớn độ trễ ở đây không phải của chính service mà của hệ thống bên thứ ba. Vì vậy hạn thời gian và đường suy giảm quan trọng hơn số bản chạy. Rủi ro dài hạn lớn hơn là rủi ro kiến trúc: service càng ôm nhiều thì mỗi thay đổi càng rủi ro, và đó là lý do có mục tiêu không thêm trách nhiệm mới.',
+  introStatus: 'Service đang chạy và đang ở trong một mục tiêu dài hạn đã chốt: không nhận thêm bối cảnh mới. Phần xác thực và vòng đời token đang được chuyển sang <code>external-connections</code>. Đường SCIM vẫn đọc MongoDB theo tenant của blocky.',
+});

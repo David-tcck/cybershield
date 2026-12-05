@@ -1,0 +1,58 @@
+import { serviceSpec } from './_service-kit.mjs';
+
+export default serviceSpec({
+  key: 'reporting', name: 'reporting', port: 4071, deploy: 'botticelli-reporting',
+  group: 'Số liệu và báo cáo',
+  title: 'reporting: bảng điều khiển tiêu dùng và xuất báo cáo',
+  subject: 'service tổng hợp mức dùng thành báo cáo và bản xuất cho bảng điều khiển tiêu dùng',
+  stackLine: 'Hono, Postgres, NATS',
+  lead: 'Bên trong <b>reporting</b>: tổng hợp mức dùng thành báo cáo và bản xuất cho bảng điều khiển tiêu dùng. Nó vẫn gọi blocky cho tên người dùng, tên knowledge base, chi tiết agent và siêu dữ liệu bot. <b>Mọi con số là giả định, chưa đo.</b>',
+  introSub: 'Mô phỏng nội bộ · service đang chạy · Hono trên Bun, PostgreSQL, NATS',
+  rps: 40, rpsMax: 5000, pods: 2, perPod: 50, dbPool: 16, qPerWork: 4.0, evtPerWork: 0.4, callPerWork: 1.8,
+  routes: ['/api/v1/usage', '/api/v1/usage-export', '/api/v1/admin-usage', '/api/v1/bots', '/api/v1/internal/usage', '/api/v1/internal/products'],
+  tables: ['bot_tenant_index'],
+  pub: ['ai.blockbrain.reporting-staff.product-written.v1', 'ai.blockbrain.reporting-staff.product-removed.v1', 'ai.blockbrain.reporting-staff.product-registry-viewed.v1', 'ai.blockbrain.reporting-staff.product-change-refused.v1'],
+  sub: [],
+  calls: ['blocky (tên người dùng, tên knowledge base, chi tiết agent, siêu dữ liệu bot)', 'analytics-service', 'OpenFGA'],
+  callers: [
+    '<b>frontend</b>: hiển thị bảng điều khiển tiêu dùng.',
+    '<b>backoffice</b>: nhân viên xem mức dùng theo tenant và quản lý sổ sản phẩm.',
+    '<b>mastra-operators</b>: ghi nhận một số sự kiện liên quan tới sản phẩm.',
+  ],
+  clientLib: '@botticelli/client-reporting',
+  fgaObject: 'report', fgaRelation: 'viewer',
+  appRole: 'reporting biến số liệu thô thành thứ người đọc được: mức dùng theo bot, theo sản phẩm, theo tenant, cùng bản xuất để tải về. Việc tốn công nhất của nó không phải tính toán mà là làm giàu dữ liệu: ghép mã với tên thật, và phần lớn tên đó vẫn nằm ở blocky.',
+  appSub: 'tổng hợp và làm giàu báo cáo',
+  appHow: [
+    'Tổng hợp mức dùng theo bot, theo sản phẩm và theo tenant.',
+    'Làm giàu bằng tên thật: tên người dùng và email, tên knowledge base, chi tiết agent, siêu dữ liệu bot.',
+    'Bốn bộ phân giải làm giàu này vẫn gọi blocky, nên mất blocky là báo cáo chỉ còn mã.',
+    'Giữ chỉ mục bot theo tenant để quy một bot về đúng tổ chức.',
+    'Có đường xuất báo cáo để tải về.',
+    'Có sổ sản phẩm cho nhân viên, với sự kiện khi một sản phẩm được ghi, gỡ hoặc bị từ chối.',
+    'Phần gấp bot và phần mức dùng knowledge base đã cắt khỏi blocky, hai chỗ đó nay đọc dữ liệu của chính reporting.',
+  ],
+  appUse: [
+    'Xem bảng điều khiển tiêu dùng của một tổ chức trong một tháng.',
+    'Xuất báo cáo mức dùng ra tệp để gửi cho bộ phận tài chính.',
+    'Xem bot nào đang tiêu nhiều nhất.',
+  ],
+  appIssues: [
+    ['Báo cáo chỉ còn mã, mất hết tên', 'Bốn bộ phân giải làm giàu gọi blocky, blocky không với tới được là mọi cột tên và email trống.', 'Dựng nguồn tên riêng cho phiên bản 2 rồi chuyển từng bộ phân giải một. Quy tắc atrio-v1-safety liệt kê đích danh bốn bộ này.'],
+    ['Truy vấn tổng hợp rất nặng', 'Báo cáo quét nhiều hàng hơn một lời gọi API thường rất nhiều.', 'Dựng sẵn bảng tổng hợp theo chu kỳ, đừng tính lại từ dữ liệu thô mỗi lần mở bảng điều khiển.'],
+    ['Số của reporting lệch số của analytics', 'Hai service cùng nói về mức dùng nhưng tính theo cách khác nhau.', 'Nói rõ mỗi con số nghĩa là gì và lấy từ đâu, và dùng chung một định nghĩa cho đơn vị đo.'],
+  ],
+  appIo: {
+    in: [['Yêu cầu báo cáo', 'Theo khoảng thời gian và phạm vi'], ['Dữ liệu mức dùng', 'Từ analytics-service và dữ liệu của chính nó']],
+    out: [['Báo cáo đã tổng hợp', 'Kèm tên thật, không chỉ mã'], ['Tệp xuất', 'Để tải về']],
+    examples: [
+      { title: 'Lấy mức dùng theo bot trong một tháng', in: 'GET /api/v1/usage?from=2026-11-01&to=2026-11-30&groupBy=bot', out: '{ "rows": [ { "botId": "bot_51aa", "botName": "Trợ lý nhân sự", "turns": 4210, "tokens": 7320000 } ] }' },
+    ],
+  },
+  introOverview: '<b>reporting</b> tổng hợp mức dùng thành báo cáo cho bảng điều khiển tiêu dùng, và mở đường xuất để tải về. Nó cũng giữ sổ sản phẩm cho nhân viên Blockbrain.',
+  introProblem: 'Số liệu thô không trả lời được câu hỏi của người dùng. Người ta muốn biết bot nào tốn nhất, phòng ban nào dùng nhiều nhất, tháng này so tháng trước ra sao. Việc đó cần tổng hợp, và cần ghép mã với tên mà người đọc nhận ra.',
+  introNotThis: 'nó không áp hạn mức (analytics-service làm việc đó).',
+  introArch: 'Hono trên Bun với Postgres, cổng 4071. Dùng OpenFGA cho phân quyền và NATS cho sự kiện của sổ sản phẩm. Phần làm giàu dữ liệu nằm ở các bộ phân giải riêng, và bốn trong số đó vẫn gọi blocky qua <code>@botticelli/clients/blocky</code>.',
+  introScale: 'Chi phí nằm ở hai chỗ: truy vấn tổng hợp nặng, và việc làm giàu gọi ra ngoài nhiều lần cho mỗi hàng. Cách đúng là dựng sẵn bảng tổng hợp theo chu kỳ, và gom lô các lời gọi làm giàu thay vì gọi từng hàng.',
+  introStatus: 'Service đang chạy, và là một trong những nơi còn phụ thuộc blocky rõ nhất. Hai phần từng gọi blocky đã được cắt: phần gấp bot nay đọc chiều bot của chính reporting, và phần mức dùng knowledge base không còn hợp nhất dữ liệu trực tiếp nữa.',
+});

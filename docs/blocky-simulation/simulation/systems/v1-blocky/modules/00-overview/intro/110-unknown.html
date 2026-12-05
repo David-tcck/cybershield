@@ -1,0 +1,11 @@
+        <section id="i-unknown"><h2>Những điều trang này chưa biết</h2>
+          <p>Nói rõ để không ai đọc nhầm mô phỏng thành số liệu thật.</p>
+          <ul>
+            <li><b>Không có số đo nào về lưu lượng.</b> Repo không chứa request mỗi giây, độ trễ p95, hay kích thước pool thật. Mọi hằng số trong mô hình là giả định, có ghi chú trong mã.</li>
+            <li><b>Số tenant là ước lượng gián tiếp</b> và đã cũ một tháng, suy ra từ số team trong hệ thống quản lý mô hình.</li>
+            <li><b>Số pod, số worker và cấu hình tự co giãn thật</b> nằm ở repo hạ tầng, không nằm trong repo mã nguồn.</li>
+            <li><b>Thời gian lưu log</b> chỉ tìm được cho một luồng cụ thể, không đại diện cho chính sách chung.</li>
+            <li><b>Sơ đồ này chỉ vẽ blocky và hạ tầng của nó.</b> Cùng cụm còn chạy khoảng hai mươi service của nền tảng v2, cố ý để ngoài cho dễ đọc.</li>
+          </ul>
+          <p>Muốn mô phỏng sát thực tế hơn thì cần số đo thật từ Grafana cho các tham số trên. Khi có, sửa giá trị mặc định trong <code>model.js</code> của từng module và bỏ ghi chú giả định.</p>
+        </section>

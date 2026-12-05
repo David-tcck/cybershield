@@ -1,0 +1,13 @@
+        <section id="i-data"><h2>Dữ liệu nằm ở đâu</h2>
+          <table>
+            <thead><tr><th>Kho</th><th>Giữ gì</th><th>Tách tenant bằng</th></tr></thead>
+            <tbody>
+              <tr><td>MongoDB, database của tenant</td><td>Hội thoại, bot, ghi chú, cấu hình, người dùng</td><td>Một database mỗi tenant</td></tr>
+              <tr><td>MongoDB, database <code>master</code></td><td>Sổ đăng ký tenant và dữ liệu dùng chung</td><td>Không tách, đây là nơi tra ra tenant</td></tr>
+              <tr><td>PostgreSQL</td><td>Đoạn văn, vector, chỉ mục tìm kiếm</td><td>Một schema mỗi tenant</td></tr>
+              <tr><td>Redis</td><td>Hàng đợi nạp tài liệu</td><td>Không tách, dùng chung</td></tr>
+              <tr><td>S3</td><td>File gốc người dùng tải lên</td><td>Theo đường dẫn có tên tenant</td></tr>
+            </tbody>
+          </table>
+          <div class="note"><b>Dữ liệu cá nhân trong log.</b> Mọi dòng log của blocky tự động mang <code>tenant</code>, <code>user_id</code> và <b><code>user_email</code></b>. Địa chỉ email là dữ liệu cá nhân, và nó đang nằm trong mọi dòng log gửi ra Loki. Trong một cuộc audit đây là một phát hiện, không phải một tiện ích. <button data-goto="telemetry">Xem chi tiết</button></div>
+        </section>

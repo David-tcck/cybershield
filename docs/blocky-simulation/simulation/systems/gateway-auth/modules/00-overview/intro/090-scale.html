@@ -1,0 +1,5 @@
+        <section id="sec-scale">
+          <h2>Nút thắt và chịu lỗi</h2>
+          <p>Đây là điểm đi qua của mọi lời gọi máy sang máy, nên nó chết là mọi hệ thống của khách hàng mất đường vào, kể cả khi phần còn lại của nền tảng vẫn khỏe. Phụ thuộc nặng nhất là access: nếu access chậm thì mọi lần đổi khóa đều chậm theo, nên bộ nhớ tạm ở Redis là thứ giữ cho nó đứng được.</p>
+          <p class="muted">Nguyên tắc chung của repo: mọi lời chờ một phụ thuộc bên ngoài phải có hạn thời gian và khởi động ở trạng thái suy giảm, không bao giờ treo vô hạn. Quy tắc này sinh ra sau một sự cố thật, khi thiếu một khóa cấu hình làm client cờ tính năng không bao giờ đồng bộ xong và mọi request treo.</p>
+        </section>

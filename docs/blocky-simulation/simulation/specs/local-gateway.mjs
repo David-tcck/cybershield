@@ -1,0 +1,53 @@
+import { serviceSpec } from './_service-kit.mjs';
+
+export default serviceSpec({
+  key: 'local-gateway', name: 'local-gateway', port: 9080, deploy: 'chỉ chạy ở máy lập trình viên, không triển khai',
+  group: 'Cổng vào và hạ tầng',
+  title: 'local-gateway: cổng API cho máy lập trình viên',
+  subject: 'cổng chỉ dùng khi phát triển, trộn service chạy ở máy với service đã triển khai',
+  stackLine: 'Bun, proxy HTTP và WebSocket',
+  lead: 'Bên trong <b>local-gateway</b>: cổng API chỉ dùng khi phát triển, cho phép trộn service chạy ở máy với service đã triển khai mà không phải sửa URL dùng chung trong Infisical. Nó tự bật và tự tắt. <b>Mọi con số là giả định, chưa đo.</b>',
+  introSub: 'Mô phỏng nội bộ · chỉ dùng khi phát triển · Bun, proxy HTTP và WebSocket',
+  rps: 20, rpsMax: 3000, pods: 1, perPod: 25, dbPool: 0, qPerWork: 0, evtPerWork: 0, callPerWork: 1.0,
+  pipeline: ['caller', 'http', 'app', 'out', 'obs'],
+  routes: ['http://localhost:9080/<tiền tố> cho mỗi service đã đăng ký', 'trang trạng thái'],
+  tables: ['không có bảng, bảng tuyến nằm trong routes.ts'],
+  pub: [], sub: [],
+  calls: ['service chạy ở máy, nếu cổng đang mở', 'URL dev đã triển khai, nếu không'],
+  callers: ['<b>Mọi service chạy lệnh dev ở máy</b>, qua tools/scripts/with-local-gateway.sh.'],
+  clientLib: 'không có thư viện khách',
+  fgaObject: '', fgaRelation: '',
+  appRole: 'Ý tưởng của nó rất gọn: một địa chỉ duy nhất là localhost:9080, và với mỗi tiền tố nó tự quyết định gửi đi đâu. Cổng ở máy đang mở thì gửi vào máy, không thì gửi lên bản dev đã triển khai. Lập trình viên chỉ chạy những service mình đang sửa.',
+  appSub: 'trộn máy và bản triển khai',
+  appHow: [
+    'Tự sinh ra khi một service chạy lệnh dev, qua tools/scripts/with-local-gateway.sh.',
+    'Định tuyến localhost:9080/<tiền tố> sang localhost:<cổng> khi cổng đó đang mở.',
+    'Nếu cổng không mở thì chuyển sang URL dev đã triển khai.',
+    'Tự tắt khi tiến trình dev cuối cùng thoát.',
+    'Hỗ trợ cả WebSocket, không chỉ HTTP.',
+    'Có kiểm tra sống và trang trạng thái để thấy tuyến nào đang đi đâu.',
+    'Một service chưa đăng ký trong routes.ts là vô hình với cơ chế này, và bên gọi nó lại phải sửa Infisical riêng cho từng người.',
+  ],
+  appUse: [
+    'Sửa một service duy nhất mà vẫn chat được qua cả nền tảng.',
+    'Thử một thay đổi ở máy trong lúc phần còn lại dùng bản dev.',
+  ],
+  appIssues: [
+    ['Quên đăng ký service mới', 'Service không có trong routes.ts thì không ai trỏ tới nó được qua cổng này.', 'Thêm RouteConfig cùng lúc với việc đăng ký ở cổng Tyk, như quy tắc local-gateway yêu cầu.'],
+    ['URL dev dự phòng sai', 'Chỉ lộ ra khi service đó không chạy ở máy, nên rất khó thấy.', 'Tự xác nhận tên miền dev công khai, đừng chép từ cấu hình Tyk cục bộ.'],
+    ['Khác với bản triển khai', 'Đây là cổng chỉ có ở máy, còn bản triển khai dùng Tyk.', 'Giữ hai bảng tuyến khớp nhau. Hai cổng có danh sách service khác nhau là một cái bẫy khi gỡ lỗi.'],
+  ],
+  appIo: {
+    in: [['Lời gọi tới localhost:9080', 'Từ service đang chạy ở máy']],
+    out: [['Chuyển tới máy', 'Khi cổng đang mở'], ['Chuyển lên bản dev', 'Khi không']],
+    examples: [
+      { title: 'Một tuyến rơi về bản triển khai', in: 'GET http://localhost:9080/access/api/v1/features\ncổng 4081 ở máy: đóng', out: '{ "routedTo": "deployed-dev", "reason": "local port closed" }' },
+    ],
+  },
+  introOverview: '<b>local-gateway</b> là cổng API chỉ dùng khi phát triển, cho phép trộn service chạy ở máy với service đã triển khai mà không phải sửa URL dùng chung.',
+  introProblem: 'Nền tảng có hơn bốn mươi service. Không ai chạy hết ở máy được. Nhưng nếu muốn sửa một service thì các service khác phải trỏ được vào bản ở máy, và cách cũ là mỗi người tự sửa URL trong Infisical, gây lệch âm thầm.',
+  introNotThis: 'nó không phải cổng của bản triển khai (Tyk làm việc đó) và không bao giờ được triển khai.',
+  introArch: 'Bun, cổng 9080. Vòng đời do các tiến trình dev đã đăng ký quyết định: service đầu tiên sinh ra nó, service cuối cùng thoát thì nó tự tắt. Bảng tuyến nằm trong routes.ts với các giá trị gốc viết thẳng, có chủ ý.',
+  introScale: 'Chỉ phục vụ một người, nên không có vấn đề mở rộng.',
+  introStatus: 'Công cụ phát triển, đang dùng. Quy tắc local-gateway bắt buộc đăng ký mọi service mới vào đây.',
+});

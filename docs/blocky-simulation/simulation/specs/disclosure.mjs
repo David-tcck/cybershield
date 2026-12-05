@@ -1,0 +1,57 @@
+import { serviceSpec } from './_service-kit.mjs';
+
+export default serviceSpec({
+  key: 'disclosure', name: 'disclosure', port: 4088, deploy: 'botticelli-disclosure',
+  group: 'Quản trị và tuân thủ',
+  title: 'disclosure: dữ liệu nào được rời nền tảng',
+  subject: 'bối cảnh quyết bản ghi nào của tenant được rời nền tảng, đi tới sink nào, dưới dạng gì',
+  stackLine: 'Hono, Postgres, NATS, bounded context',
+  lead: 'Bên trong <b>disclosure</b>. Nó sở hữu đúng một quyết định: bản ghi nào của tenant được rời nền tảng, đi tới sink nào, và dưới dạng gì. Nó từ chối giao khi chính sách xuất không cho phép. <b>Mọi con số là giả định, chưa đo.</b>',
+  introSub: 'Mô phỏng nội bộ · service đang chạy · Hono trên Bun, PostgreSQL, NATS, kiến trúc bounded context đóng',
+  rps: 45, rpsMax: 5000, pods: 2, perPod: 60, dbPool: 10, qPerWork: 2.2, evtPerWork: 1.4, callPerWork: 0.7,
+  pipeline: ['caller', 'http', 'auth', 'authz', 'app', 'store', 'bus', 'out', 'obs'],
+  routes: [],
+  tables: [],
+  pub: ['ai.blockbrain.disclosure.platform-consent-set.v1', 'ai.blockbrain.disclosure.consent-proposed.v1', 'ai.blockbrain.disclosure.consent-approved.v1', 'ai.blockbrain.disclosure.consent-rejected.v1', 'ai.blockbrain.disclosure.consent-revoked.v1', 'ai.blockbrain.disclosure.discloser-granted.v1', 'ai.blockbrain.disclosure.discloser-revoked.v1', 'ai.blockbrain.disclosure.sink-registered.v1'],
+  sub: [],
+  calls: ['external-connections', 'access', 'notification-hub'],
+  callers: [
+    '<b>mastra-operators</b>: nghe sự kiện đồng ý ở mức nền tảng để biết được tiết lộ gì cho nhà cung cấp mô hình.',
+    '<b>Các đường xuất dữ liệu</b>: hỏi trước khi giao một bản ghi ra ngoài.',
+    '<b>backoffice</b>: nhân viên đăng ký sink và xét đồng ý.',
+  ],
+  fgaObject: 'sink', fgaRelation: 'discloser',
+  appRole: 'disclosure quyết dữ liệu nào được rời nền tảng. Mỗi nơi nhận dữ liệu phải đăng ký thành một sink, mỗi lần tiết lộ phải có đồng ý, và người được phép tiết lộ phải được cấp quyền riêng. Nó từ chối giao một bản ghi khi chính sách xuất của nền tảng không cho phép luồng đó.',
+  appSub: 'sink, đồng ý, quyền tiết lộ',
+  appHow: [
+    'Mỗi nơi nhận dữ liệu phải đăng ký thành một sink, không có sink ẩn danh.',
+    'Việc đồng ý có vòng đời riêng: đề xuất, duyệt, từ chối, thu hồi.',
+    'Quyền tiết lộ cấp cho từng người, cấp được thì thu hồi được.',
+    'Có đồng ý ở mức nền tảng, ví dụ cho phép gửi nội dung tới nhà cung cấp mô hình nào.',
+    'Có hạn mức, và sự kiện khi hạn mức được xóa.',
+    'Từ chối là kết quả hợp lệ, không phải lỗi, nên bên gọi phải xử lý được việc bị từ chối.',
+  ],
+  appUse: [
+    'Chặn một đường xuất dữ liệu chưa được chính sách cho phép.',
+    'Ghi lại việc một tổ chức đồng ý cho dùng nhà cung cấp mô hình nào.',
+    'Thu hồi quyền tiết lộ của một người sau khi họ đổi vai trò.',
+  ],
+  appIssues: [
+    ['Đường xuất mới đi vòng qua chính sách', 'Một tính năng mới thêm đường gửi dữ liệu ra mà không hỏi disclosure.', 'Mọi sink phải đăng ký, và việc giao dữ liệu đi qua đúng một cửa. Thêm đường mới mà không qua đây là một lỗi chặn trong review.'],
+    ['Đồng ý thu hồi rồi nhưng nơi khác chưa biết', 'Bối cảnh khác giữ bản sao trạng thái đồng ý.', 'Công bố sự kiện thu hồi, và bên nghe phải áp dụng ngay chứ không chờ chu kỳ làm mới.'],
+    ['Từ chối bị xử lý như lỗi hệ thống', 'Bên gọi coi 403 là sự cố nên thử lại mãi.', 'Nói rõ từ chối là kết quả hợp lệ kèm lý do, và bên gọi dừng lại thay vì thử lại.'],
+  ],
+  appIo: {
+    in: [['Yêu cầu tiết lộ', 'Bản ghi, sink, dạng dữ liệu'], ['Thao tác đồng ý', 'Đề xuất, duyệt, từ chối, thu hồi']],
+    out: [['Cho phép hoặc từ chối', 'Kèm lý do cụ thể'], ['Sự kiện đồng ý và sink', 'Cho bối cảnh khác và cho sổ kiểm toán']],
+    examples: [
+      { title: 'Hỏi trước khi gửi một bản ghi ra ngoài', in: 'POST /disclosures/check\n{ "tenantId": "tnt_7a3c", "sink": "snk_model_eu", "recordType": "chat_transcript" }', out: '{ "allowed": false, "reason": "chưa có đồng ý ở mức nền tảng cho loại bản ghi này" }' },
+    ],
+  },
+  introOverview: '<b>disclosure</b> quyết dữ liệu nào của tenant được rời nền tảng, đi tới đâu và dưới dạng gì. Nó từ chối giao một bản ghi khi chính sách xuất của nền tảng không cho phép luồng đó.',
+  introProblem: 'Trong một nền tảng doanh nghiệp, câu hỏi dữ liệu có được rời khỏi đây không là câu hỏi pháp lý, không phải câu hỏi kỹ thuật. Nếu mỗi tính năng tự trả lời thì không ai nói được chắc chắn dữ liệu của một tenant đã đi những đâu.',
+  introNotThis: 'nó không ghi lại việc đã xảy ra (audit làm việc đó) và không giữ khóa (data-keys làm việc đó).',
+  introArch: 'Hono trên Bun theo kiến trúc bounded context đóng, cổng 4088. Dùng OpenFGA cho quyền tiết lộ, NATS cho sự kiện, và notification-hub để báo cho người cần duyệt.',
+  introScale: 'Lưu lượng thấp nhưng nằm trên đường chặn: nếu disclosure không trả lời thì đường xuất phải dừng chứ không được cho qua. Đó là lựa chọn có chủ ý, vì cho qua khi không chắc là điều tệ nhất ở bối cảnh này.',
+  introStatus: 'Service đang chạy theo kiến trúc bounded context mới nhất. Sự kiện đồng ý ở mức nền tảng đã được mastra-operators nghe, nên quyết định ở đây có tác dụng thật tới lúc chạy agent.',
+});

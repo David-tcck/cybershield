@@ -1,0 +1,56 @@
+import { serviceSpec } from './_service-kit.mjs';
+
+export default serviceSpec({
+  key: 'files', name: 'files', port: 4092, deploy: 'botticelli-files',
+  group: 'Tri thức và tệp',
+  title: 'files: lưu tệp và quyết định đọc có an toàn không',
+  subject: 'bối cảnh lưu tệp và phán đoán an toàn khi đọc, không diễn giải nội dung',
+  stackLine: 'Hono, Postgres, NATS, archive-guard',
+  lead: 'Bên trong <b>files</b>. Một câu nói gọn toàn bộ phạm vi của nó: lưu tệp và quyết định đọc chúng có an toàn không, chứ không diễn giải nội dung. Việc gì ngoài câu đó đều bị từ chối trong review. <b>Mọi con số là giả định, chưa đo.</b>',
+  introSub: 'Mô phỏng nội bộ · service đang chạy · Hono trên Bun, PostgreSQL, NATS, kiến trúc bounded context đóng',
+  rps: 80, rpsMax: 10000, pods: 3, perPod: 60, dbPool: 14, qPerWork: 2.0, evtPerWork: 0.7, callPerWork: 0.5,
+  pipeline: ['caller', 'http', 'auth', 'app', 'store', 'bus', 'out', 'obs'],
+  routes: [],
+  tables: [],
+  pub: [],
+  sub: ['ai.blockbrain.audit.chain-anchored.v1'],
+  calls: ['media-server', 'kho đối tượng S3'],
+  callers: [
+    '<b>knowledge-service</b>: lấy tệp để nạp vào knowledge base.',
+    '<b>frontend</b>: người dùng tải tệp lên và tải về.',
+    '<b>workspace</b>: tệp đính kèm trong lúc trò chuyện.',
+  ],
+  appRole: 'files giữ tệp và trả lời đúng một câu hỏi: đọc tệp này có an toàn không. Nó không bóc chữ, không cắt đoạn, không lập chỉ mục. Việc đó thuộc về knowledge-service. Nó cũng không quyết ai được đọc, việc đó thuộc về media-server và OpenFGA.',
+  appSub: 'lưu tệp, phán đoán an toàn',
+  appHow: [
+    'Nhận tệp, lưu vào kho đối tượng, giữ siêu dữ liệu trong Postgres.',
+    'Kiểm tệp nén bằng archive-guard, vì tệp nén là chỗ hay giấu thứ độc hại.',
+    'Trả lời câu hỏi tệp này có an toàn để đọc không, chứ không nói nội dung là gì.',
+    'Không bóc chữ, không cắt đoạn, không lập chỉ mục, đó là việc của knowledge-service.',
+    'Không quyết ai được đọc, đó là việc của media-server và OpenFGA.',
+    'Theo kiến trúc bounded context đóng, có một API và một worker riêng.',
+  ],
+  appUse: [
+    'Người dùng tải một tệp lên trước khi nạp vào knowledge base.',
+    'Kiểm một tệp nén trước khi mở nó ra.',
+    'Lấy lại siêu dữ liệu của một tệp đã lưu.',
+  ],
+  appIssues: [
+    ['Tệp nén lồng nhau làm nổ bộ nhớ', 'Một tệp nén nhỏ có thể bung ra rất lớn, hoặc lồng nhau nhiều tầng.', 'Dùng archive-guard, đặt trần cho kích thước sau khi bung và cho số tầng lồng.'],
+    ['Phạm vi service bị nới ra', 'Rất dễ thêm một chút diễn giải nội dung vào đây vì tệp đã nằm sẵn ở đó.', 'Giữ đúng một câu phạm vi. README của service nói rõ việc gì ngoài câu đó đều có thể bị từ chối trong review.'],
+    ['Tệp lưu rồi nhưng siêu dữ liệu chưa ghi', 'Ghi kho đối tượng và ghi database là hai việc, hỏng giữa chừng để lại tệp mồ côi.', 'Ghi siêu dữ liệu trước ở trạng thái tạm, rồi xác nhận sau khi tệp vào kho, và có tác vụ dọn tệp mồ côi.'],
+  ],
+  appIo: {
+    in: [['Tệp tải lên', 'Kèm tenant và người tải'], ['Yêu cầu kiểm an toàn', 'Trước khi một bối cảnh khác đọc tệp']],
+    out: [['Mã tệp và siêu dữ liệu', 'Kích thước, loại, băm'], ['Phán đoán an toàn', 'An toàn để đọc hay không, kèm lý do']],
+    examples: [
+      { title: 'Kiểm một tệp nén trước khi đọc', in: 'POST /files/fil_22c8/safety-check', out: '{ "safe": false, "reason": "tỉ lệ bung quá trần cho phép", "nestedLevels": 7 }' },
+    ],
+  },
+  introOverview: '<b>files</b> lưu tệp và quyết định đọc chúng có an toàn không. Nó không diễn giải nội dung. Thiết kế nằm trong ADR ngày 20 tháng 10 năm 2026 về bối cảnh files, xuất phát từ PDEV-2368 và một đợt kiểm thử xâm nhập.',
+  introProblem: 'Tệp do người ngoài tải lên là đầu vào không tin cậy. Một tệp nén có thể bung ra gấp hàng nghìn lần, hoặc lồng nhau nhiều tầng để làm cạn bộ nhớ. Cần một chỗ duy nhất chịu trách nhiệm nói tệp này có đọc được an toàn không, trước khi bất cứ ai mở nó ra.',
+  introNotThis: 'bóc chữ, cắt đoạn và lập chỉ mục thuộc về knowledge-service. Ai được đọc thì do media-server và OpenFGA quyết.',
+  introArch: 'Hono trên Bun theo kiến trúc bounded context đóng, với một API và một worker. Dùng thư viện <code>@botticelli/archive-guard</code> cho phần kiểm tệp nén, Postgres cho siêu dữ liệu, NATS cho sự kiện.',
+  introScale: 'Tải của files đi theo kích thước tệp chứ không theo số request. Một tệp rất lớn chiếm bộ nhớ và băng thông lâu hơn hàng nghìn lời gọi nhỏ. Vì vậy trần kích thước và trần bung nén quan trọng hơn số bản chạy.',
+  introStatus: 'Service đang chạy theo kiến trúc bounded context mới nhất. Phạm vi hẹp là có chủ ý, và được giữ bằng review chứ không chỉ bằng tài liệu.',
+});

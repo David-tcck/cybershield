@@ -1,0 +1,56 @@
+import { serviceSpec } from './_service-kit.mjs';
+
+export default serviceSpec({
+  key: 'data-keys', name: 'data-keys', port: 4086, deploy: 'botticelli-data-keys',
+  group: 'Quản trị và tuân thủ',
+  title: 'data-keys: giữ khóa dữ liệu theo từng chủ thể',
+  subject: 'bối cảnh quyết một khóa dữ liệu có tồn tại không và được giao cho ai',
+  stackLine: 'Hono, Postgres, NATS, bounded context',
+  lead: 'Bên trong <b>data-keys</b>. Nó sở hữu đúng một quyết định: khóa dữ liệu này có tồn tại không, và được giao cho ai. Nó không quyết cái gì được niêm phong, ai được đọc giá trị đã niêm phong, hay một lệnh xóa có được tiến hành không. <b>Mọi con số là giả định, chưa đo.</b>',
+  introSub: 'Mô phỏng nội bộ · service đang chạy · Hono trên Bun, PostgreSQL, NATS, kiến trúc bounded context đóng',
+  rps: 60, rpsMax: 6000, pods: 2, perPod: 90, dbPool: 10, qPerWork: 1.6, evtPerWork: 1.0, callPerWork: 0.1,
+  pipeline: ['caller', 'http', 'auth', 'app', 'store', 'bus', 'obs'],
+  routes: [],
+  tables: [],
+  pub: ['ai.blockbrain.data-keys.data-key-minted.v1', 'ai.blockbrain.data-keys.data-key-destroyed.v1', 'ai.blockbrain.data-keys.data-key-destruction-scheduled.v1', 'ai.blockbrain.data-keys.data-key-destruction-cancelled.v1', 'ai.blockbrain.data-keys.data-key-restored.v1', 'ai.blockbrain.data-keys.partition-key-destroyed.v1'],
+  sub: [],
+  calls: [],
+  callers: [
+    '<b>audit</b>: xin khóa để mở một trường đã niêm phong khi được phép.',
+    '<b>Mọi bối cảnh niêm phong dữ liệu cá nhân</b>: xin khóa khi cần niêm phong một trường.',
+    '<b>Quy trình xóa dữ liệu</b>: lên lịch hủy khóa của một chủ thể.',
+  ],
+  appRole: 'data-keys giữ khóa dữ liệu theo từng chủ thể, và nó cố tình chỉ trả lời một câu: khóa này có tồn tại không, và được giao cho ai. Service nào niêm phong một trường cá nhân thì xin khóa ở đây. Việc quyết cái gì đáng niêm phong, ai được đọc, hay có được xóa hay không đều nằm ở nơi khác.',
+  appSub: 'khóa theo chủ thể, hủy khóa',
+  appHow: [
+    'Tạo khóa cho một chủ thể khi lần đầu cần niêm phong dữ liệu của người đó.',
+    'Giao khóa cho bên được phép, và chỉ cho bên được phép.',
+    'Lên lịch hủy khóa, và cho hủy lịch đó trước khi tới hạn.',
+    'Hủy khóa là cách thực thi quyền xóa: không còn khóa thì dữ liệu đã niêm phong vĩnh viễn không đọc lại được.',
+    'Có khóa theo phân vùng bên cạnh khóa theo chủ thể, nên hủy được cả một phân vùng.',
+    'Công bố sự kiện cho mọi bước trong vòng đời khóa, để sổ kiểm toán ghi lại.',
+  ],
+  appUse: [
+    'Niêm phong một trường cá nhân trong một bản ghi.',
+    'Thực thi quyền xóa dữ liệu bằng cách hủy khóa của một chủ thể.',
+    'Hủy một lịch hủy khóa khi yêu cầu xóa bị rút lại.',
+  ],
+  appIssues: [
+    ['Hủy khóa trong khi vẫn còn bản ghi cần đọc', 'Hủy khóa là không lấy lại được, nên hủy sai là mất dữ liệu vĩnh viễn.', 'Tách rõ việc hủy khóa với việc xóa bản ghi, dùng lịch hủy có thể hủy bỏ, và ghi dấu kiểm toán cho mỗi lần hủy.'],
+    ['Khóa giao cho bên không đủ quyền', 'Giao khóa cho sai bên là phá toàn bộ ý nghĩa của việc niêm phong.', 'Chỉ giao cho bên gọi đã xác thực và đúng chủ thể, và ghi lại mỗi lần giao.'],
+    ['Lịch hủy chạy trong lúc hệ thống đang lưu giữ vì lý do pháp lý', 'Yêu cầu xóa và yêu cầu lưu giữ có thể mâu thuẫn.', 'Cho phép hủy lịch, và để bối cảnh khác quyết việc lưu giữ chứ không tự quyết ở đây.'],
+  ],
+  appIo: {
+    in: [['Yêu cầu tạo hoặc lấy khóa', 'Kèm chủ thể và bên xin'], ['Yêu cầu lên lịch hủy', 'Từ quy trình xóa dữ liệu']],
+    out: [['Khóa dữ liệu', 'Chỉ giao cho bên được phép'], ['Sự kiện vòng đời khóa', 'Tạo, lên lịch hủy, hủy lịch, hủy, khôi phục']],
+    examples: [
+      { title: 'Lên lịch hủy khóa của một chủ thể', in: 'POST /data-keys/subjects/sub_8821/destruction\n{ "effectiveAt": "2026-12-19T00:00:00Z" }', out: '{ "state": "destruction_scheduled", "cancellableUntil": "2026-12-19T00:00:00Z" }\nSUBJECT ai.blockbrain.data-keys.data-key-destruction-scheduled.v1' },
+    ],
+  },
+  introOverview: '<b>data-keys</b> giữ khóa dữ liệu theo từng chủ thể của nền tảng. Nó sở hữu đúng một quyết định: khóa này có tồn tại không, và được giao cho ai.',
+  introProblem: 'Xóa dữ liệu cá nhân trên một hệ thống phân tán rất khó làm cho chắc chắn, vì bản sao nằm ở nhiều chỗ. Niêm phong bằng khóa rồi hủy khóa biến bài toán đó thành một việc làm được: không còn khóa thì mọi bản sao đã niêm phong đều trở thành vô nghĩa cùng lúc.',
+  introNotThis: 'nó không quyết cái gì được niêm phong, ai được đọc giá trị đã niêm phong, hay một lệnh xóa có được tiến hành không. Phạm vi hẹp là có chủ ý.',
+  introArch: 'Hono trên Bun theo kiến trúc bounded context đóng, cổng 4086. Dùng <code>@botticelli/choreography</code> cho các bước phối hợp giữa bối cảnh, và công bố sự kiện cho mọi bước trong vòng đời khóa.',
+  introScale: 'Lưu lượng thấp, nhưng đây là bối cảnh ít được phép sai nhất trong cả nền tảng. Một lần hủy khóa nhầm không có đường lùi, nên vòng đời được thiết kế quanh lịch hủy có thể hủy bỏ chứ không phải lệnh hủy tức thì.',
+  introStatus: 'Service đang chạy theo kiến trúc bounded context mới nhất. audit đã là bên gọi thật, vì nó giữ trường niêm phong và cần khóa ở đây để mở khi được phép.',
+});

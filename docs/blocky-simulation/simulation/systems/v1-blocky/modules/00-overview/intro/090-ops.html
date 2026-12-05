@@ -1,0 +1,10 @@
+        <section id="i-ops"><h2>Triển khai và giám sát</h2>
+          <ul>
+            <li>Triển khai bằng Helm và ArgoCD, cấu hình nằm ở một repo hạ tầng riêng, không nằm trong repo mã nguồn.</li>
+            <li>Mỗi môi trường có cấu hình riêng. Chính sách mạng viết bằng Cilium ở AWS và Hetzner, bằng Calico ở STACKIT, nên sửa phải sửa cả hai dạng.</li>
+            <li>Bí mật lấy từ Infisical. Cờ tính năng lấy từ Unleash, đánh giá theo tenant và theo vai trò.</li>
+            <li>Log đi stdout, qua Alloy, vào Loki, xem trên Grafana. <b>Có hai Grafana riêng</b>, một cho môi trường dev, một cho production, để tách quyền đọc.</li>
+            <li>Traces đi cùng một agent Alloy rồi sang Tempo, nên không phải dựng đường riêng.</li>
+          </ul>
+          <div class="note"><b>Hỏi nhầm Grafana là lỗi hay gặp.</b> Log production đã chuyển sang Grafana riêng. Truy vấn ở Grafana cũ trả về <b>rỗng mà không báo lỗi</b>, trông y hệt như thật sự không có log.</div>
+        </section>

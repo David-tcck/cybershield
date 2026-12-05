@@ -1,0 +1,55 @@
+import { serviceSpec } from './_service-kit.mjs';
+
+export default serviceSpec({
+  key: 'gateway-auth', name: 'gateway-auth', port: 4080, owner: '@infra', deploy: 'botticelli-gateway-auth',
+  group: 'Biên và danh tính',
+  title: 'gateway-auth: biên phantom token',
+  subject: 'service đổi khóa API mờ lấy JWT ngắn hạn, và công bố khóa công khai cho cả nền tảng',
+  stackLine: 'Hono, Redis, RS256',
+  pipeline: ['caller', 'http', 'auth', 'app', 'out', 'obs'],
+  lead: 'Bên trong <b>gateway-auth</b>, biên phantom token: nó đổi khóa <code>sk-…</code> lấy JWT RS256 ngắn hạn và công bố khóa công khai để mọi service tin được token đó mà không phải hỏi lại ai. <b>Mọi con số là giả định, chưa đo.</b>',
+  introSub: 'Mô phỏng nội bộ · service đang chạy · Hono trên Bun, Redis, ký RS256',
+  rps: 400, rpsMax: 30000, pods: 3, perPod: 300, qPerWork: 0, callPerWork: 0.35, evtPerWork: 0,
+  routes: ['/api/v1/internal', '/'],
+  tables: [], pub: [], sub: [],
+  calls: ['access (phân giải khóa API)', 'Redis (bộ nhớ tạm và hạn mức)'],
+  callers: [
+    '<b>Hệ thống của khách hàng</b>: gọi API bằng khóa <code>sk-…</code> và cần một token mà nền tảng tin được.',
+    '<b>Các service của Atrio</b>: lấy khóa công khai qua JWKS để kiểm chữ ký phantom token.',
+    '<b>Tyk gateway</b>: đặt ngay trước nó ở biên.',
+  ],
+  clientLib: '@botticelli/auth',
+  appRole: 'Tên gọi phantom token nói đúng việc nó làm: khóa mờ của khách hàng dừng lại ở đây, và thứ đi tiếp vào trong nền tảng là một JWT ngắn hạn, có chữ ký, có thể kiểm bằng khóa công khai. Nhờ vậy không service nào phải biết khóa gốc, và không service nào phải gọi ngược về để hỏi token còn sống không.',
+  appSub: 'đổi khóa lấy token ngắn hạn',
+  appHow: [
+    'Nhận khóa dạng sk-… rồi nhờ access phân giải xem khóa đó thuộc tổ chức nào và còn hiệu lực không.',
+    'Dựng claim rồi ký bằng RS256, token có hạn rất ngắn.',
+    'Công bố khóa công khai qua JWKS, nên service khác kiểm chữ ký cục bộ, không gọi lại đây.',
+    'Dùng Redis để nhớ tạm kết quả phân giải, tránh hỏi access mỗi lần.',
+    'Phần ký, dựng claim và kiểm nằm trong thư viện chung @botticelli/auth, service này chỉ nối chúng với HTTP, Redis và access.',
+  ],
+  appUse: [
+    'Một hệ thống của khách hàng gọi API lần đầu trong ngày và cần token.',
+    'Một service khởi động và tải khóa công khai để kiểm chữ ký.',
+    'Thu hồi một khóa và muốn token phát ra trước đó hết tác dụng sớm.',
+  ],
+  appIssues: [
+    ['Khóa bị thu hồi nhưng token cũ còn hạn', 'Token đã ký thì không rút lại được cho tới khi hết hạn.', 'Giữ hạn token thật ngắn, và kiểm lại trạng thái khóa ở đường phân giải thay vì chỉ tin bộ nhớ tạm.'],
+    ['Bộ nhớ tạm giữ kết quả quá lâu', 'Phân giải khóa được nhớ tạm, nên thay đổi ở access chậm có hiệu lực.', 'Đặt thời gian sống ngắn cho bộ nhớ tạm, và xóa mục tương ứng khi có sự kiện thu hồi.'],
+    ['Token hết hạn giữa một tác vụ dài', 'Tác vụ chạy lâu giữ lại token cũ rồi bị từ chối ở bước sau.', 'Lấy token mới ngay trước mỗi chặng gọi, đừng giữ qua các bước dài.'],
+  ],
+  appIo: {
+    in: [['Khóa API sk-…', 'Khóa mờ do khách hàng giữ'], ['Yêu cầu lấy khóa công khai', 'Từ các service khác']],
+    out: [['Phantom token', 'JWT RS256 ngắn hạn, kèm tổ chức'], ['Tài liệu JWKS', 'Khóa công khai để kiểm chữ ký'], ['401 Unauthorized', 'Khi khóa sai hoặc đã thu hồi']],
+    examples: [
+      { title: 'Đổi khóa lấy token', in: 'POST /api/v1/internal/token\n{ "apiKey": "sk-giả-lập-không-dùng-thật" }', out: '{ "access_token": "<JWT RS256>", "token_type": "Bearer", "expires_in": 300, "org_id": "org_41d2" }' },
+      { title: 'Lấy khóa công khai', in: 'GET /.well-known/jwks.json', out: '{ "keys": [ { "kty": "RSA", "alg": "RS256", "kid": "k1", "use": "sig" } ] }' },
+    ],
+  },
+  introOverview: '<b>gateway-auth</b> là biên phantom token của nền tảng. Nó đổi khóa API mờ dạng <code>sk-…</code> lấy JWT RS256 ngắn hạn, rồi công bố khóa công khai để phần còn lại của nền tảng tin được token đó.',
+  introProblem: 'Nếu khóa gốc của khách hàng đi thẳng vào mọi service thì mỗi service đều phải biết cách kiểm nó, và mỗi service đều là một chỗ có thể làm rò khóa. Đổi sang token ngắn hạn có chữ ký giải quyết cả hai: khóa gốc dừng ở biên, và việc kiểm trở thành kiểm chữ ký cục bộ.',
+  introNotThis: 'nó không đăng nhập con người (Zitadel làm việc đó) và không sở hữu sổ khóa API (access giữ sổ đó).',
+  introArch: 'Hono trên Bun, cổng 4080, dùng Redis cho bộ nhớ tạm. Phần lõi là thư viện chung <code>@botticelli/auth</code>, giữ việc ký, dựng claim và kiểm chữ ký. Service này chỉ nối thư viện đó với HTTP, Redis và access. Theo README của iam, việc đổi một thông tin đăng nhập lấy token ngắn hạn cũng là thứ ứng dụng <code>token-exchange</code> của iam sẽ nhận trong tương lai.',
+  introScale: 'Đây là điểm đi qua của mọi lời gọi máy sang máy, nên nó chết là mọi hệ thống của khách hàng mất đường vào, kể cả khi phần còn lại của nền tảng vẫn khỏe. Phụ thuộc nặng nhất là access: nếu access chậm thì mọi lần đổi khóa đều chậm theo, nên bộ nhớ tạm ở Redis là thứ giữ cho nó đứng được.',
+  introStatus: 'Service đang chạy, do nhóm @infra sở hữu. media-server của phiên bản 1 vẫn nhờ blocky nội soi khóa <code>sk-…</code> chứ chưa chuyển sang đây, nên đường khóa API của phiên bản 1 và phiên bản 2 hiện còn tách đôi.',
+});

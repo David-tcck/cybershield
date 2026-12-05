@@ -1,0 +1,18 @@
+<div id="stats" class="panel" role="region" aria-label="Chỉ số" aria-live="off">
+  <h2 style="margin-top:0">{{STATS_TITLE}}</h2>
+  <div class="row"><span>{{IN_LABEL}}</span><b id="sIn"></b></div>
+  <div class="row"><span>Trả về thành công</span><b id="sServed"></b></div>
+  <div class="row"><span>Bị chặn hoặc hỏng</span><b id="sFail"></b></div>
+  <div class="row"><span>Độ trễ xếp hàng</span><b id="sWait"></b></div>
+
+<!-- @include-glob modules/*/stats.html -->
+
+  <h2>Tổng từ lúc bắt đầu</h2>
+  <div class="row"><span>Đã phục vụ</span><b id="tServed"></b></div>
+  <div class="row"><span>Bị chặn hoặc hỏng</span><b id="tFail"></b></div>
+<!-- @include system/stats.html -->
+
+  <h2>Chú giải</h2>
+  <p class="legend muted">{{LEGEND}}</p>
+  <p class="muted" id="scale"></p>
+</div>

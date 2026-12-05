@@ -1,0 +1,5 @@
+        <section id="sec-scale">
+          <h2>Nút thắt và chịu lỗi</h2>
+          <p>Đây là nút thắt tốn nhất của nền tảng, vì mỗi lượt gọi nhiều service và ít nhất một lần gọi mô hình. Khi quá tải thì cách đúng là tăng số bản chạy, vì một lượt không chia nhỏ ra được. Rủi ro lớn thứ hai là chuỗi phụ thuộc: một service chậm ở cuối chuỗi vẫn làm hỏng trải nghiệm ở đầu chuỗi.</p>
+          <p class="muted">Nguyên tắc chung của repo: mọi lời chờ một phụ thuộc bên ngoài phải có hạn thời gian và khởi động ở trạng thái suy giảm, không bao giờ treo vô hạn. Quy tắc này sinh ra sau một sự cố thật, khi thiếu một khóa cấu hình làm client cờ tính năng không bao giờ đồng bộ xong và mọi request treo.</p>
+        </section>

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}: mô phỏng 3D</title>
+<style>
+/* @include kit/styles.css */
+</style>
+</head>
+<body>
+<div id="err"><div><h1>Không tải được thư viện 3D</h1><p class="muted">File này cần kết nối Internet để tải three.js từ cdn.jsdelivr.net. Hãy kiểm tra mạng rồi mở lại.</p></div></div>
+
+<!-- @include kit/panels/toolbar.html -->
+<!-- @include kit/panels/controls.html -->
+<!-- @include kit/panels/stats.html -->
+<!-- @include kit/panels/detail.html -->
+<!-- @include kit/panels/intro.html -->
+<!-- @include kit/panels/story.html -->
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script>window.addEventListener('error', function (e) { if (e.target && e.target.tagName === 'SCRIPT') document.getElementById('err').style.display = 'flex'; }, true);</script>
+<script type="module">
+/* @include kit/js/0-imports.js */
+/* @include system/system.js */
+/* @include kit/js/1-state.js */
+/* @include kit/js/2-helpers.js */
+/* @include kit/js/3-scene-core.js */
+/* @include-glob modules/*/model.js */
+/* @include-glob modules/*/scene.js */
+/* @include-glob modules/*/info.js */
+/* @include-glob modules/*/io.js */
+/* @include-glob modules/*/ui.js */
+/* @include system/scene.js */
+/* @include system/scenarios.js */
+/* @include kit/js/5-ui.js */
+/* @include kit/js/6-review.js */
+/* @include kit/js/7-info-interact.js */
+/* @include kit/js/8-view.js */
+/* @include kit/js/9-intro.js */
+/* @include kit/js/10-loop.js */
+/* @include kit/js/11-cloud.js */
+</script>
+</body>
+</html>

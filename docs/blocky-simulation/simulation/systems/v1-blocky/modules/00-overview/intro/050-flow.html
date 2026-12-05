@@ -1,0 +1,14 @@
+        <section id="i-flow"><h2>Đường đi chung của một request</h2>
+          <ol>
+            <li><b>Người dùng</b> gửi request kèm bearer token. <button data-goto="client">Xem</button></li>
+            <li><b>Ingress</b> chặn phần vượt giới hạn tốc độ. Chặn ở đây rẻ nhất, chưa pod nào bị đánh thức. <button data-goto="ingress">Xem</button></li>
+            <li><b>Tyk</b> định tuyến, và là nơi duy nhất đặt được quota theo tenant. <button data-goto="tyk">Xem</button></li>
+            <li><b>Zitadel</b> kiểm token và trả về ngữ cảnh người dùng. <button data-goto="auth">Xem</button></li>
+            <li><b>Phân giải tenant</b> biến token thành tên database và tên schema. <button data-goto="tenant">Xem</button></li>
+            <li><b>Pod blocky</b> xử lý, dùng chung cho mọi tenant. <button data-goto="blocky">Xem</button></li>
+            <li><b>MongoDB</b> và <b>PostgreSQL</b> trả dữ liệu, mỗi tenant một database và một schema. <button data-goto="mongo">Mongo</button> <button data-goto="postgres">Postgres</button></li>
+            <li><b>LiteLLM</b> gọi mô hình, nếu request cần sinh câu trả lời. <button data-goto="litellm">Xem</button></li>
+          </ol>
+          <p>Hai luồng quan trọng nhất đi trên khung này được tách riêng ở hai mục ngay sau: tải tài liệu lên, và đặt một câu hỏi.</p>
+          <p>Hai nhánh chạy ngoài đường đi này: <button data-goto="textract">textract</button> nạp tài liệu bất đồng bộ, và <button data-goto="telemetry">Alloy và Loki</button> mang log ra khỏi cụm.</p>
+        </section>

@@ -1,0 +1,1710 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workflows: đồ thị các bước chạy bền: mô phỏng 3D</title>
+<style>
+  :root { --bg:#0b0f14; --panel:rgba(17,22,29,.92); --border:#243040; --text:#e6edf3; --muted:#8b98a8; --primary:#38bdf8; --ok:#22c55e; --warn:#f59e0b; --bad:#ef4444;
+          --elev:#18202a; --sunken:#0e141b; --accent-bg:#0f2a3a; --modal:#0f141b; --code:#93c5fd; --backdrop:rgba(4,7,10,.82); color-scheme:dark; }
+  body.light { --bg:#eef2f6; --panel:rgba(255,255,255,.95); --border:#cbd5e1; --text:#1b2430; --muted:#566373; --primary:#0b6bcb; --ok:#15803d; --warn:#b45309; --bad:#c62828;
+          --elev:#e8edf3; --sunken:#f5f7fa; --accent-bg:#dbeafb; --modal:#ffffff; --code:#0b4f9e; --backdrop:rgba(30,40,55,.5); color-scheme:light; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--text); font:13px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; overflow:hidden; }
+  canvas { display:block; }
+  .panel { position:fixed; background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:12px 14px; backdrop-filter: blur(6px); }
+  #controls { top:12px; left:12px; width:300px; max-height:calc(100% - 24px); overflow:auto; }
+  #stats { top:12px; right:12px; width:290px; }
+  #story { bottom:12px; left:324px; right:314px; min-height:64px; }
+  h1 { font-size:15px; margin:0 0 2px; }
+  h2 { font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:12px 0 6px; }
+  p { margin:4px 0; }
+  .muted { color:var(--muted); font-size:12px; }
+  label { display:block; margin:8px 0 2px; font-size:12px; color:var(--muted); }
+  label b { color:var(--text); float:right; font-variant-numeric:tabular-nums; }
+  label.check { display:flex; gap:8px; align-items:flex-start; color:var(--text); cursor:pointer; }
+  label.check input { margin-top:2px; accent-color:var(--primary); }
+  input[type=range] { width:100%; accent-color:var(--primary); }
+  button { background:var(--elev); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:6px 8px; font:inherit; cursor:pointer; text-align:left; width:100%; margin-top:5px; }
+  button:hover, button:focus-visible { border-color:var(--primary); outline:none; }
+  button.active { border-color:var(--primary); background:var(--accent-bg); }
+  .row { display:flex; justify-content:space-between; gap:8px; padding:2px 0; font-variant-numeric:tabular-nums; }
+  .row span:first-child { color:var(--muted); }
+  .ok { color:var(--ok); } .warn { color:var(--warn); } .bad { color:var(--bad); }
+  .bar { height:8px; background:var(--elev); border-radius:4px; overflow:hidden; margin:3px 0 6px; }
+  .bar i { display:block; height:100%; width:0; background:var(--ok); }
+  .legend span { display:inline-block; margin-right:10px; white-space:nowrap; }
+  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:4px; vertical-align:-1px; }
+  #detail { top:12px; right:12px; width:var(--dw, 410px); max-height:calc(100% - 24px); overflow:auto; z-index:5; display:none; }
+  #detail.open { display:block; }
+  body.detail-open #story { right:calc(var(--dw, 410px) + 24px); }
+  #detail h1 { font-size:17px; padding-right:34px; }
+  #detail h2 { color:var(--primary); margin-top:16px; }
+  #detail ul { margin:4px 0; padding-left:18px; }
+  #detail li { margin:4px 0; }
+  #detail .tag { display:inline-block; font-size:11px; color:var(--muted); border:1px solid var(--border); border-radius:999px; padding:1px 8px; margin-bottom:6px; }
+  #detail .issue { border:1px solid var(--border); border-radius:8px; padding:8px 10px; margin:6px 0; background:var(--sunken); }
+  #detail .issue b { display:block; color:var(--warn); margin-bottom:2px; }
+  #detail .issue span { color:var(--text); }
+  #detail .issue em { font-style:normal; color:var(--ok); font-weight:600; }
+  #detail code { font:12px ui-monospace,Menlo,monospace; color:var(--code); word-break:break-all; }
+  #detail .live { border-left:3px solid var(--primary); padding:6px 10px; background:var(--accent-bg); border-radius:0 6px 6px 0; margin:8px 0; }
+  #closeDetail { position:absolute; top:8px; right:8px; width:30px; text-align:center; margin:0; padding:4px 0; }
+  .chips { display:flex; flex-wrap:wrap; gap:5px; }
+  .chips button { width:auto; margin:0; padding:3px 8px; font-size:12px; border-radius:999px; }
+  #bar { top:12px; left:12px; right:12px; margin:0 auto; width:fit-content; padding:6px 8px; display:flex; flex-wrap:wrap; gap:5px; justify-content:center; z-index:6; max-width:calc(100% - 24px); }
+  #bar button { width:auto; margin:0; padding:4px 10px; font-size:12px; border-radius:999px; white-space:nowrap; }
+  #bar button[aria-pressed=true] { border-color:var(--primary); background:var(--accent-bg); }
+  #bar button[aria-pressed=false] { color:var(--muted); }
+  #bar .sep { width:1px; background:var(--border); margin:2px 3px; }
+  body.no-controls #controls, body.no-stats #stats, body.no-story #story, body.detail-open #stats { display:none; }
+  body.no-controls #story { left:12px; }
+  body.no-stats:not(.detail-open) #story { right:12px; }
+  #controls, #stats, #detail { top:var(--top, 58px); max-height:calc(100% - var(--top, 58px) - 12px); }
+  h2.sec { cursor:pointer; user-select:none; display:flex; justify-content:space-between; align-items:center; border-radius:4px; }
+  h2.sec:hover, h2.sec:focus-visible { color:var(--text); outline:none; }
+  h2.sec::after { content:'▾'; font-size:12px; }
+  h2.sec.closed::after { content:'▸'; }
+  .sec-hidden { display:none !important; }
+  #intro { position:fixed; inset:0; z-index:20; background:var(--backdrop); display:none; align-items:center; justify-content:center; padding:20px; }
+  #intro.open { display:flex; }
+  .intro-box { width:min(1180px,100%); height:min(900px,100%); background:var(--modal); border:1px solid var(--border); border-radius:14px; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 30px 80px rgba(0,0,0,.6); }
+  .intro-box header { display:flex; justify-content:space-between; gap:16px; align-items:flex-start; padding:18px 22px; border-bottom:1px solid var(--border); }
+  .intro-box header h1 { font-size:19px; line-height:1.3; }
+  #closeIntro { width:34px; text-align:center; margin:0; flex:none; }
+  .intro-body { display:flex; min-height:0; flex:1; }
+  #introToc { width:250px; flex:none; overflow:auto; padding:14px 10px; border-right:1px solid var(--border); }
+  #introToc a { display:block; padding:5px 10px; border-radius:6px; color:var(--muted); text-decoration:none; font-size:13px; }
+  #introToc a:hover, #introToc a:focus-visible, #introToc a.on { color:var(--text); background:var(--elev); outline:none; }
+  #introText { overflow:auto; padding:6px 30px 40px; flex:1; font-size:14px; line-height:1.65; scroll-behavior:smooth; }
+  #introText section { max-width:820px; padding-top:18px; }
+  #introText h2 { font-size:18px; text-transform:none; letter-spacing:0; color:var(--text); margin:14px 0 8px; padding-bottom:6px; border-bottom:1px solid var(--border); }
+  #introText h3 { font-size:14px; color:var(--primary); margin:16px 0 4px; }
+  #introText p { margin:8px 0; }
+  #introText ul, #introText ol { margin:6px 0; padding-left:22px; }
+  #introText li { margin:5px 0; }
+  #introText table { width:100%; border-collapse:collapse; margin:10px 0; font-size:13px; }
+  #introText th, #introText td { text-align:left; vertical-align:top; padding:7px 10px; border:1px solid var(--border); }
+  #introText th { background:var(--elev); color:var(--muted); font-weight:600; }
+  #introText code { font:12.5px ui-monospace,Menlo,monospace; color:var(--code); }
+  #introText button { width:auto; display:inline-block; margin:0 0 0 4px; padding:1px 9px; font-size:12px; border-radius:999px; color:var(--primary); }
+  .cards { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin:12px 0; }
+  .cards div { border:1px solid var(--border); border-radius:8px; padding:10px 12px; background:var(--sunken); }
+  .cards b { display:block; color:var(--primary); margin-bottom:3px; }
+  .cards span { font-size:13px; color:var(--muted); }
+  @media (max-width: 860px) { #introToc { display:none; } .cards { grid-template-columns:1fr; } #introText { padding:6px 16px 30px; } }
+  #err { position:fixed; inset:0; display:none; align-items:center; justify-content:center; text-align:center; padding:24px; }
+  @media (max-width: 980px) { #story, body.detail-open #story { left:12px; right:12px; } #stats { display:none; } #controls { width:250px; max-height:55%; } #detail { left:12px; width:auto; top:auto; bottom:12px; max-height:60%; } }
+
+  /* ---------- Review theo module ---------- */
+  .review { border-top:1px solid var(--border); margin-top:18px; padding-top:4px; }
+  .review textarea { width:100%; box-sizing:border-box; resize:vertical; min-height:84px; padding:8px 10px; border-radius:8px; border:1px solid var(--border); background:var(--sunken); color:var(--text); font:inherit; line-height:1.45; }
+  .review textarea:focus-visible { outline:2px solid var(--primary); outline-offset:1px; }
+  .review-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:8px; }
+  .review-actions button { width:auto; margin:0; }
+  #rvCopy, #rvOvCopy { border-color:var(--primary); color:var(--primary); }
+  #rvPath { font-size:11px; margin-top:6px; word-break:break-all; }
+  #chips button.has-review::after { content:""; display:inline-block; width:6px; height:6px; margin-left:6px; border-radius:50%; background:var(--warn); vertical-align:middle; }
+
+  /* ---------- Thu gọn trong bảng chi tiết, context của module ---------- */
+  #detail .fold { width:auto; margin:8px 0 0; padding:3px 10px; font-size:12px; }
+  #detail h2.sec { cursor:pointer; }
+  #ctxBody ul { margin:6px 0; padding-left:18px; }
+  #ctxBody code, #ctxMd { font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:11.5px; }
+  #ctxFull { margin-top:8px; }
+  #ctxFull summary { cursor:pointer; color:var(--primary); }
+  #ctxMd { white-space:pre-wrap; word-break:break-word; background:var(--sunken); border:1px solid var(--border); border-radius:8px; padding:10px; max-height:340px; overflow:auto; color:var(--text); }
+
+  /* ---------- Sửa trực tiếp bằng Claude (chỉ khi trang chạy trong Claude) ---------- */
+  #rvFix { border-color:var(--ok); color:var(--ok); font-weight:600; }
+  #rvProposal { border:1px solid var(--primary); border-radius:8px; padding:4px 12px 12px; margin-top:10px; background:var(--sunken); }
+  #rvProposal h3 { color:var(--primary); font-size:13px; margin:10px 0 2px; }
+  #rvPropBody h4 { margin:10px 0 2px; font-size:12px; color:var(--warn); text-transform:uppercase; letter-spacing:.04em; }
+  #rvPropBody ul { margin:4px 0; padding-left:18px; }
+  #rvPropBody p { margin:4px 0; }
+  #rvApply { border-color:var(--ok); color:var(--ok); font-weight:600; }
+  #rvCloud { margin-top:8px; }
+
+  /* ---------- Kéo dãn chiều rộng bảng chi tiết (và ô review bên trong) ---------- */
+  #dGrip { position:fixed; top:var(--top, 58px); bottom:12px; right:calc(var(--dw, 410px) + 8px); width:10px; z-index:6; cursor:ew-resize; display:none; touch-action:none; border-radius:5px; }
+  body.detail-open #dGrip { display:block; }
+  #dGrip::after { content:""; position:absolute; left:4px; top:50%; width:3px; height:44px; margin-top:-22px; border-radius:2px; background:var(--border); }
+  #dGrip:hover::after, #dGrip:focus-visible::after, #dGrip.drag::after { background:var(--primary); height:72px; margin-top:-36px; }
+  #dGrip:focus-visible { outline:2px solid var(--primary); }
+  body.resizing { user-select:none; cursor:ew-resize; }
+  @media (max-width: 980px) { #dGrip { display:none !important; } }
+
+  /* ---------- Đầu vào, đầu ra, ví dụ ---------- */
+  #detail dl.io { margin:6px 0; }
+  #detail dl.io dt { font-weight:600; color:var(--text); margin-top:8px; }
+  #detail dl.io dd { margin:2px 0 0 0; padding-left:10px; border-left:2px solid var(--border); color:var(--text); }
+  #detail .ex { border:1px solid var(--border); border-radius:8px; padding:8px 10px; margin:8px 0; background:var(--sunken); }
+  #detail .ex > b { display:block; margin-bottom:4px; }
+  #detail .exl { display:block; margin:8px 0 3px; font-size:11px; font-weight:600; letter-spacing:.05em; text-transform:uppercase; color:var(--primary); }
+  #detail .ex pre { margin:0; padding:8px 10px; border-radius:6px; border:1px solid var(--border); background:var(--bg, transparent); color:var(--code); font:12px/1.5 ui-monospace,Menlo,monospace; white-space:pre-wrap; overflow-wrap:anywhere; max-height:320px; overflow:auto; }
+  #introText .note { border-left:3px solid var(--warn); background:var(--sunken); padding:8px 12px; border-radius:0 6px 6px 0; margin:10px 0; }
+</style>
+</head>
+<body>
+<div id="err"><div><h1>Không tải được thư viện 3D</h1><p class="muted">File này cần kết nối Internet để tải three.js từ cdn.jsdelivr.net. Hãy kiểm tra mạng rồi mở lại.</p></div></div>
+
+<div id="bar" class="panel" role="toolbar" aria-label="Ẩn hiện các phần">
+  <button id="openIntro" title="Phím I" style="border-color:var(--primary);color:var(--primary)">Giới thiệu dự án</button>
+  <span class="sep"></span>
+  <button data-toggle="controls" aria-pressed="true" title="Phím 1">Điều khiển</button>
+  <button data-toggle="stats" aria-pressed="true" title="Phím 2">Chỉ số</button>
+  <button data-toggle="story" aria-pressed="true" title="Phím 3">Diễn giải</button>
+  <span class="sep"></span>
+  <button data-toggle="labels" aria-pressed="true" title="Phím 4">Nhãn</button>
+  <button data-toggle="particles" aria-pressed="true" title="Phím 5">Hạt</button>
+  <button data-toggle="grid" aria-pressed="true" title="Phím 6">Lưới nền</button>
+  <span class="sep"></span>
+  <button data-toggle="running" aria-pressed="true" title="Phím cách">Đang chạy</button>
+  <button id="themeBtn" title="Phím T">Giao diện: Tối</button>
+  <span class="sep"></span>
+  <button id="rvAll" title="Sao chép prompt gồm mọi ghi chú review, chia theo module">Review: 0</button>
+  <button id="hideAll" title="Phím H">Ẩn tất cả bảng</button>
+</div>
+
+<div id="controls" class="panel" role="region" aria-label="Điều khiển mô phỏng">
+  <h1>workflows: đồ thị các bước chạy bền</h1>
+  <p class="muted">Bên trong <b>workflows</b>: đồ thị gồm nút và cạnh, chạy bền trên Restate, có bước dừng chờ người phê duyệt, có biến và bí mật riêng, và phân quyền theo người lẫn theo nhóm. <b>Mọi con số là giả định, chưa đo.</b></p>
+
+  <h2>Kịch bản</h2>
+  <div id="scenarios"></div>
+
+  <h2>Tải vào service</h2>
+  <label>Lời gọi mỗi giây <b id="vRps"></b></label>
+  <input id="rps" type="range" min="0" max="1000" step="1" aria-label="Lời gọi mỗi giây">
+
+
+<label>Tỉ lệ request sai định dạng <b data-val="badRate" data-unit="%"></b></label>
+  <input type="range" data-param="badRate" min="0" max="40" step="0.5" aria-label="Tỉ lệ request sai định dạng">
+<label class="check"><input type="checkbox" data-param="fgaUp"> OpenFGA với tới được</label>
+<label>Số bản chạy <b data-val="pods"></b></label>
+  <input type="range" data-param="pods" min="1" max="40" step="1" aria-label="Số bản chạy">
+  <label class="check"><input type="checkbox" data-param="auto"> Tự co giãn theo tải</label>
+<label>Kích thước pool kết nối <b data-val="dbPool"></b></label>
+  <input type="range" data-param="dbPool" min="2" max="300" step="2" aria-label="Kích thước pool kết nối">
+<label class="check"><input type="checkbox" data-param="depsUp"> Phụ thuộc trả lời được</label>
+
+  <button id="reset">Xóa hàng đợi và bộ đếm</button>
+
+  <h2>Giải thích từng phần</h2>
+  <p class="muted">Bấm vào một khối trong cảnh 3D, hoặc chọn ở đây:</p>
+  <div class="chips" id="chips"></div>
+  <p class="muted" style="margin-top:8px">Kéo chuột để xoay, cuộn để phóng to. Bấm vào tiêu đề từng mục để thu gọn. Phím tắt: I mở giới thiệu dự án, T đổi giao diện sáng tối, 1 đến 6 ẩn hiện, phím cách tạm dừng, H ẩn tất cả.</p>
+  <p class="muted"><a href="index.html" style="color:var(--primary)">← Danh sách mọi mô phỏng của repo</a></p>
+</div>
+<div id="stats" class="panel" role="region" aria-label="Chỉ số" aria-live="off">
+  <h2 style="margin-top:0">Toàn service (mỗi giây)</h2>
+  <div class="row"><span>Lời gọi vào</span><b id="sIn"></b></div>
+  <div class="row"><span>Trả về thành công</span><b id="sServed"></b></div>
+  <div class="row"><span>Bị chặn hoặc hỏng</span><b id="sFail"></b></div>
+  <div class="row"><span>Độ trễ xếp hàng</span><b id="sWait"></b></div>
+
+<h2>Lớp vào</h2>
+  <div class="row"><span>Bị trả 400</span><b id="mBad"></b></div>
+<div class="row"><span>Token hỏng</span><b id="mUnauth"></b></div>
+<div class="row"><span>Bị từ chối quyền</span><b id="mDenied"></b></div>
+  <div class="row"><span>OpenFGA</span><b id="mFga"></b></div>
+<h2>Lõi service</h2>
+  <div class="row"><span>Bản chạy</span><b id="mPods"></b></div>
+  <div class="row"><span>Đơn vị việc mỗi giây</span><b id="mWork"></b></div>
+  <div class="row"><span>Mức dùng</span><b id="mUtil"></b></div>
+  <div class="bar"><i id="bApp"></i></div>
+<h2>Dữ liệu</h2>
+  <div class="row"><span>Truy vấn mỗi giây</span><b id="mDb"></b></div>
+  <div class="bar"><i id="bDb"></i></div>
+<div class="row"><span>Sự kiện mỗi giây</span><b id="mEvt"></b></div>
+<h2>Phụ thuộc</h2>
+  <div class="row"><span>Lời gọi ra mỗi giây</span><b id="mCalls"></b></div>
+  <div class="row"><span>Phụ thuộc</span><b id="mDeps"></b></div>
+<div class="row"><span>Dòng log mỗi giây</span><b id="mLog"></b></div>
+
+  <h2>Tổng từ lúc bắt đầu</h2>
+  <div class="row"><span>Đã phục vụ</span><b id="tServed"></b></div>
+  <div class="row"><span>Bị chặn hoặc hỏng</span><b id="tFail"></b></div>
+
+
+  <h2>Chú giải</h2>
+  <p class="legend muted"><span><i class="dot" style="background:#38bdf8"></i>lời gọi thường</span><span><i class="dot" style="background:#ef4444"></i>bị chặn hoặc hỏng</span><span><i class="dot" style="background:#a78bfa"></i>trả từ bộ nhớ tạm</span><span><i class="dot" style="background:#22c55e"></i>sự kiện và log</span></p>
+  <p class="muted" id="scale"></p>
+</div>
+<aside id="detail" class="panel" role="dialog" aria-labelledby="dTitle" tabindex="-1">
+  <button id="closeDetail" aria-label="Đóng phần giải thích">✕</button>
+  <span class="tag" id="dTag"></span>
+  <h1 id="dTitle"></h1>
+  <button id="dFold" class="fold">Thu gọn tất cả</button>
+  <div id="dBody"></div>
+  <section class="review ctx" aria-label="Context của module">
+    <h2 data-sec="d:ctx">Context của module này</h2>
+    <div id="ctxBody"></div>
+    <details id="ctxFull"><summary>Xem toàn bộ CONTEXT.md</summary><pre id="ctxMd"></pre></details>
+  </section>
+  <section class="review" aria-labelledby="rvTitle">
+    <h2 id="rvTitle" data-sec="d:review">Review và prompt sửa module này</h2>
+    <p class="muted">Ghi điều cần sửa. Ghi chú tự lưu trong trình duyệt. Bấm “Sao chép prompt” rồi dán vào một phiên Claude đang mở thư mục dự án. Phiên đó chỉ sửa đúng thư mục của module này.</p>
+    <textarea id="rvText" data-review rows="5" aria-labelledby="rvTitle" placeholder="Ví dụ: thêm vấn đề “một tenant tải lên hàng loạt” và cách xử lý, sửa lại phần use case cho ngắn hơn…"></textarea>
+    <label class="check"><input type="checkbox" id="rvFull"> Kèm toàn bộ CONTEXT.md trong prompt (dùng khi phiên Claude không đọc được file dự án)</label>
+    <div class="review-actions">
+      <button id="rvFix" hidden>Sửa ngay bằng Claude</button>
+      <button id="rvStop" hidden>Dừng</button>
+      <button id="rvCopy" data-review-copy>Sao chép prompt</button>
+      <button id="rvClear">Xóa ghi chú</button>
+      <span id="rvStatus" class="muted" role="status"></span>
+    </div>
+    <p class="muted" id="rvCloud" role="status" hidden></p>
+    <div id="rvProposal" hidden>
+      <h3>Đề xuất của Claude</h3>
+      <p class="muted" id="rvPropNote"></p>
+      <div id="rvPropBody"></div>
+      <div class="review-actions">
+        <button id="rvApply">Áp dụng</button>
+        <button id="rvDiscard">Bỏ đề xuất</button>
+      </div>
+    </div>
+    <div class="review-actions"><button id="rvRestore" hidden>Khôi phục nội dung gốc của module</button></div>
+    <p class="muted" id="rvPath"></p>
+  </section>
+</aside>
+<div id="dGrip" role="separator" aria-orientation="vertical" aria-label="Kéo để đổi chiều rộng bảng chi tiết" tabindex="0" title="Kéo để đổi chiều rộng. Bấm đúp để về mặc định. Phím ← → cũng dùng được."></div>
+<div id="intro" role="dialog" aria-modal="true" aria-labelledby="introTitle" tabindex="-1">
+  <div class="intro-box">
+    <header>
+      <div>
+        <h1 id="introTitle">workflows: đồ thị các bước chạy bền</h1>
+        <p class="muted">Mô phỏng nội bộ · service đang chạy · Hono trên Bun, Drizzle, PostgreSQL, Restate, OpenFGA</p>
+      </div>
+      <button id="closeIntro" aria-label="Đóng phần giới thiệu">✕</button>
+    </header>
+    <div class="intro-body">
+      <nav aria-label="Mục lục" id="introToc"></nav>
+      <article id="introText">
+
+        <section id="sec-overview">
+          <h2>Tổng quan</h2>
+          <p><b>workflows</b> giữ và chạy các đồ thị bước mà người dùng dựng trên canvas. Nó là một trong hai nơi dùng Restate, nên một lần chạy là bền: hỏng giữa chừng thì chạy tiếp đúng chỗ.</p>
+          <p>Chạy ở cổng <code>4083</code> khi chạy máy cá nhân. Mã nguồn ở <code>packages/workflows/</code>.</p>
+          <p class="muted"><b>Trạng thái thật:</b> hình dạng vẽ ở đây đọc ra từ mã nguồn của repo. <b>Mọi con số trong mô phỏng là giả định</b>: repo không chứa số đo lời gọi mỗi giây, độ trễ, số bản chạy hay kích thước pool. Dùng trang này để hiểu cấu trúc, đừng dùng để lập kế hoạch dung lượng.</p>
+        </section>
+        <section id="sec-problem">
+          <h2>Bài toán service này giải</h2>
+          <p>Nhiều việc trong doanh nghiệp là chuỗi nhiều bước, kéo dài hàng phút hoặc hàng ngày, và có bước cần người duyệt. Một lời gọi HTTP bình thường không chịu được chuyện đó: nó hết hạn, nó không nhớ đã làm tới đâu, và nó không dừng chờ ai được.</p>
+          <p><b>Việc nó KHÔNG làm:</b> nó không chạy agent (mastra-operators làm việc đó) và không cấp môi trường chạy mã (sandboxes làm việc đó).</p>
+        </section>
+        <section id="sec-users">
+          <h2>Ai gọi và để làm gì</h2>
+          <ul>
+          <li><b>frontend</b>: người dùng dựng đồ thị trên canvas và bấm chạy.</li>
+          <li><b>Bộ lập lịch và webhook</b>: kích hoạt một lần chạy mà không có người ngồi chờ.</li>
+          <li><b>mastra-operators</b>: agent nhờ một workflow làm một việc dài.</li>
+          </ul>
+          <p>Bấm vào <button data-goto="caller">khối Bên gọi</button> trong cảnh 3D để xem chi tiết đường vào.</p>
+        </section>
+        <section id="sec-flow">
+          <h2>Một lời gọi đi qua những gì</h2>
+          <p>Một lời gọi đi lần lượt qua các tầng, và trang này vẽ đúng thứ tự đó từ trái sang phải:</p>
+          <ol>
+          <li><button data-goto="http">Lớp HTTP</button>: Hono chọn handler theo đường dẫn, kiểm dữ liệu gửi lên bằng schema, sinh đặc tả OpenAPI.</li>
+          <li><button data-goto="auth">Xác thực</button>: kiểm token, dựng bối cảnh người dùng.</li>
+          <li><button data-goto="authz">Phân quyền</button>: hỏi OpenFGA người này có được phép không.</li>
+          <li><button data-goto="app">Lõi nghiệp vụ</button>: nơi quyết định thật sự được đưa ra.</li>
+          <li><button data-goto="store">Lưu trữ</button>: đọc và ghi Postgres của riêng service.</li>
+          <li><button data-goto="bus">Sự kiện</button>: công bố việc đã xảy ra lên NATS cho bối cảnh khác nghe.</li>
+          <li><button data-goto="out">Gọi ra</button>: hỏi những service mà nó phụ thuộc.</li>
+          <li><button data-goto="obs">Quan sát</button>: log đi về Loki, xem qua Grafana.</li>
+          </ol>
+        </section>
+        <section id="sec-api">
+          <h2>Bề mặt API</h2>
+          <p>Các nhóm đường dẫn đọc ra từ mã nguồn:</p>
+          <ul>
+          <li><code>/api/v1/workflows</code></li>
+          <li><code>/api/v1/workflows/:workflowId/nodes</code></li>
+          <li><code>/api/v1/workflows/:workflowId/edges</code></li>
+          <li><code>/api/v1/workflows/:workflowId/allowed-users</code></li>
+          <li><code>/api/v1/workflows/:workflowId/allowed-groups</code></li>
+          <li><code>/api/v1/workflows/:workflowId/completion-webhook</code></li>
+          <li><code>/api/v1/workflows/:workflowId/doctor</code></li>
+          <li><code>/api/v1/workflow-approvals</code></li>
+          <li><code>/api/v1/workflow-secrets</code></li>
+          <li><code>/api/v1/workflow-variables</code></li>
+          <li><code>/api/v1/workflow-settings</code></li>
+          <li><code>/api/v1/workflow-permissions</code></li>
+          <li><code>/_internal/workers</code></li>
+          </ul>
+          <p class="muted">Đường dẫn <code>/api/v1/internal/…</code> dành cho máy gọi máy, không dành cho trình duyệt. Đường dẫn <code>/admin/…</code> hoặc <code>/staff/…</code> dành cho người vận hành.</p>
+        </section>
+        <section id="sec-arch">
+          <h2>Kiến trúc bên trong</h2>
+          <p>Hono trên Bun với Drizzle và Postgres, cổng 4083. Dùng Restate cho tính bền của một lần chạy, OpenFGA cho phân quyền theo người và theo nhóm. Giao diện canvas nằm ở thư viện <code>libs/workflow-ui</code>, không nằm trong service này.</p>
+        </section>
+        <section id="sec-data">
+          <h2>Dữ liệu nó sở hữu</h2>
+          <p>Các bảng chính trong mã nguồn:</p><ul>
+          <li><code>workflows</code></li>
+          <li><code>workflow_triggers</code></li>
+          <li><code>workflow_completion_webhooks</code></li>
+          <li><code>workflow_authz_sweeps</code></li>
+          <li><code>owned</code></li>
+          <li><code>other</code></li>
+          </ul>
+          <p><b>Nguyên tắc:</b> không service nào khác đọc thẳng các bảng này. Muốn lấy thì gọi API hoặc nghe sự kiện.</p>
+          <p>Migration luôn sinh bằng công cụ, không viết tay. Tệp nhật ký và bản chụp là sản phẩm sinh ra.</p>
+        </section>
+        <section id="sec-events">
+          <h2>Sự kiện</h2>
+          <p><b>Công bố:</b></p><ul>
+          <li><code>ai.blockbrain.workflows.workflow-created.v1</code></li>
+          </ul>
+          
+          
+          <p class="muted">Chủ đề đặt theo dạng <code>ai.blockbrain.&lt;miền&gt;.&lt;việc&gt;.vN</code>. Việc xử lý hỏng rơi vào hàng đợi thư chết, chủ đề bắt đầu bằng <code>ai.blockbrain.dlq.</code></p>
+        </section>
+        <section id="sec-scale">
+          <h2>Nút thắt và chịu lỗi</h2>
+          <p>Tải của workflows không giống tải của một API thường: một lần chạy sống lâu và chiếm chỗ, nên số lần chạy đồng thời mới là thứ cần nhìn, chứ không phải số request mỗi giây. Bước phê duyệt là chỗ dễ kẹt nhất, vì nó chờ người chứ không chờ máy.</p>
+          <p class="muted">Nguyên tắc chung của repo: mọi lời chờ một phụ thuộc bên ngoài phải có hạn thời gian và khởi động ở trạng thái suy giảm, không bao giờ treo vô hạn. Quy tắc này sinh ra sau một sự cố thật, khi thiếu một khóa cấu hình làm client cờ tính năng không bao giờ đồng bộ xong và mọi request treo.</p>
+        </section>
+        <section id="sec-ops">
+          <h2>Vận hành và tìm lỗi</h2>
+          <p>Trong Loki, lọc theo nhãn <code>deploy="botticelli-workflows"</code> và <code>env</code>. Nhãn <code>deploy</code> là tên deployment của Kubernetes, không phải tên package, nên đoán sai là trả về rỗng mà không báo lỗi.</p>
+          <p>Có hai Grafana: một cho <code>htz-dev</code> và <code>staging</code>, một cho <code>prod</code> và <code>stackit</code> kể từ ngày 11 tháng 11 năm 2026. Hỏi nhầm chỗ cũng trả về rỗng.</p>
+          <p>Thêm một lời gọi từ service này sang service khác thì phải thêm URL của service đích vào cấu hình đã triển khai ở <b>mọi</b> môi trường. Mã nguồn để mặc định là localhost, nên thiếu cấu hình thì lời gọi hỏng im lặng.</p>
+        </section>
+        <section id="sec-roadmap">
+          <h2>Hiện trạng và điều chưa biết</h2>
+          <p>Service đang chạy. Bản đồ kiến trúc sống của phần workflow, gồm cả giao diện canvas và agent dựng workflow, do agent <code>workflow-explainer</code> trong repo giữ.</p>
+          <p><b>Chưa biết, và trang này không trả lời được:</b> lưu lượng thật mỗi giây, số bản chạy thật, kích thước pool thật và độ trễ p95. Khi có số đo từ Grafana thì sửa giá trị mặc định trong <code>docs/simulation/specs/workflows.mjs</code> và bỏ chú thích giả định.</p>
+        </section>
+        <section class="review" id="rvOverview" aria-labelledby="rvOvTitle">
+          <h2 id="rvOvTitle" data-nonumber>Review phần giới thiệu chung</h2>
+          <p class="muted">Ghi điều cần sửa trong phần giới thiệu (thư mục <code>systems/workflows/modules/00-overview/</code>), rồi sao chép prompt và dán vào một phiên Claude.</p>
+          <textarea id="rvOvText" rows="4" aria-labelledby="rvOvTitle" placeholder="Ví dụ: mục Luồng 2 cần nói rõ hơn chỗ xếp hạng lại, mục Quy mô viết ngắn lại…"></textarea>
+          <div class="review-actions">
+            <button id="rvOvCopy">Sao chép prompt</button>
+            <span id="rvOvStatus" class="muted" role="status"></span>
+          </div>
+          <p class="muted" id="rvOvCloud" hidden></p>
+        </section>
+      </article>
+    </div>
+  </div>
+</div>
+
+<div id="story" class="panel" role="status" aria-live="polite">
+  <h2 style="margin-top:0">Chuyện gì đang xảy ra</h2>
+  <div id="storyText"></div>
+</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script>window.addEventListener('error', function (e) { if (e.target && e.target.tagName === 'SCRIPT') document.getElementById('err').style.display = 'flex'; }, true);</script>
+<script type="module">
+// ── kit/js/0-imports.js ──
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ── systems/workflows/system.js ──
+/* ======================================================================
+   HỆ THỐNG: workflows: đồ thị các bước chạy bền
+   File do docs/simulation/gen.mjs sinh ra từ docs/simulation/specs/workflows.mjs. Sửa ở spec, đừng sửa ở đây.
+
+   MỌI CON SỐ LÀ GIẢ ĐỊNH, KHÔNG PHẢI SỐ ĐO.
+   ====================================================================== */
+const SYS = {
+  key: 'workflows',
+  group: 'Lõi sản phẩm',
+  title: 'workflows: đồ thị các bước chạy bền',
+  subject: 'service giữ và chạy workflow nhiều bước, có phê duyệt, biến và bí mật',
+  stackLine: 'Hono, Drizzle, Postgres, Restate, OpenFGA',
+  introTitle: 'workflows: đồ thị các bước chạy bền',
+  statusNote: 'Trang này vẽ bên trong workflows, một service đang chạy trong repo. Hình dạng đọc ra từ mã nguồn, nhưng mọi con số là giả định, không phải số đo.',
+  order: ['caller', 'http', 'auth', 'authz', 'app', 'store', 'bus', 'out', 'obs'],
+  params: { rps: 60 },
+  rpsMax: 8000,
+  camera: { pos: [-2, 86, 164], target: [-2, 2, 0] },
+  x: { caller: -70, http: -38, auth: -24, authz: -10, app: 8, store: 30, bus: 30, out: 52, obs: 52 },
+  lanes: null,
+  flow: () => ({"badReq":0,"unauth":0,"denied":0,"work":0,"cap":0,"util":0,"pods":0,"dbQ":0,"dbCap":0,"dbOver":0,"evts":0,"calls":0,"outFail":0,"logLines":0}),
+  scaleText: (r) => `Mỗi hạt ≈ ${fmt(Math.max(1, P.rps / spawnRate()))} lời gọi. Trang này vẽ BÊN TRONG một service, nên không chia làn theo tenant.`,
+  defaultStory: (r) => `<p><b class="ok">Service theo kịp tải.</b> ${fmt(r.inn)} lời gọi/giây vào, ${fmt(r.work)} đơn vị việc/giây chạy trên ${nf.format(r.pods)} bản chạy (mức dùng ${Math.round(r.util * 100)}%), sinh ra ${fmt(r.dbQ)} truy vấn và ${fmt(r.calls)} lời gọi ra mỗi giây. Độ trễ xếp hàng: ${fmtWait(r.wait)}.</p>`,
+  text: {
+    LEAD: 'Bên trong <b>workflows</b>: đồ thị gồm nút và cạnh, chạy bền trên Restate, có bước dừng chờ người phê duyệt, có biến và bí mật riêng, và phân quyền theo người lẫn theo nhóm. <b>Mọi con số là giả định, chưa đo.</b>',
+    LOAD_TITLE: 'Tải vào service',
+    LOAD_LABEL: 'Lời gọi mỗi giây',
+    STATS_TITLE: 'Toàn service (mỗi giây)',
+    IN_LABEL: 'Lời gọi vào',
+    INTRO_SUB: 'Mô phỏng nội bộ · service đang chạy · Hono trên Bun, Drizzle, PostgreSQL, Restate, OpenFGA',
+    LEGEND: '<span><i class="dot" style="background:#38bdf8"></i>lời gọi thường</span><span><i class="dot" style="background:#ef4444"></i>bị chặn hoặc hỏng</span><span><i class="dot" style="background:#a78bfa"></i>trả từ bộ nhớ tạm</span><span><i class="dot" style="background:#22c55e"></i>sự kiện và log</span>',
+  },
+  rules: [
+    'Chỉ sửa trong docs/simulation/specs/workflows.mjs rồi sinh lại. File trong systems/workflows/ do gen.mjs sinh ra, sửa tay sẽ bị ghi đè.',
+    'Sửa xong chạy: node docs/simulation/gen.mjs workflows && node docs/simulation/build.mjs --only workflows && node docs/simulation/verify.mjs workflows',
+    'Trang này vẽ BÊN TRONG service workflows như mã nguồn hiện có. Không thêm thành phần repo không có. Phần nào là đề xuất thì ghi rõ là đề xuất.',
+    'Mọi con số sức xử lý là giả định. Không bịa benchmark hay sự cố. Dữ liệu ví dụ là giả lập, dùng tên miền .example.',
+    'Không đưa secret, tên miền nội bộ hay dữ liệu thật của tenant vào file.',
+    'Tiếng Việt, câu ngắn. Không dùng gạch ngang dài hay dấu chấm phẩy làm dấu ngăn câu.',
+  ],
+};
+// ── kit/js/1-state.js ──
+/* ======================================================================
+   TRẠNG THÁI DÙNG CHUNG VÀ CÁC ĐIỂM ĐĂNG KÝ (kit)
+   File này KHÔNG biết hệ thống nào đang được vẽ. Mọi thứ riêng của một hệ thống
+   nằm trong systems/<khóa>/system.js, đọc qua biến SYS.
+   Mỗi module trong modules/ tự đăng ký phần của mình vào các mảng dưới đây.
+
+   MỌI CON SỐ TRONG MỌI MÔ PHỎNG CỦA BỘ NÀY LÀ GIẢ ĐỊNH, KHÔNG PHẢI SỐ ĐO.
+   ====================================================================== */
+const P = { ...SYS.params };          // tham số điều khiển; module thêm bằng Object.assign(P, {...})
+const S = { r: {}, tot: { served: 0, blocked: 0, failed: 0, llm: 0 } };
+
+const STAGES = [];       // (f) => void   — một tầng của mô hình; chạy theo thứ tự thư mục modules/01-…, 02-…
+const RESETS = [];       // () => void    — xóa trạng thái riêng của khối khi đổi kịch bản
+const HUDS = [];         // (r) => void   — cập nhật các ô số liệu của khối
+const STORIES = [];      // (r) => [{ level: 'main' | 'note', html }]  — câu diễn giải của khối
+const THEME_HOOKS = [];  // (t) => void   — đổi màu vật thể 3D của khối khi đổi giao diện
+const SCENARIOS = [];
+const LANE_NODES = [];   // { key, title, sub, color, x: () => số, dx? } — khối đặt trên mỗi làn
+
+const INFO = {}, SHORT = {};      // nội dung giải thích; mỗi khối gán INFO.<khóa> và SHORT.<khóa>
+const MODULE_DIRS = {"overview":"00-overview","caller":"01-caller","http":"02-http","auth":"03-auth","authz":"04-authz","app":"05-app","store":"06-store","bus":"07-bus","out":"08-out","obs":"09-obs"};
+const MODULE_FILES = {"overview":["intro/010-overview.html","intro/020-problem.html","intro/030-users.html","intro/040-flow.html","intro/050-api.html","intro/060-arch.html","intro/070-data.html","intro/080-events.html","intro/090-scale.html","intro/100-ops.html","intro/110-roadmap.html"],"caller":["info.js","io.js","scene.js"],"http":["controls.html","info.js","io.js","model.js","scene.js","stats.html","ui.js"],"auth":["info.js","io.js","model.js","scene.js","stats.html","ui.js"],"authz":["controls.html","info.js","io.js","model.js","scene.js","stats.html","ui.js"],"app":["controls.html","info.js","io.js","model.js","scene.js","stats.html","ui.js"],"store":["controls.html","info.js","io.js","model.js","scene.js","stats.html","ui.js"],"bus":["info.js","io.js","model.js","scene.js","stats.html","ui.js"],"out":["controls.html","info.js","io.js","model.js","scene.js","stats.html","ui.js"],"obs":["info.js","io.js","model.js","scene.js","stats.html","ui.js"]};
+const MODULE_PARAMS = {"overview":[],"caller":[],"http":["badRate"],"auth":["authFail"],"authz":["fgaUp","denyRate"],"app":["pods","perPod","auto"],"store":["dbPool","qPerWork"],"bus":[],"out":["depsUp"],"obs":[]};
+const CONTEXT_MD = "# CONTEXT: mô phỏng 3D \"bên trong workflows\" (đọc trước khi sửa)\n\nTrang này vẽ BÊN TRONG một service, không phải toàn nền tảng. Muốn xem bức tranh toàn hệ thống thì\nmở `docs/simulation-3d.html`.\n\n## 0. File sinh ra, đừng sửa tay\n\n```\ndocs/simulation/specs/workflows.mjs      ← bản mô tả, SỬA Ở ĐÂY\ndocs/simulation/specs/_service-kit.mjs  ← khuôn chung của mọi trang service\ndocs/simulation/systems/workflows/       ← do gen.mjs sinh ra, SỬA TAY SẼ BỊ GHI ĐÈ\ndocs/simulation-3d/workflows.html        ← do build.mjs sinh ra\n```\n\nSửa xong chạy:\n\n```\nnode docs/simulation/gen.mjs workflows\nnode docs/simulation/build.mjs --only workflows\nnode docs/simulation/verify.mjs workflows\n```\n\n## 1. Sự thật về service này (đọc từ mã nguồn)\n\n- Package: `packages/workflows/`\n- Cổng khi chạy máy cá nhân: `4083`\n- Nhãn `deploy` trong Loki: `botticelli-workflows`\n- Nhóm đường dẫn: `/api/v1/workflows`, `/api/v1/workflows/:workflowId/nodes`, `/api/v1/workflows/:workflowId/edges`, `/api/v1/workflows/:workflowId/allowed-users`, `/api/v1/workflows/:workflowId/allowed-groups`, `/api/v1/workflows/:workflowId/completion-webhook`, `/api/v1/workflows/:workflowId/doctor`, `/api/v1/workflow-approvals`, `/api/v1/workflow-secrets`, `/api/v1/workflow-variables`, `/api/v1/workflow-settings`, `/api/v1/workflow-permissions`, `/_internal/workers`\n- Bảng chính: `workflows`, `workflow_triggers`, `workflow_completion_webhooks`, `workflow_authz_sweeps`, `owned`, `other`\n- Công bố sự kiện: `ai.blockbrain.workflows.workflow-created.v1`\n- Nghe sự kiện: (không)\n- Phụ thuộc: mastra-operators, knowledge-service, sandboxes, OpenFGA, Restate\n\n## 2. Điều phải giữ đúng\n\n**Mọi con số là giả định.** Repo không chứa số đo nào về lời gọi mỗi giây, độ trễ, số bản chạy hay\nkích thước pool. Chỉ được ghi là số đo khi người dùng đưa số thật kèm điều kiện đo.\n\n**Chỉ vẽ cái repo có.** Không thêm tầng, bảng hay sự kiện mà mã nguồn không có. Phần nào là đề xuất\nthì phải ghi rõ là đề xuất.\n\n## 3. Hợp đồng dòng chảy `f`\n\n| Trường | Do tầng nào đặt | Nghĩa |\n|---|---|---|\n| `inn` | kit | Lời gọi mỗi giây vào service |\n| `rest` | mọi tầng | Phần còn đi tiếp |\n| `badReq` | http | Bị trả 400 vì dữ liệu không hợp lệ |\n| `unauth` | auth | Token hỏng hoặc hết hạn |\n| `denied` | authz | Bị từ chối quyền |\n| `work`, `cap`, `util`, `pods` | app | Đơn vị việc, sức xử lý, mức dùng, số bản chạy |\n| `dbQ`, `dbCap`, `dbOver` | store | Truy vấn, sức chứa pool, phần vượt |\n| `evts` | bus | Sự kiện công bố mỗi giây |\n| `calls`, `outFail` | out | Lời gọi ra và phần hỏng |\n| `logLines` | obs | Dòng log mỗi giây |\n| `failed`, `wait` | nhiều tầng | Cộng dồn phần hỏng và độ trễ xếp hàng |\n| `served` | kit | Đặt sau mọi tầng, bằng `rest` |\n\n## 4. Quy tắc nội dung\n\n- Không bịa benchmark, khách hàng hay sự cố. Ví dụ dùng dữ liệu giả lập và tên miền `.example`.\n- Không đưa secret, tên miền nội bộ hay dữ liệu thật vào file.\n- Mỗi mục trong `issues` phải có nguyên nhân và cách xử lý làm được thật.\n- Tiếng Việt, câu ngắn. Không dùng gạch ngang dài hay dấu chấm phẩy làm dấu ngăn câu.";
+const ORDER = SYS.order;
+
+function addScenario(key, label, values) { SCENARIOS.push({ key, label, values }); }
+
+function resetState() {
+  S.tot = { served: 0, blocked: 0, failed: 0, llm: 0 };
+  for (const fn of RESETS) fn();
+}
+
+// Một khung hình của mô hình. `f` là dòng chảy đi qua các tầng (hợp đồng giữa các module,
+// xem CONTEXT.md của hệ thống). Các trường chung do kit đặt:
+//   f.inn     đơn vị tải mỗi giây đi vào hệ thống
+//   f.rest    phần còn đi tiếp sau tầng trước
+//   f.blocked bị chặn trước khi vào xử lý
+//   f.failed  hỏng vì hết chỗ hoặc phụ thuộc chết
+//   f.served  xử lý xong, kit đặt sau mọi tầng
+//   f.wait    độ trễ xếp hàng, tính bằng giây
+// Các trường riêng của từng hệ thống do SYS.flow() khai báo.
+function step(dt) {
+  const f = { dt, inn: P.rps, rest: P.rps, blocked: 0, served: 0, failed: 0, wait: 0, llm: 0, ...SYS.flow() };
+  for (const stage of STAGES) stage(f);
+  f.served = Math.max(0, f.rest);
+  S.tot.served += f.served * dt;
+  S.tot.blocked += (f.blocked + (f.unauth || 0)) * dt;
+  S.tot.failed += f.failed * dt;
+  S.tot.llm += f.llm * dt;
+  S.r = f;
+}
+// ── kit/js/2-helpers.js ──
+/* ---------- Hàm tiện ích dùng chung (lõi) ---------- */
+const $ = (id) => document.getElementById(id);
+// Ô số liệu chỉ có ở một số hệ thống: dùng opt() để build biết đây là tùy chọn, không phải id thiếu.
+const opt = (id) => document.getElementById(id);
+const nf = new Intl.NumberFormat('vi-VN');
+const fmt = (n) => n >= 1e6 ? nf.format(+(n / 1e6).toFixed(2)) + ' triệu' : nf.format(Math.round(n));
+const fmtWait = (w) => w < 0.01 ? 'dưới 10 ms' : w < 1 ? Math.round(w * 1000) + ' ms' : w < 120 ? w.toFixed(1) + ' giây' : Math.round(w / 60) + ' phút';
+const escHtml = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const cls = (el, level) => { el.className = level; };
+// Thanh mức đầy: f từ 0 đến 1, tự đổi màu xanh → vàng → đỏ
+function setBar(id, f) {
+  const el = $(id); el.style.width = Math.min(100, f * 100) + '%';
+  el.style.background = f > 0.8 ? 'var(--bad)' : f > 0.3 ? 'var(--warn)' : 'var(--ok)';
+}
+// ── kit/js/3-scene-core.js ──
+/* ======================================================================
+   CẢNH 3D — KIT: renderer, camera, nhãn, box(), làn, động cơ hạt.
+   Không chứa gì riêng của một hệ thống: tọa độ lấy từ SYS.x, cách sinh hạt do
+   systems/<khóa>/scene.js định nghĩa bằng hàm spawnRequest().
+   ====================================================================== */
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ antialias: true }); }
+catch (e) { document.getElementById('err').style.display = 'flex'; document.querySelector('#err h1').textContent = 'Trình duyệt không hỗ trợ WebGL'; throw e; }
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b0f14);
+scene.fog = new THREE.Fog(0x0b0f14, 220, 460);
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 600);
+const CAM = SYS.camera || { pos: [-6, 96, 172], target: [-6, 2, 0] };
+camera.position.set(...CAM.pos);
+const orbit = new OrbitControls(camera, renderer.domElement);
+orbit.target.set(...CAM.target); orbit.enableDamping = true; orbit.maxDistance = 420; orbit.minDistance = 20;
+scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+const sun = new THREE.DirectionalLight(0xffffff, 1.1); sun.position.set(20, 60, 40); scene.add(sun);
+let grid = new THREE.GridHelper(240, 48, 0x1c2633, 0x141b24); grid.position.y = -6; scene.add(grid);
+
+const THEME = { dark: { bg: 0x0b0f14, grid1: 0x1c2633, grid2: 0x141b24, text: '#e6edf3', sub: '#8b98a8' },
+                light: { bg: 0xeef2f6, grid1: 0xb6c2d0, grid2: 0xd5dde6, text: '#0f1720', sub: '#3d4856' } };
+let theme = 'dark';
+function drawLabel(sp) {
+  const { text, sub } = sp.userData, c = sp.material.map.image, g = c.getContext('2d');
+  g.clearRect(0, 0, c.width, c.height);
+  const fit = (t, size, weight) => { do { g.font = `${weight} ${size}px system-ui,sans-serif`; size -= 2; } while (g.measureText(t).width > 496 && size > 14); };
+  g.textAlign = 'center';
+  fit(text, 40, 600); g.fillStyle = THEME[theme].text; g.fillText(text, 256, 50);
+  if (sub) { fit(sub, 26, 400); g.fillStyle = THEME[theme].sub; g.fillText(sub, 256, 92); }
+  sp.material.map.needsUpdate = true;
+}
+function label(text, sub) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 128;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, fog: false }));
+  sp.userData.text = text; sp.userData.sub = sub; drawLabel(sp);
+  sp.scale.set(26, 6.5, 1); return sp;
+}
+const clickable = [];
+let labelTier = 0;      // nhãn so le hai tầng, vì các khối đứng gần nhau
+const cGreen = new THREE.Color(0x22c55e), cRed = new THREE.Color(0xef4444);
+const pick = (obj, key) => { obj.userData.key = key; clickable.push(obj); return obj; };
+function box(key, name, sub, x, y, z, w, h, d, color) {
+  const m = pick(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color, transparent: true, opacity: 0.55, roughness: 0.5 })), key);
+  m.position.set(x, y, z); scene.add(m);
+  m.add(new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), new THREE.LineBasicMaterial({ color })));
+  const lift = (labelTier++ % 2) * 7;      // so le để nhãn của hai khối cạnh nhau không chồng
+  const l = pick(label(name, sub), key); l.position.set(x, y + h / 2 + 4 + lift, z); scene.add(l);
+  return m;
+}
+// Vị trí các thành phần theo trục X (trái → phải là chiều một đơn vị tải đi). Do hệ thống khai báo.
+const X = SYS.x;
+const link = (a, b) => { const g = new THREE.BufferGeometry().setFromPoints([a, b]); scene.add(new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0x334155 }))); };
+const v = (x, y, z) => new THREE.Vector3(x, y, z);
+
+/* ---------- Làn song song. Hệ thống nào không cần thì đặt SYS.lanes = null. ---------- */
+const LANES = SYS.lanes || null;                      // { max, countOf: () => số, barX: () => số, hot?: bool }
+const MAX_LANES = LANES ? LANES.max : 1;
+let V = MAX_LANES, laneZ = [0], laneGroup = new THREE.Group(); scene.add(laneGroup);
+let laneBars = [], laneClickable = [];
+const laneMat = new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.95 });
+S.laneQ = new Array(MAX_LANES).fill(0);
+function buildLanes() {
+  laneGroup.clear(); laneBars = []; laneClickable = [];
+  if (!LANES) { V = 1; laneZ = [0]; S.laneQ = [0]; return; }
+  V = Math.max(1, Math.min(MAX_LANES, LANES.countOf()));
+  laneZ = Array.from({ length: V }, (_, i) => (i - (V - 1) / 2) * 5.2);
+  for (let i = 0; i < V; i++) {
+    const z = laneZ[i];
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(1, 0.9, 3.6), new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.95 }));
+    bar.position.set(LANES.barX(), -9.5, z); laneGroup.add(bar); laneBars.push(bar);
+    for (const n of LANE_NODES) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(n.w || 3.4, n.h || 3.4, 5.2), new THREE.MeshStandardMaterial({ color: n.color, transparent: true, opacity: 0.5 }));
+      m.userData.key = n.key; laneClickable.push(m);
+      m.position.set(n.x() + (n.dx || 0), 0, z); laneGroup.add(m);
+    }
+  }
+  S.laneQ = new Array(MAX_LANES).fill(0);
+}
+function paintLanes() {
+  if (!LANES) return;
+  for (let i = 0; i < laneBars.length; i++) {
+    const fill = Math.min(1, S.laneQ[i] || 0);
+    const b = laneBars[i];
+    b.scale.x = Math.max(0.04, fill) * 16;
+    b.position.x = LANES.barX() - 8 + b.scale.x / 2;
+    b.material.color.set(fill > 0.8 ? 0xef4444 : fill > 0.35 ? 0xf59e0b : 0x22c55e);
+  }
+}
+// Làn nào cho một đơn vị tải: làn 0 là làn "ồn ào" nếu hệ thống có khái niệm đó.
+function pickLane() {
+  if (!LANES) return 0;
+  const hot = LANES.hot && Math.random() < (P.hot || 0) / 100;
+  return hot ? 0 : (V > 1 ? 1 + Math.floor(Math.random() * (V - 1)) : 0);
+}
+
+/* ---------- Hạt = một nhóm đơn vị tải đi qua hệ thống ---------- */
+const MAXP = 3500, COLORS = { ok: 0x38bdf8, llm: 0xf97316, rej: 0xef4444, cache: 0xa78bfa, write: 0x22c55e };
+const pMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.42, 8, 6), new THREE.MeshBasicMaterial(), MAXP);
+pMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); pMesh.frustumCulled = false; scene.add(pMesh);
+const parts = Array.from({ length: MAXP }, () => ({ alive: false, pts: null, seg: 0, pos: new THREE.Vector3(), lane: 0, queued: [] }));
+const dummy = new THREE.Object3D(), col = new THREE.Color();
+let cursor = 0;
+function spawn(pts, kind, lane, queued) {
+  for (let n = 0; n < MAXP; n++) {
+    const p = parts[cursor = (cursor + 1) % MAXP];
+    if (p.alive) continue;
+    p.alive = true; p.pts = pts; p.seg = 0; p.pos.copy(pts[0]); p.lane = lane || 0; p.queued = queued || [];
+    pMesh.setColorAt(cursor, col.set(COLORS[kind])); pMesh.instanceColor.needsUpdate = true;
+    return;
+  }
+}
+// Tỉ lệ một nhánh trong dòng chảy, dùng để quyết định số phận của một hạt.
+const share = (part, whole) => part / Math.max(1, whole);
+function moveParticles(dt) {
+  const base = 28;
+  for (let i = 0; i < MAXP; i++) {
+    const p = parts[i];
+    if (!p.alive) { dummy.position.set(0, -999, 0); dummy.updateMatrix(); pMesh.setMatrixAt(i, dummy.matrix); continue; }
+    let speed = base;
+    if (p.queued.includes(p.seg)) {          // đang trong tầng có hàng đợi: càng đầy càng chậm
+      const q = Math.min(1, S.laneQ[p.lane] || 0);
+      speed = base * Math.max(0.07, 1 - q * 0.95);
+    }
+    const target = p.pts[p.seg + 1], d = p.pos.distanceTo(target), stepLen = speed * dt;
+    if (stepLen >= d) { p.pos.copy(target); if (++p.seg >= p.pts.length - 1) p.alive = false; }
+    else p.pos.lerp(target, stepLen / d);
+    dummy.position.copy(p.pos); dummy.updateMatrix(); pMesh.setMatrixAt(i, dummy.matrix);
+  }
+  pMesh.instanceMatrix.needsUpdate = true;
+}
+// ── systems/workflows/modules/02-http/model.js ──
+// Dữ liệu gửi lên không hợp lệ bị chặn ngay ở biên service. GIẢ ĐỊNH: 1,5%.
+Object.assign(P, { badRate: 1.5 });
+STAGES.push((f) => {
+  f.badReq = f.rest * (P.badRate / 100);
+  f.rest = Math.max(0, f.rest - f.badReq);
+  f.blocked += f.badReq;
+});
+// ── systems/workflows/modules/03-auth/model.js ──
+// Token hỏng hoặc hết hạn. GIẢ ĐỊNH: 2%.
+Object.assign(P, { authFail: 2 });
+STAGES.push((f) => {
+  f.unauth = f.rest * (P.authFail / 100);
+  f.rest = Math.max(0, f.rest - f.unauth);
+});
+// ── systems/workflows/modules/04-authz/model.js ──
+// Bị từ chối quyền, và trường hợp không với tới được OpenFGA. GIẢ ĐỊNH toàn bộ.
+Object.assign(P, { fgaUp: true, denyRate: 3 });
+STAGES.push((f) => {
+  f.denied = f.rest * (P.denyRate / 100);
+  f.rest = Math.max(0, f.rest - f.denied);
+  if (!P.fgaUp) { f.failed += f.rest; f.wait += 10; f.rest = 0; }   // chặn mặc định: thả gói tin, thành timeout 10 giây
+});
+// ── systems/workflows/modules/05-app/model.js ──
+// Sức xử lý của chính service. GIẢ ĐỊNH: mỗi bản chạy phục vụ 45 đơn vị việc mỗi giây.
+Object.assign(P, { pods: 3, perPod: 45, auto: false });
+STAGES.push((f) => {
+  f.pods = P.auto ? Math.max(P.pods, Math.ceil(f.rest / P.perPod)) : P.pods;
+  f.cap = f.pods * P.perPod;
+  f.work = Math.min(f.rest, f.cap);
+  f.util = f.cap > 0 ? f.rest / f.cap : 0;
+  f.failed += Math.max(0, f.rest - f.cap);
+  f.rest = f.work;
+  f.wait += f.util > 1 ? Math.min(30, (f.util - 1) * 2.5) : f.util * 0.06;
+  for (let i = 0; i < MAX_LANES; i++) S.laneQ[i] = Math.min(1.4, f.util);
+});
+// ── systems/workflows/modules/06-store/model.js ──
+// Tải lên database của service. GIẢ ĐỊNH: kích thước pool và số truy vấn mỗi đơn vị việc.
+Object.assign(P, { dbPool: 20, qPerWork: 3 });
+STAGES.push((f) => {
+  f.dbQ = f.work * P.qPerWork;
+  f.dbCap = P.dbPool * 12;                      // GIẢ ĐỊNH: mỗi kết nối phục vụ 12 truy vấn mỗi giây
+  f.dbOver = Math.max(0, f.dbQ - f.dbCap);
+  if (f.dbOver > 0) { f.wait += Math.min(20, f.dbOver / Math.max(1, f.dbCap) * 3); f.failed += f.dbOver * 0.04; f.rest = Math.max(0, f.rest - f.dbOver * 0.04); }
+});
+// ── systems/workflows/modules/07-bus/model.js ──
+// Sự kiện công bố ra NATS. GIẢ ĐỊNH: 0.9 sự kiện mỗi đơn vị việc.
+STAGES.push((f) => { f.evts = f.work * 0.9; });
+// ── systems/workflows/modules/08-out/model.js ──
+// Lời gọi sang service khác. GIẢ ĐỊNH: 1.4 lời gọi mỗi đơn vị việc.
+Object.assign(P, { depsUp: true });
+STAGES.push((f) => {
+  f.calls = f.work * 1.4;
+  if (!P.depsUp) { f.outFail = f.calls; f.failed += f.work; f.rest = 0; f.wait += 3; }
+});
+// ── systems/workflows/modules/09-obs/model.js ──
+// Dòng log sinh ra. GIẢ ĐỊNH: mỗi lời gọi khoảng 5 dòng.
+STAGES.push((f) => { f.logLines = f.inn * 5; });
+// ── systems/workflows/modules/01-caller/scene.js ──
+const m_caller = box('caller', 'Bên gọi', 'mặt tiền và service khác', X.caller, 0, 0, 7, 8, 20, 0x7dd3fc);
+// ── systems/workflows/modules/02-http/scene.js ──
+const m_http = box('http', 'Lớp HTTP', 'Hono, cổng 4083', X.http, 0, 0, 7, 9, 18, 0x38bdf8);
+// ── systems/workflows/modules/03-auth/scene.js ──
+const m_auth = box('auth', 'Xác thực', '@botticelli/auth', X.auth, 0, 0, 6, 8, 16, 0xa78bfa);
+// ── systems/workflows/modules/04-authz/scene.js ──
+const m_authz = box('authz', 'Phân quyền', 'OpenFGA', X.authz, 0, 0, 6, 8, 16, 0xc084fc);
+// ── systems/workflows/modules/05-app/scene.js ──
+const m_app = box('app', 'workflows', 'đồ thị bước, lần chạy, phê duyệt', X.app, 0, 0, 12, 12, 22, 0xf59e0b);
+// ── systems/workflows/modules/06-store/scene.js ──
+const m_store = box('store', 'Postgres', '6 bảng chính', X.store, 0, 0, 7, 10, 18, 0x60a5fa);
+// ── systems/workflows/modules/07-bus/scene.js ──
+const m_bus = box('bus', 'NATS', 'xe buýt sự kiện', X.bus, 0, 26, 7, 8, 16, 0x22c55e);
+// ── systems/workflows/modules/08-out/scene.js ──
+const m_out = box('out', 'Gọi ra', 'service khác', X.out, 0, 0, 7, 9, 18, 0xfacc15);
+// ── systems/workflows/modules/09-obs/scene.js ──
+const m_obs = box('obs', 'Quan sát', 'Alloy, Loki, Grafana', X.obs, 0, -26, 7, 7, 16, 0x38bdf8);
+// ── systems/workflows/modules/01-caller/info.js ──
+SHORT.caller = 'Bên gọi';
+INFO.caller = {
+  title: 'Bên gọi: ai gõ cửa service này',
+  tag: 'Đầu vào',
+  role: 'Service này không tự chạy một mình. Lưu lượng của nó đến từ <b>frontend</b>: người dùng dựng đồ thị trên canvas và bấm chạy., <b>Bộ lập lịch và webhook</b>: kích hoạt một lần chạy mà không có người ngồi chờ., <b>mastra-operators</b>: agent nhờ một workflow làm một việc dài.. Mỗi lời gọi đều mang theo token của người dùng hoặc phantom token của một hệ thống, cùng bối cảnh tenant.',
+  how: [
+    'Bên gọi hiện tại: <b>frontend</b>: người dùng dựng đồ thị trên canvas và bấm chạy., <b>Bộ lập lịch và webhook</b>: kích hoạt một lần chạy mà không có người ngồi chờ., <b>mastra-operators</b>: agent nhờ một workflow làm một việc dài..',
+    'Mọi lời gọi đi qua Tyk gateway, không ai gọi thẳng vào pod.',
+    'Lời gọi của người dùng mang JWT của Zitadel, lời gọi máy sang máy mang phantom token do gateway-auth phát.',
+    'Bối cảnh tenant đi kèm trong token hoặc trong tiêu đề request, service không tự đoán.',
+  ],
+  use: [
+    'Mặt tiền hiển thị dữ liệu mà service này sở hữu.',
+    'Một service khác cần một quyết định mà chỉ service này trả lời được.',
+    'Một tác vụ nền chạy theo lịch và gọi vào đây.',
+  ],
+  issues: [
+    ['Bên gọi không gửi đủ bối cảnh tenant', 'Thiếu tenant thì service không biết đọc dữ liệu ở đâu, và đoán là rò dữ liệu chéo tenant.', 'Từ chối sớm với lỗi rõ ràng, đừng đoán tenant mặc định.'],
+    ['Thêm dấu gạch chéo cuối đường dẫn', 'Hono không khớp đường dẫn thừa dấu gạch chéo, nên trả về 404 dù mã nguồn đúng.', 'Bỏ dấu gạch chéo trước phần truy vấn khi dựng URL ở phía gọi.'],
+    ['URL của service chưa có trong cấu hình đã triển khai', 'Mã nguồn để mặc định là localhost, nên khi triển khai lời gọi hỏng im lặng.', 'Thêm URL vào cấu hình đã triển khai ở mọi môi trường, và ghi URL vào log khi lỗi.'],
+  ],
+  stack: 'Bên gọi dùng thư viện client sinh sẵn trong libs/, ví dụ @botticelli/client-workflow. Gateway là Tyk OSS.',
+  live: (r) => `${fmt(r.inn)} lời gọi/giây đi vào service`,
+};
+// ── systems/workflows/modules/02-http/info.js ──
+SHORT.http = 'HTTP';
+INFO.http = {
+  title: 'Lớp HTTP: Hono, định tuyến và kiểm tra dữ liệu',
+  tag: 'Lớp vào',
+  role: 'Cửa vào của tiến trình. Hono nhận request, chọn đúng handler theo đường dẫn, kiểm tra dữ liệu gửi lên bằng schema, và sinh ra đặc tả OpenAPI mà Scalar hiển thị cùng tyk-reconciler đọc.',
+  how: [
+    'Các nhóm đường dẫn chính: `/api/v1/workflows`, `/api/v1/workflows/:workflowId/nodes`, `/api/v1/workflows/:workflowId/edges`, `/api/v1/workflows/:workflowId/allowed-users`, `/api/v1/workflows/:workflowId/allowed-groups`, `/api/v1/workflows/:workflowId/completion-webhook` và 7 nhóm nữa.',
+    'Dữ liệu gửi lên kiểm bằng validator của hono-openapi, nên vừa chặn dữ liệu sai vừa xuất hiện trong đặc tả.',
+    'Kiểm tra trong handler bằng safeParse thì bộ sinh OpenAPI không thấy, nên Scalar không hiện phần thân request.',
+    'Chặn theo cờ tính năng hoặc theo quyền phải chạy TRƯỚC validator, nếu không thân request sai sẽ trả 400 trước khi chốt chặn kịp lên tiếng.',
+    'Đường dẫn cụ thể phải gắn trước đường dẫn có tham số, vì Hono không ưu tiên đường tĩnh một cách chắc chắn.',
+  ],
+  use: [
+    'Thêm một điểm cuối mới và thấy ngay trong Scalar mà không phải đọc mã nguồn.',
+    'Chặn dữ liệu sai ngay ở biên của service.',
+    'Cho tyk-reconciler đọc đặc tả sống để cập nhật gateway.',
+  ],
+  issues: [
+    ['Scalar không hiện phần thân request', 'Handler tự kiểm bằng safeParse nên bộ sinh OpenAPI không thấy schema.', 'Dùng validator(\'json\', schema) của hono-openapi, rồi đọc bằng c.req.valid(\'json\').'],
+    ['Đường dẫn có tham số nuốt mất đường dẫn tĩnh', 'PATCH /:name khớp luôn cả /config khi gắn sai thứ tự.', 'Gắn router có đường dẫn cụ thể trước router có tham số.'],
+    ['Chốt chặn chạy sau validator', 'Thân request sai trả 400 trước khi chốt kịp trả 403 hay 503, làm lộ việc điểm cuối tồn tại.', 'Đặt middleware chặn trước validator trong chuỗi.'],
+  ],
+  stack: 'Hono trên Bun, hono-openapi, @botticelli/api-docs và @botticelli/hono-runtime. Cổng 4083 khi chạy máy cá nhân.',
+  live: (r) => `${fmt(r.rest)}/giây qua được lớp HTTP, ${fmt(r.badReq)}/giây bị trả 400`,
+};
+// ── systems/workflows/modules/03-auth/info.js ──
+SHORT.auth = 'Xác thực';
+INFO.auth = {
+  title: 'Xác thực: kiểm token và dựng bối cảnh người dùng',
+  tag: 'Danh tính',
+  role: 'Trả lời câu hỏi người gọi là ai, trước khi bất cứ logic nghiệp vụ nào chạy. Dùng thư viện dùng chung @botticelli/auth, không service nào tự viết lại phần này.',
+  how: [
+    'Nhận diện loại token: khóa sk-… thì đi đường khóa API, JWT thì kiểm chữ ký, còn lại thì nội soi.',
+    'Phantom token do gateway-auth ký bằng RS256, kiểm bằng khóa công khai nên không phải gọi lại ai.',
+    'Dựng bối cảnh người dùng từ claim: userId, orgId và vai trò.',
+    'Vai trò lấy đúng giá trị trong enum dùng chung, không viết lại thành chuỗi.',
+    'Thư viện dùng chung là bắt buộc, đây là quy tắc ghi trong CLAUDE.md của repo.',
+  ],
+  use: [
+    'Một người dùng đã đăng nhập gọi API bằng JWT.',
+    'Một hệ thống gọi máy sang máy bằng khóa sk-… đã đổi sang phantom token.',
+    'Một tác vụ nền gọi vào, không có người dùng nào đứng sau.',
+  ],
+  issues: [
+    ['Tự viết lại phần kiểm token', 'Mỗi service kiểm một kiểu nên hành vi bảo mật lệch nhau và khó sửa đồng loạt.', 'Dùng @botticelli/auth. Có thể bọc thêm log của riêng service, nhưng phần lõi phải là thư viện chung.'],
+    ['Tác vụ nền không có vai trò người dùng', 'Không có người dùng nào đứng sau, nên chốt chặn theo vai trò luôn từ chối.', 'Gửi đúng bối cảnh đang có và không bịa ra vai trò. Chốt chặn nào cần chạy cho cả đường không người thì đừng ràng theo vai trò.'],
+    ['Token hết hạn giữa một tác vụ dài', 'Phantom token rất ngắn hạn.', 'Lấy token mới ngay trước mỗi chặng gọi, đừng giữ lại qua các bước dài.'],
+  ],
+  stack: '@botticelli/auth, Zitadel, gateway-auth. Khóa công khai lấy qua JWKS.',
+  live: (r) => `${fmt(r.unauth)}/giây bị loại vì token hỏng`,
+};
+// ── systems/workflows/modules/04-authz/info.js ──
+SHORT.authz = 'Phân quyền';
+INFO.authz = {
+  title: 'Phân quyền: hỏi OpenFGA người này có được phép không',
+  tag: 'Phân quyền',
+  role: 'Biết người gọi là ai rồi thì còn phải biết họ được làm gì. Service này hỏi OpenFGA theo quan hệ, ví dụ người dùng có phải người xem của workflow này không.',
+  how: [
+    'Câu hỏi điển hình: người dùng có quan hệ can_run với workflow không.',
+    'OpenFGA nằm trong namespace riêng, sau tường lửa chặn mặc định.',
+    'Namespace của service phải nằm trong danh sách cho phép openfga.fromNamespaces ở MỌI môi trường.',
+    'Thiếu danh sách cho phép thì gói tin bị thả im lặng, hiện ra thành timeout 10 giây chứ không phải lỗi từ chối.',
+    'Sai URL thì bị từ chối kết nối ngay, sai token thì trả 401. Timeout là dấu hiệu riêng của chính sách mạng.',
+  ],
+  use: [
+    'Kiểm một người dùng có được đọc một đối tượng cụ thể không.',
+    'Liệt kê những đối tượng mà một người dùng được xem.',
+    'Cấp hoặc thu quyền cho một nhóm.',
+  ],
+  issues: [
+    ['Timeout 10 giây khi gọi OpenFGA', 'Namespace chưa có trong danh sách cho phép nên gói tin bị thả, không phải bị từ chối.', 'Thêm namespace vào openfga.fromNamespaces ở cả bốn môi trường cùng lúc. Quy tắc openfga-client-onboarding của repo ghi lại đúng ca này.'],
+    ['Chỉ sửa một môi trường', 'Sửa htz-dev xong thì staging và prod vẫn hỏng y hệt.', 'Sửa mọi môi trường trong cùng một thay đổi.'],
+    ['Mô hình quan hệ lệch với mã nguồn', 'Mô hình đổi nhưng service vẫn hỏi theo quan hệ cũ.', 'Giữ mô hình trong mã nguồn, áp dụng lúc khởi động, và kiểm thử với store thật.'],
+  ],
+  stack: '@botticelli/authz và OpenFGA. Chính sách mạng dùng Cilium ở htz-dev, staging và prod, Calico ở stackit.',
+  live: (r) => `${fmt(r.denied)}/giây bị từ chối quyền`,
+};
+// ── systems/workflows/modules/05-app/info.js ──
+SHORT.app = 'Lõi';
+INFO.app = {
+  title: 'Lõi nghiệp vụ: quyết định mà workflows sở hữu',
+  tag: 'Lõi nghiệp vụ',
+  role: 'workflows giữ định nghĩa đồ thị và chạy nó. Một workflow là các nút nối bằng cạnh, mỗi nút là một việc: tra tri thức, gọi agent, gọi API, chạy mã, hoặc dừng chờ người phê duyệt. Restate làm cho một lần chạy bền, nên hỏng giữa chừng thì chạy tiếp đúng chỗ chứ không chạy lại từ đầu.',
+  how: [
+    'Lưu đồ thị dưới dạng nút và cạnh, cùng bố cục để vẽ lại trên canvas.',
+    'Một lần chạy đi qua các nút theo cạnh, trạng thái từng bước lưu lại được.',
+    'Nút phê duyệt dừng lần chạy cho tới khi có người bấm đồng ý.',
+    'Biến và bí mật của workflow lưu riêng, bí mật không bao giờ trả về nguyên giá trị.',
+    'Phân quyền theo người dùng và theo nhóm, hỏi OpenFGA, và có tác vụ quét lại quyền định kỳ.',
+    'Có webhook báo xong, gọi về hệ thống của khách hàng khi một lần chạy kết thúc.',
+    'Có điểm cuối doctor để chẩn đoán một workflow bị hỏng cấu hình.',
+  ],
+  use: [
+    'Chạy định kỳ một việc tổng hợp rồi gửi kết quả đi.',
+    'Bắt một bước nhạy cảm phải có người phê duyệt trước khi đi tiếp.',
+    'Nối một sự kiện từ hệ thống khách hàng vào một chuỗi xử lý.',
+  ],
+  issues: [
+    ['Một lần chạy kẹt ở bước phê duyệt', 'Không ai bấm đồng ý nên lần chạy treo vô hạn và giữ tài nguyên.', 'Đặt hạn cho bước phê duyệt và báo cho người có quyền, hết hạn thì kết thúc với trạng thái rõ ràng.'],
+    ['Bí mật lọt vào log', 'Biến và bí mật đi qua nhiều bước, in ra log là rò.', 'Che bí mật ở lớp ghi log và không bao giờ ghi nguyên giá trị biến.'],
+    ['Quyền cũ còn sót sau khi đổi nhóm', 'Quan hệ quyền lưu ở OpenFGA, đổi nhóm mà không dọn thì quyền cũ còn.', 'Có tác vụ quét lại quyền, và nghe sự kiện gỡ thành viên từ access.'],
+  ],
+  stack: 'undefined',
+  live: (r) => `${fmt(r.work)} đơn vị việc/giây, mức dùng ${Math.round(r.util * 100)}%`,
+};
+// ── systems/workflows/modules/06-store/info.js ──
+SHORT.store = 'Dữ liệu';
+INFO.store = {
+  title: 'Lưu trữ: Postgres của riêng service này',
+  tag: 'Lưu trữ',
+  role: 'Dữ liệu mà service này sở hữu. Không service nào khác đọc thẳng các bảng ở đây, muốn lấy thì gọi API hoặc nghe sự kiện. Bảng chính: `workflows`, `workflow_triggers`, `workflow_completion_webhooks`, `workflow_authz_sweeps`, `owned`, `other`.',
+  how: [
+    'Bảng chính trong mã nguồn: `workflows`, `workflow_triggers`, `workflow_completion_webhooks`, `workflow_authz_sweeps`, `owned`, `other`.',
+    'Truy cập qua Drizzle, dùng thư viện chung @botticelli/pg-kit.',
+    'Dữ liệu tách theo tenant, nên mọi truy vấn phải mang theo tenant.',
+    'Migration luôn sinh bằng công cụ, không bao giờ viết tay.',
+    'Tệp nhật ký và bản chụp là sản phẩm sinh ra, sửa tay là làm lệch và rất khó sửa sau khi đã nhập vào nhánh chính.',
+  ],
+  use: [
+    'Đọc trạng thái hiện tại để trả lời một lời gọi.',
+    'Ghi lại kết quả của một quyết định.',
+    'Chạy một truy vấn tổng hợp cho màn hình quản trị.',
+  ],
+  issues: [
+    ['Pool kết nối cạn khi tải cao', 'Số truy vấn cần vượt số kết nối trong pool, nên request xếp hàng rồi hỏng.', 'Đặt kích thước pool theo số bản chạy, và suy giảm có kiểm soát thay vì treo.'],
+    ['Truy vấn thiếu điều kiện tenant', 'Quên lọc theo tenant là đọc nhầm dữ liệu của tổ chức khác.', 'Lọc theo tenant ở tầng truy cập dữ liệu, và kiểm thử ca nhiều tenant.'],
+    ['Migration viết tay làm lệch nhật ký', 'Dấu thời gian sai thứ tự sau khi nhập nhánh thì rất khó gỡ.', 'Sinh lại bằng công cụ sau khi đã đưa nhánh về mới nhất, đừng vá tay.'],
+  ],
+  stack: 'PostgreSQL, Drizzle ORM, @botticelli/pg-kit. Dữ liệu tách theo tenant bằng schema hoặc database riêng.',
+  live: (r) => `${fmt(r.dbQ)} truy vấn/giây trên pool ${nf.format(P.dbPool)} kết nối`,
+};
+// ── systems/workflows/modules/07-bus/info.js ──
+SHORT.bus = 'Sự kiện';
+INFO.bus = {
+  title: 'Sự kiện: NATS JetStream',
+  tag: 'Sự kiện',
+  role: 'Việc gì không cần trả lời ngay thì đi bằng sự kiện, không gọi thẳng. Service này công bố `ai.blockbrain.workflows.workflow-created.v1`.',
+  how: [
+    'Công bố: `ai.blockbrain.workflows.workflow-created.v1`.',
+    'Chủ đề đặt theo dạng ai.blockbrain.<miền>.<việc>.vN, số phiên bản nằm ngay trong tên.',
+    'Sự kiện xử lý hỏng rơi vào hàng đợi thư chết, chủ đề bắt đầu bằng ai.blockbrain.dlq.',
+    'Người tiêu thụ phải chịu được việc nhận lại cùng một sự kiện, vì giao hàng có thể lặp.',
+  ],
+  use: [
+    'Báo cho các bối cảnh khác rằng một việc đã xảy ra, mà không cần biết ai đang nghe.',
+    'Tách việc chậm ra khỏi đường trả lời người dùng.',
+    'Cho sổ kiểm toán ghi lại mà không phải gọi thẳng.',
+  ],
+  issues: [
+    ['Sự kiện nằm im trong hàng đợi thư chết', 'Người tiêu thụ hỏng thì sự kiện vào thư chết và không ai nhìn.', 'Theo dõi số lượng trong thư chết và báo động khi tăng, đừng chỉ dựa vào log.'],
+    ['Nhận lại cùng một sự kiện gây ghi trùng', 'Giao hàng có thể lặp, xử lý không chịu được lặp là dữ liệu sai.', 'Dùng khóa chống trùng khi ghi, hoặc viết xử lý sao cho chạy lại vẫn ra cùng kết quả.'],
+    ['Đổi hình dạng sự kiện làm hỏng bên nghe', 'Bên nghe đọc trường cũ, bên công bố đã bỏ.', 'Tăng số phiên bản trong tên chủ đề và cho hai phiên bản chạy song song cho tới khi bên nghe chuyển hết.'],
+  ],
+  stack: 'NATS JetStream, @botticelli/events và @botticelli/nats.',
+  live: (r) => `${fmt(r.evts)} sự kiện/giây`,
+};
+// ── systems/workflows/modules/08-out/info.js ──
+SHORT.out = 'Gọi ra';
+INFO.out = {
+  title: 'Gọi ra: những service mà service này cần',
+  tag: 'Phụ thuộc',
+  role: 'Service này không tự trả lời được mọi thứ. Nó gọi mastra-operators, knowledge-service, sandboxes, OpenFGA, Restate. Mỗi phụ thuộc là một chỗ có thể chậm hoặc chết, nên lời gọi nào cũng cần hạn thời gian.',
+  how: [
+    'Phụ thuộc hiện tại: mastra-operators, knowledge-service, sandboxes, OpenFGA, Restate.',
+    'Gọi qua thư viện client sinh sẵn trong libs/, không tự dựng URL bằng tay.',
+    'URL của từng service đọc từ biến môi trường, mặc định trong mã nguồn là localhost.',
+    'Thiếu URL trong cấu hình đã triển khai thì lời gọi hỏng im lặng, và với bên gọi kiểu từ chối an toàn thì hiện ra thành lỗi phân quyền.',
+    'Mọi lời chờ một phụ thuộc bên ngoài phải có hạn thời gian, và khi hết hạn thì suy giảm có kiểm soát chứ không treo.',
+  ],
+  use: [
+    'Lấy một mẩu dữ liệu mà bối cảnh khác sở hữu.',
+    'Nhờ một service khác ra quyết định thay vì tự quyết.',
+    'Gọi một hệ thống bên ngoài qua lớp kết nối.',
+  ],
+  issues: [
+    ['Thiếu URL của service đích khi triển khai', 'Mã nguồn để mặc định localhost, nên trong pod lời gọi hỏng mà trông như lỗi phân quyền.', 'Thêm URL vào cấu hình đã triển khai ở mọi môi trường, và ghi rõ URL trong log khi lỗi, kèm cảnh báo khi đang dùng localhost ngoài môi trường local.'],
+    ['Lời chờ không có hạn thời gian', 'Phụ thuộc treo thì request treo theo, không có lỗi nào được ghi ra.', 'Đặt hạn thời gian cho mọi lời gọi, khởi động ở trạng thái suy giảm và ghi log rõ ràng.'],
+    ['Phụ thuộc chậm làm hỏng cả chuỗi', 'Một service chậm kéo theo mọi service gọi nó.', 'Đặt hạn ngắn, có đường suy giảm, và đừng thử lại vô hạn.'],
+  ],
+  stack: 'Thư viện client trong libs/ (@botticelli/client-workflow), cấu hình URL theo biến môi trường.',
+  live: (r) => `${fmt(r.calls)} lời gọi ra/giây, ${fmt(r.outFail)}/giây hỏng`,
+};
+// ── systems/workflows/modules/09-obs/info.js ──
+SHORT.obs = 'Quan sát';
+INFO.obs = {
+  title: 'Quan sát: log, số đo và cách tìm lỗi khi đã triển khai',
+  tag: 'Vận hành',
+  role: 'Chỗ nhìn thấy service này đang làm gì khi nó chạy trong cụm. Log container đi về Loki, xem qua Grafana.',
+  how: [
+    'Trong Loki, lọc theo nhãn deploy và env. Nhãn deploy của service này là `botticelli-workflows`.',
+    'Nhãn deploy là tên deployment của Kubernetes, không phải tên package, nên đoán sai là trả về rỗng mà không báo lỗi.',
+    'Có hai Grafana: một cho htz-dev và staging, một cho prod và stackit kể từ ngày 11 tháng 11 năm 2026.',
+    'Mức log nằm trong siêu dữ liệu có cấu trúc, trường detected_level.',
+    'Dùng getSafeLogger khi ghi log ở chỗ chạy trước lúc logger kịp khởi tạo.',
+  ],
+  use: [
+    'Tìm nguyên nhân một lỗi đã triển khai mà không cần quyền vào cụm.',
+    'Xem một thay đổi vừa triển khai có sinh thêm lỗi không.',
+    'Đếm số lần một nhánh lỗi chạy trong một khoảng thời gian.',
+  ],
+  issues: [
+    ['Truy vấn trả về rỗng', 'Hỏi nhầm Grafana hoặc đoán sai nhãn deploy, cả hai đều trả rỗng không báo lỗi.', 'Chọn Grafana theo môi trường, rồi liệt kê giá trị nhãn deploy trước khi truy vấn.'],
+    ['Lỗi quan trọng bị nuốt', 'Bắt ngoại lệ rồi bỏ qua thì sự cố thành im lặng.', 'Ghi log ở mức cảnh báo khi suy giảm, và ở mức thông tin khi phục hồi.'],
+    ['Log lộ dữ liệu nhạy cảm', 'In nguyên thân request là lộ dữ liệu của tenant.', 'Che trường nhạy cảm ở lớp ghi log, đừng ghi nguyên giá trị.'],
+  ],
+  stack: 'Grafana Alloy thu log, Loki lưu, Grafana hiển thị. @botticelli/core cho logger, @botticelli/metrics cho số đo.',
+  live: (r) => `${fmt(r.logLines)} dòng log/giây`,
+};
+// ── systems/workflows/modules/01-caller/io.js ──
+INFO.caller.io = {
+  in: [
+    ['Thao tác của người dùng hoặc tác vụ nền', 'Nguồn thật sự sinh ra lời gọi'],
+    ['Token', 'JWT của Zitadel hoặc phantom token'],
+  ],
+  out: [
+    ['Request HTTP', 'Tới workflows ở cổng 4083'],
+    ['Bối cảnh tenant', 'Đi kèm mọi lời gọi'],
+  ],
+  examples: [
+    { title: 'Một lời gọi điển hình vào service', in: 'GET /api/v1/workflows\nAuthorization: Bearer <phantom token>\nX-Tenant: tnt_7a3c', out: 'HTTP/1.1 200 OK\ncontent-type: application/json' },
+  ],
+};
+// ── systems/workflows/modules/02-http/io.js ──
+INFO.http.io = {
+  in: [
+    ['Request HTTP', 'Đường dẫn, tiêu đề, thân request'],
+    ['Schema', 'Định nghĩa dữ liệu hợp lệ'],
+  ],
+  out: [
+    ['Lời gọi tới lớp ứng dụng', 'Dữ liệu đã kiểm, đã có kiểu'],
+    ['400 Bad Request', 'Khi dữ liệu không hợp lệ'],
+    ['Đặc tả OpenAPI', 'Cho Scalar và tyk-reconciler'],
+  ],
+  examples: [
+    { title: 'Dữ liệu gửi lên không hợp lệ', in: 'POST /api/v1/workflows\n{ "name": "" }', out: 'HTTP/1.1 400 Bad Request\n{ "error": "validation_failed", "issues": [ { "path": ["name"], "message": "không được rỗng" } ] }' },
+  ],
+};
+// ── systems/workflows/modules/03-auth/io.js ──
+INFO.auth.io = {
+  in: [
+    ['Tiêu đề Authorization', 'JWT, phantom token, hoặc khóa sk-…'],
+  ],
+  out: [
+    ['Bối cảnh người dùng', 'userId, orgId, vai trò'],
+    ['401 Unauthorized', 'Khi token hỏng hoặc hết hạn'],
+  ],
+  examples: [
+    { title: 'Dựng bối cảnh người dùng từ token', in: 'Authorization: Bearer <JWT RS256>', out: '{ "userId": "usr_19b4", "orgId": "org_41d2", "roles": ["admin"] }' },
+  ],
+};
+// ── systems/workflows/modules/04-authz/io.js ──
+INFO.authz.io = {
+  in: [
+    ['Bối cảnh người dùng', 'userId và orgId'],
+    ['Đối tượng và hành động', 'Thứ cần kiểm'],
+  ],
+  out: [
+    ['Cho phép hoặc từ chối', 'Trả lời nhị phân'],
+    ['403 Forbidden', 'Khi không được phép'],
+  ],
+  examples: [
+    { title: 'Kiểm một quan hệ', in: 'POST /stores/<store>/check\n{ "tuple_key": { "user": "user:usr_19b4", "relation": "can_run", "object": "workflow:obj_55a1" } }', out: '{ "allowed": true }' },
+  ],
+};
+// ── systems/workflows/modules/05-app/io.js ──
+INFO.app.io = {
+  in: [
+    ['Định nghĩa workflow', 'Nút, cạnh, biến, bí mật'],
+    ['Kích hoạt', 'Theo lịch, theo webhook, hoặc do người bấm'],
+  ],
+  out: [
+    ['Trạng thái từng bước', 'Lưu lại để xem lại và chạy tiếp'],
+    ['Webhook báo xong', 'Gọi về hệ thống khách hàng'],
+    ['Sự kiện workflow-created', 'Cho bối cảnh khác biết'],
+  ],
+  examples: [
+    { title: 'Chạy một workflow hai bước', in: 'POST /api/v1/workflows/wf_3b7a/runs\n{ "input": { "kbId": "kb_55a1" } }', out: '{ "runId": "run_91c2", "status": "running",\n  "steps": [ { "id": "n1", "type": "kb_search", "state": "done" }, { "id": "n2", "type": "approval", "state": "waiting" } ] }' },
+  ],
+};
+// ── systems/workflows/modules/06-store/io.js ──
+INFO.store.io = {
+  in: [
+    ['Truy vấn đọc và ghi', 'Từ lớp ứng dụng, luôn kèm tenant'],
+  ],
+  out: [
+    ['Hàng dữ liệu', 'Kết quả truy vấn'],
+    ['Lỗi hết kết nối', 'Khi pool cạn'],
+  ],
+  examples: [
+    { title: 'Một truy vấn có lọc tenant', in: 'SELECT * FROM workflows WHERE tenant_id = \'tnt_7a3c\' LIMIT 20;', out: '20 hàng, thời gian thực thi khoảng vài mili giây (giả định)' },
+  ],
+};
+// ── systems/workflows/modules/07-bus/io.js ──
+INFO.bus.io = {
+  in: [
+    ['Kết quả của một quyết định', 'Từ lớp ứng dụng'],
+  ],
+  out: [
+    ['Sự kiện công bố', 'ai.blockbrain.workflows.workflow-created.v1'],
+  ],
+  examples: [
+    { title: 'Một sự kiện service này công bố', in: 'SUBJECT ai.blockbrain.workflows.workflow-created.v1\n{ "tenantId": "tnt_7a3c", "actor": "usr_19b4" }', out: 'Người tiêu thụ nhận, xử lý, báo đã nhận. Hỏng thì vào hàng đợi thư chết.' },
+  ],
+};
+// ── systems/workflows/modules/08-out/io.js ──
+INFO.out.io = {
+  in: [
+    ['Nhu cầu của lớp ứng dụng', 'Thứ service này không tự có'],
+  ],
+  out: [
+    ['Lời gọi HTTP tới service khác', 'mastra-operators, knowledge-service, sandboxes, OpenFGA, Restate'],
+    ['502 hoặc 503', 'Khi phụ thuộc không trả lời'],
+  ],
+  examples: [
+    { title: 'Gọi một service phụ thuộc', in: 'GET http://botticelli-access.botticelli-access.svc.cluster.local:4081/api/v1/internal/permissions\nAuthorization: Bearer <phantom token>', out: '{ "allowed": true }' },
+  ],
+};
+// ── systems/workflows/modules/09-obs/io.js ──
+INFO.obs.io = {
+  in: [
+    ['Dòng log của tiến trình', 'Có cấu trúc, kèm tenant và mã lần gọi'],
+  ],
+  out: [
+    ['Luồng log trong Loki', 'Lọc theo deploy và env'],
+    ['Số đo', 'Cho bảng điều khiển và cảnh báo'],
+  ],
+  examples: [
+    { title: 'Lấy log lỗi của service này trên dev', in: '{deploy="botticelli-workflows", env="htz-dev"} |= "error"', out: '2026-12-05T08:00:01Z  ERROR  tenant tnt_7a3c: phụ thuộc không trả lời trong 3000 ms' },
+  ],
+};
+// ── systems/workflows/modules/02-http/ui.js ──
+HUDS.push((r) => { $('mBad').textContent = fmt(r.badReq); cls($('mBad'), r.badReq > r.inn * 0.1 ? 'warn' : ''); });
+STORIES.push((r) => r.badReq > r.inn * 0.15 ? [{ level: 'main', html: `<p><b class="warn">Rất nhiều request bị trả 400.</b> ${fmt(r.badReq)}/giây không qua được bước kiểm dữ liệu. Thường là bên gọi dùng sai hình dạng dữ liệu, hoặc một trường vừa bị siết chặt hơn mà bên gọi chưa biết.</p>` }] : []);
+// ── systems/workflows/modules/03-auth/ui.js ──
+HUDS.push((r) => { $('mUnauth').textContent = fmt(r.unauth); });
+// ── systems/workflows/modules/04-authz/ui.js ──
+HUDS.push((r) => { $('mFga').textContent = P.fgaUp ? 'bình thường' : 'không với tới được'; cls($('mFga'), P.fgaUp ? '' : 'bad'); $('mDenied').textContent = fmt(r.denied); });
+STORIES.push((r) => !P.fgaUp ? [{ level: 'main', html: '<p><b class="bad">Không với tới OpenFGA.</b> Dưới chính sách mạng chặn mặc định, gói tin bị thả chứ không bị từ chối, nên mọi lượt kiểm quyền treo tới hết hạn 10 giây rồi hỏng. Triệu chứng là timeout, không phải 401, nên dễ đọc nhầm thành sự cố của OpenFGA. Kiểm namespace của service có trong danh sách cho phép ở mọi môi trường chưa.</p>' }] : []);
+// ── systems/workflows/modules/05-app/ui.js ──
+HUDS.push((r) => {
+  $('mPods').textContent = nf.format(r.pods); $('mWork').textContent = fmt(r.work);
+  $('mUtil').textContent = Math.round(r.util * 100) + '%'; cls($('mUtil'), r.util > 1 ? 'bad' : r.util > 0.8 ? 'warn' : '');
+  setBar('bApp', r.util);
+  m_app.material.color.copy(cGreen).lerp(cRed, Math.min(1, Math.max(0, r.util - 0.5) / 0.6));
+});
+STORIES.push((r) => r.util > 1 ? [{ level: 'main', html: `<p><b class="bad">Service quá tải.</b> ${fmt(r.inn)} lời gọi/giây vào, nhưng ${nf.format(r.pods)} bản chạy chỉ kham ${fmt(r.cap)}/giây, nên ${fmt(r.failed)}/giây hỏng và độ trễ xếp hàng lên ${fmtWait(r.wait)}. Bật tự co giãn hoặc tăng số bản chạy.</p>` }] : []);
+// ── systems/workflows/modules/06-store/ui.js ──
+HUDS.push((r) => { $('mDb').textContent = fmt(r.dbQ); setBar('bDb', r.dbCap > 0 ? r.dbQ / r.dbCap : 0); cls($('mDb'), r.dbOver > 0 ? 'bad' : ''); });
+STORIES.push((r) => r.dbOver > 0 ? [{ level: 'main', html: `<p><b class="bad">Pool kết nối database đã cạn.</b> Cần ${fmt(r.dbQ)} truy vấn/giây nhưng pool chỉ kham ${fmt(r.dbCap)}, nên ${fmt(r.dbOver)}/giây phải xếp hàng. Nâng kích thước pool, giảm số truy vấn mỗi đơn vị việc, hoặc thêm bộ nhớ tạm.</p>` }] : []);
+// ── systems/workflows/modules/07-bus/ui.js ──
+HUDS.push((r) => { $('mEvt').textContent = fmt(r.evts); });
+// ── systems/workflows/modules/08-out/ui.js ──
+HUDS.push((r) => { $('mCalls').textContent = fmt(r.calls); $('mDeps').textContent = P.depsUp ? 'bình thường' : 'không trả lời'; cls($('mDeps'), P.depsUp ? '' : 'bad'); });
+STORIES.push((r) => !P.depsUp ? [{ level: 'main', html: '<p><b class="bad">Phụ thuộc không trả lời.</b> Service này cần service khác để hoàn tất công việc, nên khi phụ thuộc im lặng thì nó trả lỗi 502 hoặc 503 kèm mã, chứ không quay về đường cũ. Kiểm URL trong cấu hình đã triển khai và hạn thời gian của lời gọi.</p>' }] : []);
+// ── systems/workflows/modules/09-obs/ui.js ──
+HUDS.push((r) => { $('mLog').textContent = fmt(r.logLines); });
+// ── systems/workflows/scene.js ──
+/* ---------- Một lời gọi đi từ trái sang phải qua các tầng của service ---------- */
+function spawnRequest() {
+  const s = S.r;
+  const z = (Math.random() - .5) * 9;
+  const from = v(X.caller, (Math.random() - .5) * 4, z);
+  const http = v(X.http, 0, z);
+  if (Math.random() < share(s.badReq, s.inn)) return spawn([from, http, v(X.http + 3, -10 - Math.random() * 4, z)], 'rej', 0);
+  const auth = v(X.auth, 0, z);
+  if (Math.random() < share(s.unauth, s.inn)) return spawn([from, http, auth, v(X.auth + 3, -10 - Math.random() * 4, z)], 'rej', 0);
+  const az = v(X.authz, 0, z);
+  if (Math.random() < share(s.denied, s.inn)) return spawn([from, http, auth, az, v(X.authz + 3, -10 - Math.random() * 4, z)], 'rej', 0);
+  const app = v(X.app, 0, z);
+  if (Math.random() < share(s.failed, s.inn)) return spawn([from, http, auth, az, app, v(X.app + 4, -11 - Math.random() * 4, z)], 'rej', 0, [3]);
+  const path = [from, http, auth, az, app];
+  if (Math.random() < 0.72) path.push(v(X.store, 0, z));
+  const callsOut = Math.random() < share(s.calls, Math.max(1, s.work));
+  if (callsOut) path.push(v(X.out, 0, z));
+  spawn(path, callsOut ? 'llm' : 'ok', 0, [3]);
+  if (Math.random() < 0.35) setTimeout(() => spawn([v(X.app, 1, z), v(X.bus - 8, 0, 26), v(X.bus, 0, 26)], 'write', 0), 500);
+  if (Math.random() < 0.22) setTimeout(() => spawn([v(X.app, -1, z), v(X.obs - 12, -4, -26), v(X.obs, -4, -26)], 'write', 0), 800);
+}
+// ── systems/workflows/scenarios.js ──
+/* Kịch bản của hệ thống này. Mỗi kịch bản chỉ ghi tham số khác mặc định.
+   MỌI CON SỐ LÀ GIẢ ĐỊNH, chọn sao cho mỗi kịch bản làm nổi đúng MỘT nút thắt. */
+const SCENARIO_BASE = { ...P };
+addScenario('normal', 'Ngày thường, service theo kịp', {});
+addScenario('peak', 'Cao điểm, chưa co giãn', {rps: 360});
+addScenario('scaled', 'Cao điểm, đã bật tự co giãn', {rps: 360, auto: true});
+addScenario('badinput', 'Một bên gọi dùng sai hình dạng dữ liệu', {rps: 120, badRate: 28});
+addScenario('dbout', 'Pool kết nối database cạn', {rps: 240, dbPool: 4});
+addScenario('fga', 'Chưa có trong danh sách cho phép của OpenFGA', {rps: 90, fgaUp: false});
+addScenario('depdown', 'Một phụ thuộc không trả lời', {rps: 90, depsUp: false});
+// ── kit/js/5-ui.js ──
+/* ======================================================================
+   GIAO DIỆN — KIT: nút kịch bản, thanh trượt, ghép số liệu và lời diễn giải của các khối.
+   Thanh trượt và công tắc KHÔNG cần viết JS: chỉ cần HTML có thuộc tính data-param ghi tên tham số trong P.
+     <b data-val="pods"></b>                          hiển thị giá trị (thêm data-unit="%" nếu cần đơn vị)
+     <input type="range" data-param="pods" …>         đổi P.pods
+     <input type="checkbox" data-param="auto">        đổi P.auto
+     thêm thuộc tính data-rebuild nếu đổi tham số này phải dựng lại các làn
+   Phần riêng của hệ thống: SYS.rpsMax, SYS.scaleText(), SYS.defaultStory(), SYS.statusNote.
+   ====================================================================== */
+const RPS_DECADES = Math.log10((SYS.rpsMax || 50000) / 10);
+const rpsFromSlider = (s) => Math.round(Math.pow(10, 1 + (s / 1000) * RPS_DECADES));
+const sliderFromRps = (e) => Math.round((Math.log10(Math.max(10, e)) - 1) / RPS_DECADES * 1000);
+let activePreset = '', viewReady = false;
+
+function syncInputs() {
+  $('rps').value = sliderFromRps(P.rps); $('vRps').textContent = fmt(P.rps);
+  document.querySelectorAll('[data-param]').forEach((el) => { if (el.type === 'checkbox') el.checked = !!P[el.dataset.param]; else el.value = P[el.dataset.param]; });
+  document.querySelectorAll('[data-val]').forEach((el) => { el.textContent = nf.format(P[el.dataset.val]) + (el.dataset.unit || ''); });
+  document.querySelectorAll('[data-preset]').forEach((b) => b.classList.toggle('active', b.dataset.preset === activePreset));
+}
+function rebuild() { resetState(); buildLanes(); if (viewReady) applyView(); }
+function apply(key) {
+  const sc = SCENARIOS.find((x) => x.key === key); if (!sc) return;
+  Object.assign(P, SCENARIO_BASE, sc.values); activePreset = key;
+  rebuild(); syncInputs();
+}
+SCENARIOS.forEach((sc, i) => {
+  const b = document.createElement('button'); b.dataset.preset = sc.key; b.textContent = `${i + 1}. ${sc.label}`;
+  b.addEventListener('click', () => apply(sc.key)); $('scenarios').append(b);
+});
+$('rps').addEventListener('input', (e) => { P.rps = rpsFromSlider(+e.target.value); activePreset = ''; syncInputs(); });
+document.querySelectorAll('[data-param]').forEach((el) => el.addEventListener(el.type === 'checkbox' ? 'change' : 'input', () => {
+  P[el.dataset.param] = el.type === 'checkbox' ? el.checked : +el.value; activePreset = '';
+  if (el.dataset.rebuild !== undefined) rebuild();
+  syncInputs();
+}));
+$('reset').addEventListener('click', resetState);
+
+function story() {
+  const main = [], notes = [];
+  for (const fn of STORIES) for (const item of fn(S.r) || []) (item.level === 'note' ? notes : main).push(item.html);
+  if (!main.length) main.push(SYS.defaultStory(S.r));
+  notes.push(`<p class="muted">${SYS.statusNote}</p>`);
+  $('storyText').innerHTML = main.concat(notes).join('');
+}
+function hud() {
+  const r = S.r;
+  $('sIn').textContent = fmt(r.inn);
+  $('sServed').textContent = fmt(r.served);
+  $('sFail').textContent = fmt(r.failed + r.blocked + (r.unauth || 0)); cls($('sFail'), (r.failed + r.blocked) > 1 ? 'bad' : '');
+  $('sWait').textContent = fmtWait(r.wait); cls($('sWait'), r.wait > 1 ? 'bad' : r.wait > 0.2 ? 'warn' : '');
+  $('tServed').textContent = fmt(S.tot.served); $('tFail').textContent = fmt(S.tot.failed + S.tot.blocked);
+  const llmCell = opt('tLlm'); if (llmCell) llmCell.textContent = fmt(S.tot.llm);
+  for (const fn of HUDS) fn(r);
+  $('scale').textContent = SYS.scaleText(r);
+}
+const spawnRate = () => Math.min(420, Math.max(12, Math.sqrt(P.rps) * 6));       // hạt/giây hiển thị
+// ── kit/js/6-review.js ──
+/* ======================================================================
+   REVIEW THEO MODULE (lõi)
+   Mỗi module có một ô ghi chú riêng trong bảng chi tiết; phần giới thiệu chung có ô riêng ở cuối bảng giới thiệu.
+   Ghi chú lưu trong localStorage của trình duyệt. File HTML này không tự gọi được Claude:
+   nút "Sao chép prompt" tạo sẵn một prompt chỉ rõ thư mục module được phép sửa, để dán vào một phiên Claude.
+   ====================================================================== */
+const REVIEW_KEY = `sim3d-review-${SYS.key}`;
+let REVIEWS = {};
+try { REVIEWS = JSON.parse(localStorage.getItem(REVIEW_KEY) || '{}') || {}; } catch { REVIEWS = {}; }
+const reviewTitle = (key) => key === 'overview' ? 'Giới thiệu chung' : INFO[key].title;
+const reviewDir = (key) => `docs/simulation/systems/${SYS.key}/modules/${MODULE_DIRS[key]}/`;
+
+function saveReview(key, text) {
+  if (text.trim()) REVIEWS[key] = text; else delete REVIEWS[key];
+  try { localStorage.setItem(REVIEW_KEY, JSON.stringify(REVIEWS)); } catch { /* không lưu được thì ghi chú chỉ tồn tại trong lần mở này */ }
+  markReviews(); if (typeof cloudSaveReview === 'function') cloudSaveReview(key);
+}
+function markReviews() {
+  const n = Object.keys(REVIEWS).length;
+  $('rvAll').textContent = `Review: ${n}`; $('rvAll').disabled = n === 0;
+  document.querySelectorAll('#chips button').forEach((b) => b.classList.toggle('has-review', !!REVIEWS[b.dataset.key]));
+}
+// ---- Context của module: thư mục, các file, tham số, dữ liệu nó ghi và đọc. Dùng để hiển thị và để kèm vào prompt.
+const FILE_ROLE = {
+  'info.js': 'nội dung bảng chi tiết (SHORT, INFO)', 'io.js': 'đầu vào, đầu ra và ví dụ', 'scene.js': 'khối 3D và đường nối', 'model.js': 'tham số và tầng mô hình (STAGES, RESETS)',
+  'ui.js': 'số liệu, màu khối, lời diễn giải (HUDS, STORIES)', 'controls.html': 'thanh trượt và công tắc (data-param)', 'stats.html': 'các dòng số liệu',
+};
+const RULES = SYS.rules;
+function moduleContext(key) {
+  const files = (MODULE_FILES[key] || []).map((f) => `${f}${FILE_ROLE[f] ? ' : ' + FILE_ROLE[f] : f.startsWith('intro/') ? ' : một mục trong bảng giới thiệu' : ''}`);
+  const params = [...document.querySelectorAll('[data-param]')].filter((el) => (MODULE_PARAMS[key] || []).includes(el.dataset.param)).map((el) => `P.${el.dataset.param} = ${P[el.dataset.param]}`);
+  return { title: reviewTitle(key), dir: reviewDir(key), files, params };
+}
+function contextText(key) {
+  const c = moduleContext(key);
+  return `Module: ${c.title} (khóa: ${key})
+Thư mục: ${c.dir}
+File trong module:
+${c.files.map((f) => '- ' + f).join('\n')}${c.params.length ? '\nTham số điều khiển của module (giá trị đang đặt): ' + c.params.join(', ') : ''}
+Quy tắc:
+${RULES.map((r) => '- ' + r).join('\n')}`;
+}
+function loadContext(key) {
+  const c = moduleContext(key), esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  $('ctxBody').innerHTML = `<p>Thư mục: <code>${c.dir}</code></p><ul>${c.files.map((f) => `<li><code>${esc(f.split(' : ')[0])}</code>${f.includes(' : ') ? ': ' + esc(f.split(' : ')[1]) : ''}</li>`).join('')}</ul>
+    ${c.params.length ? `<p>Tham số điều khiển: <code>${c.params.join(', ')}</code></p>` : ''}<p class="muted">Quy tắc khi sửa:</p><ul>${RULES.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>
+    <p class="muted">Phần context này được kèm sẵn trong prompt khi bấm “Sao chép prompt”.</p>`;
+  $('ctxMd').textContent = CONTEXT_MD;
+}
+const fullContext = () => ($('rvFull').checked ? `\n\n===== Toàn bộ CONTEXT.md của hệ thống =====\n${CONTEXT_MD}` : '');
+function reviewPrompt(key) {
+  return `Sửa module "${reviewTitle(key)}" (khóa: ${key}) của file mô phỏng 3D "${SYS.title}".
+
+Context:
+${contextText(key)}
+
+Cách làm:
+1. Đọc docs/simulation/systems/${SYS.key}/CONTEXT.md nếu cần chi tiết hơn phần context ở trên.
+2. Sửa theo yêu cầu bên dưới, chỉ trong ${reviewDir(key)}
+3. Chạy: node docs/simulation/build.mjs --only ${SYS.key}, lỗi thì sửa cho tới khi qua.
+4. Báo lại ngắn gọn: đã sửa file nào, kết quả build.
+
+Yêu cầu review của tôi:
+${REVIEWS[key].trim()}${fullContext()}`;
+}
+function allReviewsPrompt() {
+  const keys = ['overview', ...ORDER].filter((k) => REVIEWS[k]);
+  return `Sửa file mô phỏng 3D "${SYS.title}" theo các ghi chú review dưới đây, mỗi ghi chú thuộc một module độc lập.
+
+Quy tắc chung:
+${RULES.map((r) => '- ' + r).join('\n')}
+
+Cách làm: sửa lần lượt từng module trong thư mục của nó, rồi chạy node docs/simulation/build.mjs --only ${SYS.key} và báo lại theo từng module.
+
+${keys.map((k) => { const c = moduleContext(k); return `### ${c.title} (khóa: ${k})\nThư mục: ${c.dir}\nFile: ${c.files.map((f) => f.split(' : ')[0]).join(', ')}\nYêu cầu:\n${REVIEWS[k].trim()}`; }).join('\n\n')}${fullContext()}`;
+}
+async function copyText(text, statusEl) {
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch {
+    const t = document.createElement('textarea'); t.value = text; t.style.cssText = 'position:fixed;opacity:0'; document.body.append(t); t.select();
+    try { ok = document.execCommand('copy'); } catch { ok = false; }
+    t.remove();
+  }
+  statusEl.textContent = ok ? 'Đã sao chép. Dán vào phiên Claude.' : 'Trình duyệt chặn sao chép. Hãy chọn và sao chép thủ công.';
+  setTimeout(() => { statusEl.textContent = ''; }, 4000);
+}
+// Bảng chi tiết: showInfo() gọi loadReview(key) mỗi lần mở một module.
+function loadReview(key) {
+  $('rvText').value = REVIEWS[key] || ''; $('rvStatus').textContent = '';
+  $('rvPath').textContent = `Thư mục của module: ${reviewDir(key)}`;
+  $('rvCopy').disabled = !REVIEWS[key];
+}
+$('rvText').addEventListener('input', (e) => { if (openKey) { saveReview(openKey, e.target.value); $('rvCopy').disabled = !REVIEWS[openKey]; } });
+$('rvText').addEventListener('keydown', (e) => { if (e.key !== 'Escape') e.stopPropagation(); });      // gõ chữ không kích hoạt phím tắt
+$('rvCopy').addEventListener('click', () => copyText(reviewPrompt(openKey), $('rvStatus')));
+$('rvClear').addEventListener('click', () => { saveReview(openKey, ''); loadReview(openKey); });
+$('rvOvText').value = REVIEWS.overview || ''; $('rvOvCopy').disabled = !REVIEWS.overview;
+$('rvOvText').addEventListener('input', (e) => { saveReview('overview', e.target.value); $('rvOvCopy').disabled = !REVIEWS.overview; });
+$('rvOvText').addEventListener('keydown', (e) => { if (e.key !== 'Escape') e.stopPropagation(); });
+$('rvOvCopy').addEventListener('click', () => copyText(reviewPrompt('overview'), $('rvOvStatus')));
+$('rvAll').addEventListener('click', () => copyText(allReviewsPrompt(), $('rvAll')).then(() => setTimeout(markReviews, 1500)));
+// ── kit/js/7-info-interact.js ──
+let openKey = null, glow = null;
+const li = (xs) => '<ul>' + xs.map((x) => `<li>${x}</li>`).join('') + '</ul>';
+function showInfo(key, mesh) {
+  const d = INFO[key]; if (!d) return;
+  openKey = key;
+  $('dTag').textContent = d.tag; $('dTitle').textContent = d.title;
+  $('dBody').innerHTML = `<p>${d.role}</p><div class="live" id="dLive"></div>
+    <h2 data-sec="d:in">Đầu vào</h2><dl class="io">${d.io.in.map(([n, t]) => `<dt>${n}</dt><dd>${t}</dd>`).join('')}</dl>
+    <h2 data-sec="d:out">Đầu ra</h2><dl class="io">${d.io.out.map(([n, t]) => `<dt>${n}</dt><dd>${t}</dd>`).join('')}</dl>
+    <h2 data-sec="d:ex">Ví dụ</h2><div>${d.io.examples.map((x) => `<div class="ex"><b>${escHtml(x.title)}</b><span class="exl">Vào</span><pre>${escHtml(x.in)}</pre><span class="exl">Ra</span><pre>${escHtml(x.out)}</pre></div>`).join('')}<p class="muted">Dữ liệu trong ví dụ là dữ liệu giả lập.</p></div>
+    <h2 data-sec="d:how">Hoạt động thế nào</h2>${li(d.how)}
+    <h2 data-sec="d:use">Use case hay gặp</h2>${li(d.use)}
+    <h2 data-sec="d:issues">Vấn đề thường xảy ra và cách giải quyết</h2>
+    <div>${d.issues.map(([name, why, fix]) => `<div class="issue"><b>${name}</b><span>${why}</span><br><em>Cách xử lý:</em> <span>${fix}</span></div>`).join('')}</div>
+    <h2 data-sec="d:stack">Công nghệ và triển khai</h2><p>${d.stack}</p>`;
+  $('dLive').textContent = d.live(S.r); loadReview(key); loadContext(key); if (viewReady) { detailSections(); foldLabel(); }
+  $('detail').classList.add('open'); document.body.classList.add('detail-open'); $('detail').scrollTop = 0; $('detail').focus();
+  if (glow) glow.material.emissive.setHex(0);
+  glow = mesh && mesh.material && mesh.material.emissive ? mesh : clickable.find((o) => o.userData.key === key && o.material.emissive) || laneClickable.find((o) => o.userData.key === key && o.material.emissive && o.material !== laneMat) || null;
+  if (glow) glow.material.emissive.setHex(0x335577);
+  document.querySelectorAll('#chips button').forEach((b) => b.classList.toggle('active', b.dataset.key === key));
+}
+function hideInfo() {
+  openKey = null; $('detail').classList.remove('open'); document.body.classList.remove('detail-open');
+  if (glow) { glow.material.emissive.setHex(0); glow = null; }
+  document.querySelectorAll('#chips button').forEach((b) => b.classList.remove('active'));
+}
+$('closeDetail').addEventListener('click', hideInfo);
+addEventListener('keydown', (e) => { if (e.key === 'Escape') hideInfo(); });
+for (const k of ORDER) { const b = document.createElement('button'); b.textContent = SHORT[k]; b.dataset.key = k; b.addEventListener('click', () => showInfo(k)); $('chips').append(b); }
+markReviews();
+
+// Bấm vào khối trong cảnh 3D (phân biệt với kéo để xoay)
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+function hit(ev) {
+  const r = renderer.domElement.getBoundingClientRect();
+  mouse.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(mouse, camera);
+  const h = ray.intersectObjects([...clickable, ...laneClickable], false)[0];
+  return h ? h.object : null;
+}
+let downAt = null;
+renderer.domElement.addEventListener('pointerdown', (e) => { downAt = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener('pointerup', (e) => {
+  if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 5) return;
+  const o = hit(e); if (o) showInfo(o.userData.key, o.isSprite ? null : o);
+});
+renderer.domElement.addEventListener('pointermove', (e) => { renderer.domElement.style.cursor = hit(e) ? 'pointer' : 'grab'; });
+
+
+// ── kit/js/8-view.js ──
+/* ======================================================================
+   3c. ẨN / HIỆN TÙY CHỈNH — bảng, lớp hiển thị 3D, từng mục trong bảng
+   Lựa chọn được nhớ lại cho lần mở sau (localStorage, nếu trình duyệt cho phép).
+   ====================================================================== */
+const VIEW = { controls: true, stats: true, story: true, labels: true, particles: true, grid: true, running: true, closed: [] };
+const KEY = `sim3d-view-${SYS.key}`;
+try { Object.assign(VIEW, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* không lưu được thì dùng mặc định */ }
+VIEW.running = true;      // luôn bắt đầu ở trạng thái chạy
+const saveView = () => { try { localStorage.setItem(KEY, JSON.stringify(VIEW)); } catch { /* bỏ qua */ } };
+function applyView() {
+  for (const k of ['controls', 'stats', 'story']) document.body.classList.toggle('no-' + k, !VIEW[k]);
+  scene.traverse((o) => { if (o.isSprite) o.visible = VIEW.labels; });
+  pMesh.visible = VIEW.particles; grid.visible = VIEW.grid;
+  document.querySelectorAll('[data-toggle]').forEach((b) => {
+    const k = b.dataset.toggle; b.setAttribute('aria-pressed', String(!!VIEW[k]));
+    if (k === 'running') b.textContent = VIEW.running ? 'Đang chạy' : 'Đã tạm dừng';
+  });
+  const allHidden = !VIEW.controls && !VIEW.stats && !VIEW.story;
+  $('hideAll').textContent = allHidden ? 'Hiện tất cả bảng' : 'Ẩn tất cả bảng';
+  saveView();
+}
+function toggleView(k) { VIEW[k] = !VIEW[k]; applyView(); }
+function toggleAll() {
+  const show = !VIEW.controls && !VIEW.stats && !VIEW.story;
+  VIEW.controls = VIEW.stats = VIEW.story = show;
+  if (!show) hideInfo();
+  applyView();
+}
+document.querySelectorAll('[data-toggle]').forEach((b) => b.addEventListener('click', () => toggleView(b.dataset.toggle)));
+$('hideAll').addEventListener('click', toggleAll);
+addEventListener('keydown', (e) => {
+  if (e.target.matches('input, textarea, select') || e.ctrlKey || e.metaKey || e.altKey || $('intro').classList.contains('open')) return;
+  const map = { 1: 'controls', 2: 'stats', 3: 'story', 4: 'labels', 5: 'particles', 6: 'grid' };
+  if (map[e.key]) toggleView(map[e.key]);
+  else if (e.key === ' ' && !e.target.matches('button')) { e.preventDefault(); toggleView('running'); }
+  else if (e.key === 'h' || e.key === 'H') toggleAll();
+});
+/* ---------- Giao diện sáng / tối ---------- */
+function applyTheme(name) {
+  theme = name === 'light' ? 'light' : 'dark';
+  const t = THEME[theme];
+  document.body.classList.toggle('light', theme === 'light');
+  scene.background.setHex(t.bg); scene.fog.color.setHex(t.bg);
+  scene.remove(grid); grid.geometry.dispose();
+  grid = new THREE.GridHelper(220, 44, t.grid1, t.grid2); grid.position.y = -6; grid.visible = VIEW.grid; scene.add(grid);
+  for (const hook of THEME_HOOKS) hook(t);
+  scene.traverse((o) => { if (o.isSprite && o.userData.text) drawLabel(o); });
+  $('themeBtn').textContent = theme === 'light' ? 'Giao diện: Sáng' : 'Giao diện: Tối';
+  $('themeBtn').setAttribute('aria-label', 'Đổi giao diện, hiện tại ' + (theme === 'light' ? 'sáng' : 'tối'));
+  VIEW.theme = theme; saveView();
+}
+// Các bảng luôn nằm dưới thanh công cụ, kể cả khi thanh công cụ xuống dòng trên màn hình hẹp
+new ResizeObserver(() => document.documentElement.style.setProperty('--top', ($('bar').offsetHeight + 24) + 'px')).observe($('bar'));
+$('themeBtn').addEventListener('click', () => applyTheme(theme === 'light' ? 'dark' : 'light'));
+addEventListener('keydown', (e) => {
+  if ((e.key === 't' || e.key === 'T') && !e.target.matches('input, textarea, select') && !e.ctrlKey && !e.metaKey && !e.altKey) applyTheme(theme === 'light' ? 'dark' : 'light');
+});
+// Thu gọn từng mục: bấm vào tiêu đề (h2). Dùng cho bảng Điều khiển, Chỉ số, bảng chi tiết module và bảng giới thiệu.
+// id phải ổn định để trạng thái đóng/mở được nhớ lại (lưu trong VIEW.closed).
+function collapsible(h, id) {
+  if (h.classList.contains('sec')) return;
+  const body = [];
+  for (let n = h.nextElementSibling; n && n.tagName !== 'H2'; n = n.nextElementSibling) body.push(n);
+  h.classList.add('sec'); h.tabIndex = 0; h.setAttribute('role', 'button'); h.dataset.sec = id;
+  const set = (closed) => { h.classList.toggle('closed', closed); h.setAttribute('aria-expanded', String(!closed)); body.forEach((n) => n.classList.toggle('sec-hidden', closed)); };
+  h.setClosed = (closed) => { set(closed); VIEW.closed = VIEW.closed.filter((x) => x !== id); if (closed) VIEW.closed.push(id); saveView(); };
+  const flip = () => h.setClosed(!h.classList.contains('closed'));
+  h.addEventListener('click', flip);
+  h.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); flip(); } });
+  set(VIEW.closed.includes(id));
+}
+document.querySelectorAll('#controls h2, #stats h2').forEach((h, i) => collapsible(h, 's' + i));
+// Bảng chi tiết: các mục cố định (Context, Review) gắn một lần; các mục nội dung gắn lại mỗi lần mở module (xem showInfo).
+// Trạng thái đóng/mở dùng chung cho mọi module: thu gọn "Use case" ở một module thì module khác cũng thu gọn.
+document.querySelectorAll('#detail section > h2[data-sec]').forEach((h) => collapsible(h, h.dataset.sec));
+function detailSections() { document.querySelectorAll('#dBody h2[data-sec]').forEach((h) => collapsible(h, h.dataset.sec)); }
+$('dFold').addEventListener('click', () => {
+  const hs = [...document.querySelectorAll('#detail h2.sec')], close = hs.some((h) => !h.classList.contains('closed'));
+  hs.forEach((h) => h.setClosed(close)); foldLabel();
+});
+function foldLabel() { $('dFold').textContent = [...document.querySelectorAll('#detail h2.sec')].some((h) => !h.classList.contains('closed')) ? 'Thu gọn tất cả' : 'Mở tất cả'; }
+$('detail').addEventListener('click', (e) => { if (e.target.closest('h2.sec')) foldLabel(); });
+document.querySelectorAll('#introText section > h2').forEach((h) => collapsible(h, 'i:' + h.parentElement.id));
+
+
+
+// Kéo mép trái bảng chi tiết để đổi chiều rộng (ô review rộng theo). Bấm đúp: về mặc định. Phím ← →: mỗi lần 24px.
+const DW_DEFAULT = 410, dwMax = () => Math.max(320, Math.min(1100, innerWidth - 340));
+function setDetailWidth(w, save = true) {
+  w = Math.round(Math.max(320, Math.min(dwMax(), w)));
+  document.documentElement.style.setProperty('--dw', w + 'px'); $('dGrip').setAttribute('aria-valuenow', w);
+  if (save) { VIEW.detailW = w; saveView(); }
+}
+if (Number.isFinite(VIEW.detailW)) setDetailWidth(VIEW.detailW, false);
+$('dGrip').addEventListener('pointerdown', (e) => {
+  e.preventDefault(); $('dGrip').setPointerCapture(e.pointerId); $('dGrip').classList.add('drag'); document.body.classList.add('resizing');
+  const move = (ev) => setDetailWidth(innerWidth - ev.clientX - 12 - 5, false);
+  const up = () => { $('dGrip').removeEventListener('pointermove', move); $('dGrip').classList.remove('drag'); document.body.classList.remove('resizing'); setDetailWidth($('detail').offsetWidth); };
+  $('dGrip').addEventListener('pointermove', move); $('dGrip').addEventListener('pointerup', up, { once: true }); $('dGrip').addEventListener('pointercancel', up, { once: true });
+});
+$('dGrip').addEventListener('dblclick', () => setDetailWidth(DW_DEFAULT));
+$('dGrip').addEventListener('keydown', (e) => {
+  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+  e.preventDefault(); e.stopPropagation(); setDetailWidth($('detail').offsetWidth + (e.key === 'ArrowLeft' ? 24 : -24));
+});
+addEventListener('resize', () => { if ($('detail').offsetWidth > dwMax()) setDetailWidth(dwMax(), false); });
+// ── kit/js/9-intro.js ──
+/* ======================================================================
+   3d. GIỚI THIỆU DỰ ÁN — mở bằng nút trên thanh công cụ hoặc phím I
+   ====================================================================== */
+const intro = $('intro'), introText = $('introText');
+// Các mục được ghép từ modules/*/intro/*.html theo thứ tự tên file; số thứ tự được đánh tự động ở đây.
+introText.querySelectorAll('section:not(.review)').forEach((sec, n) => {
+  const h = sec.querySelector('h2'); h.textContent = `${n + 1}. ${h.textContent}`;
+  const a = document.createElement('a'); a.href = '#' + sec.id; a.textContent = sec.querySelector('h2').textContent;
+  a.addEventListener('click', (e) => { e.preventDefault(); sec.scrollIntoView({ block: 'start' }); });
+  $('introToc').append(a);
+});
+introText.addEventListener('scroll', () => {
+  let cur = null;
+  introText.querySelectorAll('section:not(.review)').forEach((sec) => { if (sec.offsetTop - introText.scrollTop < 140) cur = sec.id; });
+  $('introToc').querySelectorAll('a').forEach((a) => a.classList.toggle('on', a.getAttribute('href') === '#' + cur));
+});
+function openIntro() { intro.classList.add('open'); intro.focus(); introText.dispatchEvent(new Event('scroll')); }
+function closeIntro() { intro.classList.remove('open'); }
+$('openIntro').addEventListener('click', openIntro);
+$('closeIntro').addEventListener('click', closeIntro);
+intro.addEventListener('mousedown', (e) => { if (e.target === intro) closeIntro(); });
+introText.querySelectorAll('[data-goto]').forEach((b) => b.addEventListener('click', () => { closeIntro(); if (!VIEW.labels) toggleView('labels'); showInfo(b.dataset.goto); }));
+addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeIntro();
+  else if ((e.key === 'i' || e.key === 'I') && !e.target.matches('input, textarea, select') && !e.ctrlKey && !e.metaKey) (intro.classList.contains('open') ? closeIntro : openIntro)();
+});
+
+// ── kit/js/10-loop.js ──
+/* ======================================================================
+   4. VÒNG LẶP
+   ====================================================================== */
+let last = performance.now(), carry = 0, uiTimer = 0;
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (VIEW.running) {
+    step(dt);
+    carry += spawnRate() * dt;
+    while (carry >= 1) { spawnRequest(); carry -= 1; }
+    moveParticles(dt); paintLanes();
+  }
+  if ((uiTimer += dt) > 0.25) { hud(); story(); if (openKey && $('dLive')) $('dLive').textContent = INFO[openKey].live(S.r); uiTimer = 0; }
+  orbit.update(); renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+apply(SCENARIOS[0] && SCENARIOS[0].key); step(0.016); hud(); story(); viewReady = true; if (openKey) { detailSections(); foldLabel(); } applyView(); applyTheme(VIEW.theme || 'dark');
+try { if (!localStorage.getItem(`sim3d-intro-${SYS.key}`)) { openIntro(); localStorage.setItem(`sim3d-intro-${SYS.key}`, '1'); } } catch { /* bỏ qua */ }
+window.__sim = { SYS, P, S, apply, showInfo, INFO, VIEW };          // tiện kiểm tra trong console
+requestAnimationFrame(frame);
+// ── kit/js/11-cloud.js ──
+/* ======================================================================
+   SỬA TRỰC TIẾP BẰNG CLAUDE (lõi) — chỉ hoạt động khi trang được mở trong Claude (artifact).
+   Mở file HTML trên máy thì window.claude không tồn tại: mọi thứ ở đây tự ẩn, cách "Sao chép prompt" vẫn dùng được.
+
+   Ba việc:
+   1. Ghi chú review lưu vào kho dữ liệu của trang (db: reviews/<khóa>) để phiên Claude đọc được mà không cần dán.
+   2. Nút "Sửa ngay bằng Claude": gửi nội dung chữ hiện tại của module + ghi chú cho Claude, nhận đề xuất,
+      người dùng xem rồi bấm "Áp dụng". Bản đã áp dụng lưu ở db: content/<khóa> và đè lên nội dung gốc khi trang mở.
+   3. Yêu cầu vượt ngoài phần chữ (khối 3D, mô hình, thanh điều khiển, phần giới thiệu) không sửa tại trang được:
+      ghi chú vẫn nằm trong db, phiên Claude sẽ sửa file nguồn rồi xuất bản lại.
+
+   Câu trả lời của Claude và dữ liệu trong db luôn được coi là CHỮ THƯỜNG: escape toàn bộ, chỉ `…` được hiển thị thành <code>.
+   ====================================================================== */
+const TEXT_FIELDS = ['title', 'tag', 'role', 'stack'], LIST_FIELDS = ['how', 'use'];
+const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+const toPlain = (html) => String(html).replace(/<code>(.*?)<\/code>/g, '`$1`').replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+const toHtml = (plain) => esc(plain).replace(/`([^`\n]+)`/g, '<code>$1</code>');
+const snapshotOf = (key) => ({ short: SHORT[key], ...Object.fromEntries(TEXT_FIELDS.map((f) => [f, INFO[key][f]])), ...Object.fromEntries(LIST_FIELDS.map((f) => [f, [...INFO[key][f]]])), issues: INFO[key].issues.map((x) => [...x]) });
+const ORIGINAL = Object.fromEntries(ORDER.map((k) => [k, snapshotOf(k)]));      // nội dung gốc (HTML tin cậy, do build sinh ra)
+const plainOf = (key) => { const c = snapshotOf(key), p = (v) => toPlain(v); return { short: p(c.short), title: p(c.title), tag: p(c.tag), role: p(c.role), how: c.how.map(p), use: c.use.map(p), issues: c.issues.map((x) => ({ name: p(x[0]), cause: p(x[1]), fix: p(x[2]) })), stack: p(c.stack) }; };
+
+const canon = (c) => JSON.stringify(['short', 'title', 'tag', 'role', 'how', 'use', 'issues', 'stack'].map((f) => c[f]));
+// Kiểm tra hình dạng dữ liệu (từ Claude hoặc từ db) trước khi dùng. Trả về bản sạch hoặc null.
+function cleanContent(v) {
+  const str = (x, max) => typeof x === 'string' && x.trim() && x.length <= max ? x.trim() : null;
+  if (!v || typeof v !== 'object') return null;
+  const out = { short: str(v.short, 40), title: str(v.title, 120), tag: str(v.tag, 120), role: str(v.role, 1500), stack: str(v.stack, 800) };
+  for (const f of LIST_FIELDS) out[f] = Array.isArray(v[f]) && v[f].length && v[f].length <= 12 && v[f].every((x) => str(x, 600)) ? v[f].map((x) => x.trim()) : null;
+  out.issues = Array.isArray(v.issues) && v.issues.length && v.issues.length <= 12 && v.issues.every((x) => x && str(x.name, 120) && str(x.cause, 600) && str(x.fix, 800)) ? v.issues.map((x) => ({ name: x.name.trim(), cause: x.cause.trim(), fix: x.fix.trim() })) : null;
+  return Object.values(out).every((x) => x !== null) ? out : null;
+}
+function applyContent(key, c) {      // c: bản chữ thường đã qua cleanContent, hoặc null để trả về nội dung gốc
+  const src = c ? { short: esc(c.short), title: c.title, tag: c.tag, role: toHtml(c.role), stack: toHtml(c.stack), how: c.how.map(toHtml), use: c.use.map(toHtml), issues: c.issues.map((x) => [esc(x.name), toHtml(x.cause), toHtml(x.fix)]) } : ORIGINAL[key];
+  SHORT[key] = c ? c.short : ORIGINAL[key].short;       // SHORT, title, tag được gán bằng textContent nên giữ chữ thường
+  Object.assign(INFO[key], { title: src.title, tag: src.tag, role: src.role, stack: src.stack, how: src.how, use: src.use, issues: src.issues });
+  const chip = document.querySelector(`#chips button[data-key="${key}"]`); if (chip) chip.textContent = SHORT[key];
+  if (openKey === key) { const top = $('detail').scrollTop; showInfo(key); $('detail').scrollTop = top; }
+}
+
+const CLOUD = { db: null, sample: null, edited: new Set(), timers: {}, busy: {}, ctl: null, proposal: null };
+const cloudNote = (el, text) => { el.textContent = text; el.hidden = !text; };
+
+// ---- 1. Ghi chú review ↔ db
+function cloudSaveReview(key) {
+  if (!CLOUD.db) return;
+  clearTimeout(CLOUD.timers[key]);
+  CLOUD.timers[key] = setTimeout(async () => {
+    CLOUD.timers[key] = null;
+    if (CLOUD.busy[key]) { cloudSaveReview(key); return; }           // mỗi lúc chỉ một lượt ghi cho một tài liệu
+    CLOUD.busy[key] = true;
+    try {
+      const ref = CLOUD.db.doc('reviews/' + key);
+      if (REVIEWS[key]) await ref.set({ key, module: reviewTitle(key), dir: reviewDir(key), text: REVIEWS[key], status: 'open', updatedAt: new Date().toISOString() });
+      else await ref.delete();
+      if ((openKey === key || key === 'overview') && REVIEWS[key] && !CLOUD.ctl && !CLOUD.proposal) cloudNote(key === 'overview' ? $('rvOvCloud') : $('rvCloud'), 'Ghi chú đã lưu vào trang. Phiên Claude đọc được, không cần dán.');
+    } catch (e) {
+      if (openKey === key) cloudNote($('rvCloud'), e && e.code === 'quota_exceeded' ? 'Kho dữ liệu của trang đã đầy; ghi chú chỉ lưu trong trình duyệt này.' : 'Chưa lưu được ghi chú vào trang; ghi chú vẫn nằm trong trình duyệt này.');
+    } finally { CLOUD.busy[key] = false; }
+  }, 900);
+}
+
+// ---- 2. Sửa ngay bằng Claude
+function fixPrompt(key) {
+  return `Bạn đang sửa NỘI DUNG CHỮ của một module trong trang mô phỏng 3D "${SYS.title}" (${SYS.subject}). Người dùng đã review module này và ghi yêu cầu sửa.
+
+Quy tắc bắt buộc:
+- Viết bằng tiếng Việt, ngắn gọn, đúng kỹ thuật.
+- Đây là THIẾT KẾ ĐỀ XUẤT cho một dự án nội bộ của Blocky (nền tảng chatbot doanh nghiệp nhiều tenant): log của các dịch vụ đi qua Alloy, rẽ sang Kafka, worker Go chuẩn hóa và phát hiện tấn công, dùng Redis, Elasticsearch, PostgreSQL, xem trên Grafana; chạy trên Kubernetes. Chưa triển khai. Không viết như thể đang chạy production hay đã đo được. Con số là giả định. Không bịa benchmark, sự cố thật, tên miền nội bộ.
+- Mọi event, bộ đếm và alert gắn tenant; không lưu user_email.
+- Chỉ sửa những gì yêu cầu nói tới; giữ nguyên phần còn lại, kể cả thứ tự.
+- Chữ thường, không HTML, không Markdown. Riêng tên kỹ thuật (topic, lệnh, trường) có thể đặt giữa hai dấu \` để hiện dạng mã.
+- Bạn chỉ sửa được các trường chữ bên dưới. Nếu yêu cầu đòi sửa thứ khác (khối 3D, màu, vị trí, mô hình tính toán, thanh điều khiển, số liệu, phần giới thiệu dự án), hoặc yêu cầu không rõ, hãy trả về {"cannot": "lý do ngắn gọn bằng tiếng Việt"}.
+
+Module: ${reviewTitle(key)} (khóa: ${key})
+
+Nội dung hiện tại (JSON):
+${JSON.stringify(plainOf(key), null, 1)}
+
+Yêu cầu review của người dùng:
+${REVIEWS[key].trim()}
+
+Trả về DUY NHẤT một đối tượng JSON, không kèm lời giải thích, theo đúng dạng:
+{"summary": "một câu nói đã đổi gì", "content": {"short": "tên ngắn trên nút, tối đa 30 ký tự", "title": "…", "tag": "…", "role": "…", "how": ["…"], "use": ["…"], "issues": [{"name": "…", "cause": "…", "fix": "…"}], "stack": "…"}}
+hoặc {"cannot": "…"}.`;
+}
+function showProposal(key, summary, c) {
+  const cur = plainOf(key), same = (a, b) => JSON.stringify(a) === JSON.stringify(b), parts = [];
+  const names = { short: 'Tên ngắn', title: 'Tiêu đề', tag: 'Nhãn', role: 'Vai trò', how: 'Hoạt động thế nào', use: 'Use case hay gặp', issues: 'Vấn đề và cách giải quyết', stack: 'Công nghệ và triển khai' };
+  for (const f of Object.keys(names)) {
+    if (same(cur[f], c[f])) continue;
+    const body = f === 'issues' ? '<ul>' + c.issues.map((x) => `<li><b>${esc(x.name)}</b> — ${toHtml(x.cause)} <em>Cách xử lý:</em> ${toHtml(x.fix)}</li>`).join('') + '</ul>'
+      : Array.isArray(c[f]) ? '<ul>' + c[f].map((x) => `<li>${toHtml(x)}</li>`).join('') + '</ul>' : `<p>${toHtml(c[f])}</p>`;
+    parts.push(`<h4>${names[f]}</h4>${body}`);
+  }
+  if (!parts.length) { cloudNote($('rvCloud'), 'Claude không đổi gì so với nội dung hiện tại. Hãy ghi yêu cầu cụ thể hơn.'); return; }
+  CLOUD.proposal = { key, content: c };
+  $('rvPropNote').textContent = (summary ? summary + ' ' : '') + 'Dưới đây là các mục thay đổi; mục không liệt kê được giữ nguyên.';
+  $('rvPropBody').innerHTML = parts.join('');
+  $('rvProposal').hidden = false; $('rvProposal').scrollIntoView({ block: 'nearest' });
+}
+function hideProposal() { CLOUD.proposal = null; $('rvProposal').hidden = true; $('rvPropBody').innerHTML = ''; }
+const SAMPLE_COPY = {
+  not_granted: 'Bạn chưa cho phép trang này dùng Claude, nên không sửa trực tiếp được.', sampling_disabled: 'Tài khoản này không dùng được Claude trong trang.',
+  rate_limited: 'Đang bị giới hạn lượt gọi. Thử lại sau ít phút.', session_expired: 'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.',
+  refused: 'Claude từ chối yêu cầu này. Hãy viết lại ghi chú.', invalid_json: 'Claude trả lời sai định dạng. Bấm lại để thử lần nữa.', prompt_too_large: 'Ghi chú quá dài. Hãy rút gọn.',
+};
+async function fixNow() {
+  const key = openKey; if (!key || !REVIEWS[key] || !CLOUD.sample) return;
+  hideProposal(); CLOUD.ctl = new AbortController();
+  $('rvFix').disabled = true; $('rvStop').hidden = false; cloudNote($('rvCloud'), 'Claude đang đọc ghi chú và soạn lại nội dung…');
+  try {
+    const res = await CLOUD.sample.json(fixPrompt(key), { signal: CLOUD.ctl.signal, cache: false, onText: ({ text }) => cloudNote($('rvCloud'), `Claude đang soạn… (${text.length} ký tự)`) });
+    if (openKey !== key) return;      // người dùng đã chuyển sang module khác
+    if (res && typeof res.cannot === 'string') { cloudNote($('rvCloud'), `Không sửa tại trang được: ${res.cannot} Ghi chú vẫn được lưu; trong cuộc trò chuyện với Claude chỉ cần nhắn “xử lý review” để sửa vào file nguồn.`); return; }
+    const c = cleanContent(res && res.content);
+    if (!c) { cloudNote($('rvCloud'), 'Đề xuất của Claude thiếu trường hoặc quá dài nên không dùng được. Bấm lại để thử lần nữa.'); return; }
+    cloudNote($('rvCloud'), ''); showProposal(key, typeof res.summary === 'string' ? res.summary.slice(0, 300) : '', c);
+  } catch (e) {
+    const code = e && e.code;
+    if (code === 'cancelled') cloudNote($('rvCloud'), 'Đã dừng.');
+    else cloudNote($('rvCloud'), SAMPLE_COPY[code] || 'Không gọi được Claude lúc này. Thử lại sau.');
+    if (['not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled', 'capability_removed'].includes(code)) { CLOUD.sample = null; $('rvFix').hidden = true; }
+  } finally { $('rvFix').disabled = false; $('rvStop').hidden = true; CLOUD.ctl = null; }
+}
+async function applyProposal() {
+  const p = CLOUD.proposal; if (!p) return;
+  $('rvApply').disabled = true;
+  try {
+    if (CLOUD.db) await CLOUD.db.doc('content/' + p.key).set({ ...p.content, key: p.key, dir: reviewDir(p.key), request: (REVIEWS[p.key] || '').slice(0, 4000), updatedAt: new Date().toISOString() });
+    CLOUD.edited.add(p.key); applyContent(p.key, p.content); hideProposal();
+    saveReview(p.key, ''); loadReview(p.key); cloudExtras(p.key);
+    cloudNote($('rvCloud'), CLOUD.db ? 'Đã áp dụng và lưu vào trang. File nguồn trên máy chưa đổi; nhắn Claude “đồng bộ nội dung về file nguồn” khi cần.' : 'Đã áp dụng cho lần mở này (không lưu được vào trang).');
+  } catch { cloudNote($('rvCloud'), 'Chưa lưu được vào trang. Thử bấm “Áp dụng” lại.'); }
+  finally { $('rvApply').disabled = false; }
+}
+async function restoreOriginal() {
+  const key = openKey; if (!key) return;
+  $('rvRestore').disabled = true;
+  try { if (CLOUD.db) await CLOUD.db.doc('content/' + key).delete(); CLOUD.edited.delete(key); applyContent(key, null); cloudExtras(key); cloudNote($('rvCloud'), 'Đã trả về nội dung gốc của module.'); }
+  catch { cloudNote($('rvCloud'), 'Chưa khôi phục được. Thử lại.'); }
+  finally { $('rvRestore').disabled = false; }
+}
+// Trạng thái các nút phụ thuộc module đang mở; showInfo() gọi lại qua loadReview → ở đây bắt bằng sự kiện bấm chip/khối.
+function cloudExtras(key) {
+  $('rvFix').hidden = !CLOUD.sample; $('rvFix').disabled = !REVIEWS[key] || !!CLOUD.ctl;
+  $('rvRestore').hidden = !CLOUD.edited.has(key);
+}
+const loadReviewBase = loadReview;
+loadReview = function (key) { loadReviewBase(key); if (CLOUD.proposal && CLOUD.proposal.key !== key) hideProposal(); if (CLOUD.ctl) CLOUD.ctl.abort(); cloudNote($('rvCloud'), ''); cloudExtras(key); };
+$('rvText').addEventListener('input', () => { if (openKey) cloudExtras(openKey); });
+$('rvFix').addEventListener('click', fixNow);
+$('rvStop').addEventListener('click', () => CLOUD.ctl && CLOUD.ctl.abort());
+$('rvApply').addEventListener('click', applyProposal);
+$('rvDiscard').addEventListener('click', () => { hideProposal(); cloudNote($('rvCloud'), 'Đã bỏ đề xuất. Ghi chú vẫn còn.'); });
+$('rvRestore').addEventListener('click', restoreOriginal);
+
+// ---- Khởi động: chỉ khi trang chạy trong Claude
+(async () => {
+  if (!window.claude || typeof window.claude.use !== 'function') return;
+  const [db, sample] = await Promise.all([window.claude.use('db').catch(() => null), window.claude.use('sample').catch(() => null)]);
+  CLOUD.db = db; CLOUD.sample = sample;
+  if (openKey) cloudExtras(openKey);
+  if (sample || db) cloudNote($('rvOvCloud'), db ? 'Ghi chú ở đây được lưu vào trang. Phần giới thiệu không sửa tại trang được: trong cuộc trò chuyện với Claude chỉ cần nhắn “xử lý review”.' : '');
+  if (!db) return;
+  let first = true;
+  db.collection('reviews').onSnapshot((snap) => {
+    const remote = {};
+    for (const d of snap.docs) { const v = d.data(); if (v && typeof v.text === 'string' && (d.id === 'overview' || ORDER.includes(d.id))) remote[d.id] = v.text.slice(0, 8000); }
+    const editing = document.activeElement === $('rvText') ? openKey : document.activeElement === $('rvOvText') ? 'overview' : null;
+    if (first && !snap.metadata.fromCache) { first = false; for (const k of Object.keys(REVIEWS)) if (!(k in remote)) cloudSaveReview(k); }      // ghi chú cũ trong trình duyệt được đưa lên trang
+    else if (!first) for (const k of Object.keys(REVIEWS)) if (!(k in remote) && k !== editing && !CLOUD.timers[k]) delete REVIEWS[k];      // phiên Claude đã xử lý và xóa ghi chú
+    for (const [k, text] of Object.entries(remote)) if (k !== editing) REVIEWS[k] = text;
+    try { localStorage.setItem(REVIEW_KEY, JSON.stringify(REVIEWS)); } catch { /* bỏ qua */ }
+    markReviews();
+    if (openKey && openKey !== editing) { $('rvText').value = REVIEWS[openKey] || ''; $('rvCopy').disabled = !REVIEWS[openKey]; cloudExtras(openKey); }
+    if (editing !== 'overview') { $('rvOvText').value = REVIEWS.overview || ''; $('rvOvCopy').disabled = !REVIEWS.overview; }
+  }, () => { /* mất kết nối với kho dữ liệu: ghi chú vẫn nằm trong trình duyệt */ });
+  db.collection('content').onSnapshot((snap) => {
+    const seen = new Set();
+    for (const d of snap.docs) {
+      if (!ORDER.includes(d.id)) continue;
+      const c = cleanContent(d.data()); if (!c) continue;
+      seen.add(d.id);
+      if (canon(plainOf(d.id)) !== canon(c)) applyContent(d.id, c);
+    }
+    for (const k of [...CLOUD.edited]) if (!seen.has(k) && !snap.metadata.fromCache) applyContent(k, null);
+    if (!snap.metadata.fromCache || seen.size) CLOUD.edited = seen;
+    if (openKey) cloudExtras(openKey);
+  }, () => { /* không đọc được: trang hiện nội dung gốc */ });
+})();
+</script>
+</body>
+</html>

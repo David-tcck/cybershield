@@ -1,0 +1,2 @@
+HUDS.push((r) => { $('mFga').textContent = P.fgaUp ? 'bình thường' : 'không với tới được'; cls($('mFga'), P.fgaUp ? '' : 'bad'); $('mDenied').textContent = fmt(r.denied); });
+STORIES.push((r) => !P.fgaUp ? [{ level: 'main', html: '<p><b class="bad">Không với tới OpenFGA.</b> Dưới chính sách mạng chặn mặc định, gói tin bị thả chứ không bị từ chối, nên mọi lượt kiểm quyền treo tới hết hạn 10 giây rồi hỏng. Triệu chứng là timeout, không phải 401, nên dễ đọc nhầm thành sự cố của OpenFGA. Kiểm namespace của service có trong danh sách cho phép ở mọi môi trường chưa.</p>' }] : []);

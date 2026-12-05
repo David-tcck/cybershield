@@ -1,0 +1,52 @@
+import { serviceSpec } from './_service-kit.mjs';
+
+export default serviceSpec({
+  key: 'ppt-template-management', name: 'ppt-template-management', port: 4062, deploy: 'botticelli-ppt-template-management',
+  group: 'Tài liệu và nội dung',
+  title: 'ppt-template-management: mẫu trình chiếu và quy tắc thiết kế',
+  subject: 'service giữ mẫu PowerPoint của từng tổ chức cùng quy tắc thiết kế rút ra từ mẫu',
+  stackLine: 'Hono, Postgres, media-server',
+  lead: 'Bên trong <b>ppt-template-management</b>: giữ mẫu trình chiếu của từng tổ chức và quy tắc thiết kế rút ra từ mẫu đó, để bản trình chiếu agent sinh ra trông đúng thương hiệu. <b>Mọi con số là giả định, chưa đo.</b>',
+  introSub: 'Mô phỏng nội bộ · service đang chạy · Hono trên Bun, PostgreSQL',
+  rps: 15, rpsMax: 3000, pods: 2, perPod: 20, dbPool: 10, qPerWork: 1.5, evtPerWork: 0, callPerWork: 0.9,
+  pipeline: ['caller', 'http', 'auth', 'authz', 'app', 'store', 'out', 'obs'],
+  routes: ['/api/v1/internal/presentation/templates'],
+  tables: ['template_org_design_rules'],
+  pub: [], sub: [],
+  calls: ['media-server (tải lên nhiều phần)', 'OpenFGA'],
+  callers: ['<b>mastra-operators</b>: lấy mẫu và quy tắc thiết kế khi agent dựng bản trình chiếu.'],
+  clientLib: '@botticelli/client-ppt-template-management',
+  fgaObject: 'template', fgaRelation: 'viewer',
+  appRole: 'Service này trả lời câu hỏi bản trình chiếu của tổ chức này phải trông thế nào. Nó giữ tệp mẫu, và quan trọng hơn là giữ bộ quy tắc thiết kế rút ra từ mẫu, vì agent cần quy tắc chứ không đọc được tệp mẫu.',
+  appSub: 'mẫu và quy tắc thiết kế',
+  appHow: [
+    'Giữ quy tắc thiết kế theo tổ chức trong bảng template_org_design_rules.',
+    'Đánh địa chỉ theo nội dung, nên cùng một tệp không lưu hai lần.',
+    'Dùng ETag cho việc đọc, nên bên gọi không tải lại thứ chưa đổi.',
+    'Tải tệp lên media-server theo kiểu nhiều phần, không tự giữ tệp.',
+    'Phân tầng đường gọi: tầng internal dành cho service khác, không phơi ra ngoài.',
+    'Có cờ đánh dấu bản trình chiếu gốc, phân biệt với bản agent sinh ra.',
+    'Dùng token máy với máy để gọi ra ngoài.',
+  ],
+  appUse: [
+    'Agent dựng bản trình chiếu theo đúng màu và phông của tổ chức.',
+    'Quản trị nạp mẫu mới cho tổ chức.',
+  ],
+  appIssues: [
+    ['Quy tắc rút ra không khớp mẫu thật', 'Mẫu đổi nhưng quy tắc giữ nguyên là bản sinh ra lệch thương hiệu.', 'Buộc quy tắc gắn với địa chỉ nội dung của mẫu, mẫu đổi thì quy tắc phải rút lại.'],
+    ['Tệp mẫu lớn làm nghẽn', 'Tệp trình chiếu có thể rất nặng.', 'Đã dùng tải lên nhiều phần qua media-server. Cần giữ giới hạn kích thước, theo bài học ở quy tắc prior-art-guard-rails.'],
+  ],
+  appIo: {
+    in: [['Tệp mẫu', 'Từ quản trị'], ['Yêu cầu quy tắc', 'Từ mastra-operators']],
+    out: [['Quy tắc thiết kế', 'Màu, phông, bố cục'], ['Tham chiếu mẫu', 'Địa chỉ ở media-server']],
+    examples: [
+      { title: 'Lấy quy tắc thiết kế của một tổ chức', in: 'GET /api/v1/internal/presentation/templates?orgId=org_4f1', out: '{ "rules": { "primary": "#1f3b73", "font": "Inter", "slideRatio": "16:9" }, "etag": "W/\\"9c1\\"" }' },
+    ],
+  },
+  introOverview: '<b>ppt-template-management</b> giữ mẫu trình chiếu của từng tổ chức cùng quy tắc thiết kế rút ra từ mẫu, để bản trình chiếu do agent sinh ra trông đúng thương hiệu.',
+  introProblem: 'Agent dựng được nội dung trình chiếu, nhưng không biết tổ chức này dùng màu gì, phông gì, bố cục ra sao. Nếu mỗi lần đều hỏi lại người dùng thì tính năng mất hết giá trị.',
+  introNotThis: 'nó không dựng tệp trình chiếu (pptx-sandbox làm việc đó).',
+  introArch: 'Hono trên Bun với Postgres, cổng 4062. Chỉ một bảng, vì tệp nằm ở media-server chứ không nằm đây. Đường gọi phân tầng, phần internal dành riêng cho service khác.',
+  introScale: 'Lưu lượng thấp, đọc nhiều hơn ghi rất nhiều. Quy tắc thiết kế gần như tĩnh nên ETag và cache xử lý được phần lớn tải.',
+  introStatus: 'Service đang chạy.',
+});

@@ -1,0 +1,21 @@
+        <section id="i-flow-question"><h2>Luồng 2: người dùng đặt một câu hỏi</h2>
+          <p class="muted">Đường đi của một câu hỏi vào knowledge base, từ <code>POST /cortex/completions/v2/user-input</code> tới dòng chữ chạy ra màn hình. Câu trả lời đi về theo SSE, nên người dùng thấy từng chữ một chứ không chờ cả câu.</p>
+          <ol>
+            <li><b>Lấy lịch sử hội thoại</b> từ MongoDB của tenant và cắt cho vừa cửa sổ ngữ cảnh. <button data-goto="mongo">Xem Mongo</button></li>
+            <li><b>Viết lại câu hỏi</b>. Một lần gọi model biến "câu hỏi + lịch sử" thành một câu hỏi đứng được một mình, để bước tìm kiếm không phụ thuộc vào đại từ trong câu trước. Bước này có thử lại khi model trả về dạng sai. <button data-goto="litellm">Xem LiteLLM</button></li>
+            <li><b>Tìm song song, nhiều cách cùng lúc</b>:
+              <ul>
+                <li>tìm theo vector: nhúng câu hỏi thành vector rồi so trong pgvector hoặc Atlas,</li>
+                <li>tìm theo từ khóa: BM25, có bản tự viết cho những cụm PostgreSQL không cài được extension tìm kiếm,</li>
+                <li>tìm trong sự kiện SharePoint khi bot có bật,</li>
+                <li>gọi sang knowledge-service (v2) khi tenant được bật cờ.</li>
+              </ul>
+            </li>
+            <li><b>Gộp kết quả rồi xếp hạng lại</b> bằng FlashRank. Bước này chạy ngay trong pod blocky, không gọi model, nên không tốn tiền LLM nhưng tốn CPU của pod. <button data-goto="blocky">Xem blocky</button></li>
+            <li><b>Dựng ngữ cảnh và prompt</b> từ các chunk còn lại sau khi xếp hạng.</li>
+            <li><b>Gọi model sinh câu trả lời theo luồng</b>, đẩy từng token ra SSE cho trình duyệt.</li>
+            <li><b>Gắn trích dẫn và lưu lại</b>: ánh xạ đoạn trích về tài liệu nguồn, ghi tin nhắn vào MongoDB của tenant.</li>
+          </ol>
+          <p>Một câu hỏi đi qua LiteLLM ít nhất ba lần, không phải một: viết lại câu hỏi, nhúng câu hỏi thành vector, sinh câu trả lời. Đó là lý do LiteLLM chậm thì cả phòng chat chậm theo, dù database vẫn khỏe. <button data-goto="litellm">Xem LiteLLM</button></p>
+          <p class="muted">Lưu ý về phạm vi: đây là đường chat cổ điển của blocky. Các lượt chat của add-in Office và của agent đi sang mastra-operators, không qua chuỗi này. Mô phỏng này chỉ vẽ phần blocky.</p>
+        </section>

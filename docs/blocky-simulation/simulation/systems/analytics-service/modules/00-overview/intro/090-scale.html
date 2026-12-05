@@ -1,0 +1,5 @@
+        <section id="sec-scale">
+          <h2>Nút thắt và chịu lỗi</h2>
+          <p>Lưu lượng vào là số sự kiện chứ không phải số request, và nó tỉ lệ thuận với số lượt agent của cả nền tảng. Nút thắt hay gặp là ghi vào Postgres theo từng sự kiện, nên gom lô là cách mở rộng đúng. Độ trễ của xe buýt nghĩa là hạn mức luôn áp hơi trễ.</p>
+          <p class="muted">Nguyên tắc chung của repo: mọi lời chờ một phụ thuộc bên ngoài phải có hạn thời gian và khởi động ở trạng thái suy giảm, không bao giờ treo vô hạn. Quy tắc này sinh ra sau một sự cố thật, khi thiếu một khóa cấu hình làm client cờ tính năng không bao giờ đồng bộ xong và mọi request treo.</p>
+        </section>

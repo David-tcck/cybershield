@@ -1,0 +1,56 @@
+import { serviceSpec } from './_service-kit.mjs';
+
+export default serviceSpec({
+  key: 'iam', name: 'iam', port: 4093, deploy: 'botticelli-iam',
+  group: 'Biên và danh tính',
+  title: 'iam: ranh giới danh tính của nền tảng',
+  subject: 'service mint và sở hữu orgId, liên kết tổ chức với nhà cung cấp danh tính, đình chỉ và khôi phục tổ chức',
+  stackLine: 'Hono, Postgres, NATS, bounded context',
+  lead: 'Bên trong <b>iam</b>, ranh giới danh tính: nó mint và sở hữu <code>orgId</code>, nối mỗi tổ chức với tổ chức bên nhà cung cấp danh tính, rồi đình chỉ hoặc khôi phục tổ chức đó. <b>Mọi con số là giả định, chưa đo.</b>',
+  introSub: 'Mô phỏng nội bộ · service đang chạy · Hono trên Bun, PostgreSQL, NATS, kiến trúc bounded context đóng',
+  rps: 40, rpsMax: 5000, pods: 2, perPod: 80, dbPool: 10, qPerWork: 2.6, evtPerWork: 1.4, callPerWork: 0.2,
+  pipeline: ['caller', 'http', 'auth', 'app', 'store', 'bus', 'obs'],
+  routes: ['/'],
+  tables: [],
+  pub: ['ai.blockbrain.iam.organisation-registered.v1', 'ai.blockbrain.iam.organisation-adopted.v1', 'ai.blockbrain.iam.organisation-suspended.v1', 'ai.blockbrain.iam.organisation-reinstated.v1', 'ai.blockbrain.iam.identity-provider-linked.v1', 'ai.blockbrain.iam.credential-refused.v1', 'ai.blockbrain.iam.organisation-provisioning-retried.v1'],
+  sub: ['ai.blockbrain.access.user-deactivated.v1', 'ai.blockbrain.access.membership-removed.v1'],
+  calls: [],
+  callers: [
+    '<b>Quy trình cấp phát tenant</b>: đăng ký một tổ chức mới và nhận <code>orgId</code>.',
+    '<b>backoffice</b>: nhân viên Blockbrain đình chỉ hoặc khôi phục một tổ chức.',
+    '<b>tenancy</b>: nghe sự kiện của iam để biết tổ chức nào tồn tại và đang ở trạng thái nào.',
+  ],
+  appRole: 'iam sở hữu đúng một thứ: danh tính của một tổ chức. Nó mint <code>orgId</code>, một mã bất biến, rồi nối tổ chức đó với tổ chức bên nhà cung cấp danh tính nơi con người thật sự đăng nhập. Mọi bối cảnh khác gọi tên tổ chức bằng chính <code>orgId</code> này và không bao giờ bằng mã của Zitadel.',
+  appSub: 'orgId, liên kết IdP, trạng thái tổ chức',
+  appHow: [
+    'Mint orgId khi một tổ chức được đăng ký, và mã này không bao giờ đổi.',
+    'Nối tổ chức với tổ chức bên nhà cung cấp danh tính, nhưng không lưu mã của Zitadel làm tên gọi chính.',
+    'Đình chỉ và khôi phục tổ chức, rồi công bố sự kiện để bối cảnh khác làm theo.',
+    'Không xác thực con người, đó là việc của Zitadel.',
+    'Không quyết tenant nào tồn tại, đó là việc của tenancy.',
+    'Theo kiến trúc bounded context đóng: thư mục context cho miền, contracts cho hợp đồng, apps cho tiến trình chạy thật.',
+  ],
+  appUse: [
+    'Cấp phát một tổ chức mới khi ký hợp đồng với khách hàng.',
+    'Đình chỉ một tổ chức khi hợp đồng kết thúc, và mọi bối cảnh khác tự dừng theo.',
+    'Đổi nhà cung cấp danh tính của một tổ chức mà không đổi orgId.',
+  ],
+  appIssues: [
+    ['Dùng mã của Zitadel thay cho orgId', 'Mã của nhà cung cấp danh tính đổi khi đổi nhà cung cấp, còn orgId thì không.', 'Luôn gọi tên tổ chức bằng orgId. iam cố tình không lưu mã của Zitadel làm tên gọi chính.'],
+    ['Tổ chức bị đình chỉ nhưng nơi khác chưa biết', 'Bối cảnh khác giữ bản sao trạng thái, nếu không nghe sự kiện thì bản sao đó cũ.', 'Công bố sự kiện đình chỉ và khôi phục, và bên nghe phải chịu được việc nhận lại cùng một sự kiện.'],
+    ['Cấp phát hỏng giữa chừng', 'Đăng ký một tổ chức gồm nhiều bước, hỏng ở giữa để lại trạng thái dở dang.', 'Có sự kiện riêng cho lần thử lại việc cấp phát, nên quy trình chạy lại được mà không tạo tổ chức trùng.'],
+  ],
+  appIo: {
+    in: [['Yêu cầu đăng ký tổ chức', 'Từ quy trình cấp phát'], ['Lệnh đình chỉ hoặc khôi phục', 'Từ back-office'], ['Sự kiện từ access', 'Người dùng bị vô hiệu hóa hoặc gỡ khỏi nhóm']],
+    out: [['orgId', 'Mã bất biến của một tổ chức'], ['Sự kiện vòng đời tổ chức', 'Đăng ký, nhận nuôi, đình chỉ, khôi phục, nối nhà cung cấp danh tính']],
+    examples: [
+      { title: 'Đăng ký một tổ chức mới', in: '{ "name": "Công ty giả lập", "idpOrg": "zitadel-org-giả-lập" }', out: '{ "orgId": "org_41d2", "state": "registered" }\nSUBJECT ai.blockbrain.iam.organisation-registered.v1' },
+    ],
+  },
+  introOverview: '<b>iam</b> là ranh giới danh tính của nền tảng. Nó mint và sở hữu <code>orgId</code>, nối mỗi tổ chức với tổ chức bên nhà cung cấp danh tính nơi người của họ đăng nhập, và đình chỉ hoặc khôi phục tổ chức đó.',
+  introProblem: 'Một nền tảng nhiều tenant cần một cái tên cho tổ chức mà không bao giờ đổi, kể cả khi khách hàng đổi nhà cung cấp danh tính, đổi tên công ty, hay chuyển cụm. iam cung cấp đúng cái tên đó.',
+  introNotThis: 'nó không xác thực con người (Zitadel làm việc đó) và không quyết tenant nào tồn tại (tenancy làm việc đó).',
+  introArch: 'Hono trên Bun theo kiến trúc bounded context đóng: <code>src/context/</code> cho miền và ứng dụng, <code>src/contracts/</code> cho hợp đồng sự kiện và HTTP, <code>src/apps/</code> cho tiến trình thật sự chạy. Dùng <code>@botticelli/choreography</code> cho các bước phối hợp giữa bối cảnh, và NATS cho sự kiện. Ứng dụng <code>token-exchange</code> của nó sẽ nhận việc mà gateway-auth đang làm.',
+  introScale: 'Lưu lượng của iam thấp, vì đăng ký và đình chỉ tổ chức là việc hiếm. Rủi ro không nằm ở tải mà ở tính đúng: một sự kiện bị bỏ lỡ nghĩa là một bối cảnh khác giữ trạng thái tổ chức đã cũ, và việc đó im lặng cho tới khi có người báo.',
+  introStatus: 'Service đang chạy theo kiến trúc bounded context mới nhất của repo. Việc chuyển phần đổi thông tin đăng nhập lấy token từ gateway-auth sang đây vẫn còn ở phía trước.',
+});

@@ -1,0 +1,52 @@
+import { serviceSpec } from './_service-kit.mjs';
+
+export default serviceSpec({
+  key: 'render-service', name: 'render-service', port: 4072, deploy: 'botticelli-render-service',
+  group: 'Tài liệu và nội dung',
+  title: 'render-service: dựng video ngắn từ bố cục đã duyệt',
+  subject: 'service dựng video MP4 ngắn từ các bố cục Remotion đã soạn và đã duyệt trước',
+  stackLine: 'Remotion, Redis, media-server',
+  lead: 'Bên trong <b>render-service</b>: dựng video MP4 ngắn (H.264, 1080p, 10 tới 30 giây) từ các bố cục <b>Remotion đã soạn và đã duyệt trước</b>. Bố cục chỉ nhận tham số là dữ liệu JSON có kiểu. <b>Không bao giờ chạy mã do LLM hay người dùng đưa vào.</b> <b>Mọi con số là giả định, chưa đo.</b>',
+  introSub: 'Mô phỏng nội bộ · bản thử giai đoạn 1 · Remotion, Redis, media-server',
+  rps: 2, rpsMax: 600, pods: 1, perPod: 4, dbPool: 4, qPerWork: 0.2, evtPerWork: 0, callPerWork: 1.4,
+  pipeline: ['caller', 'http', 'auth', 'app', 'store', 'out', 'obs'],
+  routes: ['/render (đồng bộ, giai đoạn 1)', '/health'],
+  tables: ['Redis giữ việc dựng, chưa có bảng Postgres'],
+  pub: [], sub: [],
+  calls: ['media-server (nộp tệp MP4)'],
+  callers: ['<b>mastra-operators</b>: khi agent dùng khả năng tạo video, sau cờ <code>agent.animation-video</code>.'],
+  clientLib: 'chưa có thư viện khách ổn định ở giai đoạn 1',
+  fgaObject: '', fgaRelation: '',
+  appRole: 'Việc đáng chú ý nhất ở service này là thứ nó từ chối làm. Nó không nhận mã, không nhận bố cục do mô hình sinh ra. Nó chỉ nhận dữ liệu JSON và nhét vào một bố cục đã có người duyệt. Remotion cũng tự lược bỏ hàm và lớp khỏi tham số đầu vào, và thiết kế dựa vào điều đó.',
+  appSub: 'dựng video an toàn',
+  appHow: [
+    'Chỉ dựng các bố cục đã soạn sẵn và đã duyệt, nằm trong src/remotion.',
+    'Giai đoạn 1 có đúng một bố cục cứng: blockbrain-product-demo, 8 cảnh, 1080x700, 30 hình mỗi giây, khoảng 37 giây.',
+    'Tham số truyền vào chỉ là dữ liệu JSON có kiểu, không bao giờ là mã.',
+    'Remotion lược bỏ hàm và lớp khỏi tham số, và cần giữ nguyên tính chất đó.',
+    'Có giới hạn dựng riêng trong render-limits.ts và phần bản quyền trong licensing.ts.',
+    'Dựng xong thì nộp tệp MP4 lên media-server để phát trong thẻ video.',
+    'Giai đoạn 1 là bản thử: dựng đồng bộ. Việc chạy nền qua Redis, giới hạn song song, giới hạn tốc độ, xác thực và đóng gói helm thuộc giai đoạn 2.',
+  ],
+  appUse: [
+    'Agent tạo một video giới thiệu sản phẩm ngắn rồi phát ngay trong khung chat.',
+  ],
+  appIssues: [
+    ['Một lần dựng ăn hết CPU của pod', 'Dựng video là việc nặng và kéo dài, khác hẳn một request thường.', 'Giai đoạn 2 chuyển sang việc chạy nền qua Redis với số việc song song có giới hạn. Đồng bộ chỉ hợp với bản thử.'],
+    ['Cám dỗ cho phép bố cục động', 'Sẽ có lúc ai đó muốn để mô hình tự sinh bố cục.', 'Đó là chạy mã do mô hình sinh ra, và là ranh giới service này cố tình không bước qua.'],
+    ['Video dài làm tràn bộ nhớ', 'Dài hơn là nặng hơn theo cấp số.', 'Giữ khung 10 tới 30 giây như thiết kế, và đặt giới hạn rõ ràng trước khi dựng.'],
+  ],
+  appIo: {
+    in: [['Tên bố cục', 'Chỉ bố cục đã duyệt'], ['Tham số JSON', 'Dữ liệu thuần, không có mã']],
+    out: [['Tệp MP4', 'H.264, 1080p'], ['Tham chiếu media', 'Sau khi nộp lên media-server']],
+    examples: [
+      { title: 'Dựng một video giới thiệu', in: 'POST /render\n{ "composition": "blockbrain-product-demo", "inputProps": { "title": "Bản trình bày", "accent": "#1f3b73" } }', out: '{ "mediaId": "med_5b2", "durationSec": 37, "codec": "h264" }' },
+    ],
+  },
+  introOverview: '<b>render-service</b> dựng video MP4 ngắn từ các bố cục Remotion đã soạn và đã duyệt trước. Đây là bản thử giai đoạn 1 của khả năng tạo video, sau cờ tính năng <code>agent.animation-video</code>.',
+  introProblem: 'Muốn agent tạo được video thì phải chạy một trình dựng. Cách dễ nhất là để mô hình sinh bố cục rồi chạy, và đó chính là chạy mã lạ trên hạ tầng của mình. Service này tồn tại để có video mà không mở cánh cửa đó.',
+  introNotThis: 'nó không lưu trữ video (media-server làm việc đó).',
+  introArch: 'Remotion với Redis, cổng 4072. Bố cục nằm trong mã nguồn và đi theo bản dựng, nên mỗi bố cục mới là một lần thay đổi mã có người xem. Có phần media-server riêng để nộp tệp.',
+  introScale: 'Đây là loại tải khác hẳn phần còn lại của nền tảng: mỗi việc kéo dài hàng chục giây và ăn nhiều CPU. Mở rộng theo số việc song song, không theo số request mỗi giây.',
+  introStatus: 'Bản thử giai đoạn 1, theo PDEV-5858. Việc chạy nền, giới hạn song song, giới hạn tốc độ, xác thực, đóng gói helm và nối dây triển khai thuộc giai đoạn 2 và <b>chưa có</b>.',
+});

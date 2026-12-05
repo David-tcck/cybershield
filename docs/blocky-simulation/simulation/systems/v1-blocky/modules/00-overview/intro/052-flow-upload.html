@@ -1,0 +1,15 @@
+        <section id="i-flow-upload"><h2>Luồng 1: người dùng tải một tài liệu lên</h2>
+          <p class="muted">Trong repo không có thành phần nào tên là "AIE". Phần máy đọc tài liệu và trả lời câu hỏi nằm ở hai chỗ: <b>textract</b> (nạp tài liệu, chạy nền) và các chuỗi QA trong <b>blocky</b> (trả lời câu hỏi). Tên dưới đây là tên thật trong code.</p>
+          <ol>
+            <li><b>Trình duyệt gửi file</b> tới <code>POST /files/v2</code> của blocky, kèm tên knowledge base và thư mục. File lớn đi đường multipart: xin phiên tải, đẩy từng phần, rồi báo hoàn tất. <button data-goto="blocky">Xem blocky</button></li>
+            <li><b>blocky đẩy file lên S3 và trả lời ngay</b>. Nó chỉ tạo bản ghi tài liệu rồi trả về danh sách id với trạng thái "đã bắt đầu tải". Người dùng không phải chờ hết quá trình xử lý.</li>
+            <li><b>Job vào Redis</b>. Mỗi loại việc một hàng đợi riêng: tách chữ, quét prompt injection, nhúng vector, đồng bộ OneNote. <button data-goto="textract">Xem textract</button></li>
+            <li><b>Bộ chia lượt đứng trước các hàng đợi</b>. textract không cho job chạy thẳng: một bộ cân bằng trên Redis rút job từ hàng chờ của từng tenant và chỉ thả vào hàng chạy tối đa một số job nhất định. Đây là chỗ giữ cho một tenant tải lên năm trăm file không làm nghẽn mọi tenant khác.</li>
+            <li><b>Worker tách chữ</b>: đọc file, OCR khi trang là ảnh, cắt thành chunk, quét prompt injection.</li>
+            <li><b>Worker nhúng vector</b>: gọi model embedding qua LiteLLM, theo lô. <button data-goto="litellm">Xem LiteLLM</button></li>
+            <li><b>Ghi kết quả vào hai nơi</b>: phần chữ của từng chunk vào MongoDB của tenant, vector vào PostgreSQL pgvector trong schema của tenant (hoặc vào chỉ mục vector của Atlas, tùy cấu hình tenant). <button data-goto="mongo">Mongo</button> <button data-goto="postgres">Postgres</button></li>
+            <li><b>Trạng thái tài liệu chạy qua bốn mức</b>: PENDING, RUNNING, PROCESSED, EMBEDDING. Giao diện hỏi lại trạng thái này để vẽ thanh tiến trình.</li>
+          </ol>
+          <p>Hỏng thì sao: job không xử lý được rơi vào hàng đợi chết, job treo quá lâu bị một bộ theo dõi riêng nhặt ra. Cả hai đều chạy trong textract, không nằm trên đường đi của request.</p>
+          <p class="muted">Điểm cần nhớ: người dùng thấy "tải xong" từ bước 2, nhưng tài liệu chỉ trả lời được câu hỏi sau bước 7. Khoảng giữa hai mốc đó là nơi mọi khiếu nại "file của tôi không tìm thấy" sinh ra.</p>
+        </section>

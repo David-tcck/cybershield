@@ -1,0 +1,14 @@
+        <section id="sec-data">
+          <h2>Dữ liệu nó sở hữu</h2>
+          <p>Các bảng chính trong mã nguồn:</p><ul>
+          <li><code>model_price_book</code></li>
+          <li><code>cb_pricing_settings</code></li>
+          <li><code>cb_alert_notification_config</code></li>
+          <li><code>cb_bot_alert_notification_config</code></li>
+          <li><code>cb_cost_center_remote_config</code></li>
+          <li><code>user_cost_center_sync_state</code></li>
+          <li><code>user_division_sync_state</code></li>
+          </ul>
+          <p><b>Nguyên tắc:</b> không service nào khác đọc thẳng các bảng này. Muốn lấy thì gọi API hoặc nghe sự kiện.</p>
+          <p>Migration luôn sinh bằng công cụ, không viết tay. Tệp nhật ký và bản chụp là sản phẩm sinh ra.</p>
+        </section>

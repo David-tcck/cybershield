@@ -1,0 +1,2 @@
+HUDS.push((r) => { $('mEdge').textContent = fmt(r.blocked); cls($('mEdge'), r.blocked > 1 ? 'warn' : ''); });
+STORIES.push((r) => r.blocked > r.inn * 0.1 ? [{ level: 'main', html: `<p><b class="warn">Biên đang cắt bớt lưu lượng.</b> ${fmt(r.blocked)}/giây bị chặn vì vượt giới hạn tốc độ hoặc quota tenant. Giảm tải vào, nâng ngưỡng ở biên, hoặc tắt quota để xem phần nào do tenant ồn ào gây ra.</p>` }] : []);

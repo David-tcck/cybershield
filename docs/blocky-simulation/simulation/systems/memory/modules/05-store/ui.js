@@ -1,0 +1,2 @@
+HUDS.push((r) => { $('mDb').textContent = fmt(r.dbQ); setBar('bDb', r.dbCap > 0 ? r.dbQ / r.dbCap : 0); cls($('mDb'), r.dbOver > 0 ? 'bad' : ''); });
+STORIES.push((r) => r.dbOver > 0 ? [{ level: 'main', html: `<p><b class="bad">Pool kết nối database đã cạn.</b> Cần ${fmt(r.dbQ)} truy vấn/giây nhưng pool chỉ kham ${fmt(r.dbCap)}, nên ${fmt(r.dbOver)}/giây phải xếp hàng. Nâng kích thước pool, giảm số truy vấn mỗi đơn vị việc, hoặc thêm bộ nhớ tạm.</p>` }] : []);

@@ -1,0 +1,13 @@
+        <section id="sec-data">
+          <h2>Dữ liệu nó sở hữu</h2>
+          <p>Các bảng chính trong mã nguồn:</p><ul>
+          <li><code>workflows</code></li>
+          <li><code>workflow_triggers</code></li>
+          <li><code>workflow_completion_webhooks</code></li>
+          <li><code>workflow_authz_sweeps</code></li>
+          <li><code>owned</code></li>
+          <li><code>other</code></li>
+          </ul>
+          <p><b>Nguyên tắc:</b> không service nào khác đọc thẳng các bảng này. Muốn lấy thì gọi API hoặc nghe sự kiện.</p>
+          <p>Migration luôn sinh bằng công cụ, không viết tay. Tệp nhật ký và bản chụp là sản phẩm sinh ra.</p>
+        </section>

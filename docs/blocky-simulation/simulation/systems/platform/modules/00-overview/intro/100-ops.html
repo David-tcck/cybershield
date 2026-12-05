@@ -1,0 +1,6 @@
+        <section id="sec-ops">
+          <h2>Triển khai và giám sát</h2>
+          <p>Chạy trên Kubernetes, nhiều môi trường: htz-dev, staging, prod và stackit. Cấu hình nằm ở một repo riêng, một phần ở ConfigMap, một phần ở Infisical, tùy service.</p>
+          <p>Hệ quả hay gặp: thêm một lời gọi từ service A sang service B thì phải thêm URL của B vào cấu hình đã triển khai của A ở <b>mọi</b> môi trường. Mã nguồn để mặc định là localhost, nên thiếu cấu hình thì lời gọi hỏng im lặng, và với bên gọi kiểu từ chối an toàn thì nó hiện ra thành lỗi phân quyền chứ không phải lỗi cấu hình.</p>
+          <p>Log đi về Loki, xem qua Grafana. Có hai Grafana: một cho htz-dev và staging, một cho prod và stackit kể từ ngày 11 tháng 11 năm 2026. Hỏi nhầm chỗ thì trả về rỗng mà không báo lỗi.</p>
+        </section>

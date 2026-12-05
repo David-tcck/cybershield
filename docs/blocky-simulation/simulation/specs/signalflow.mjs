@@ -1,0 +1,53 @@
+import { serviceSpec } from './_service-kit.mjs';
+
+export default serviceSpec({
+  key: 'signalflow', name: 'signalflow', port: 3000, deploy: 'botticelli-signalflow',
+  group: 'Công cụ nội bộ',
+  title: 'signalflow: bảng theo dõi các Initiative kỹ thuật',
+  subject: 'bảng điều khiển trực tiếp các Initiative, lấy dữ liệu từ Jira Cloud và Atlassian Teams',
+  stackLine: 'Hono, Jira Cloud REST, Atlassian Teams API',
+  lead: 'Bên trong <b>signalflow</b>: bảng điều khiển trực tiếp các <b>Initiative</b> kỹ thuật, tức các epic PDEV, dựng từ Jira Cloud REST API và Atlassian Teams API. Không có cơ sở dữ liệu riêng. <b>Mọi con số là giả định, chưa đo.</b>',
+  introSub: 'Mô phỏng nội bộ · công cụ nội bộ · Hono trên Bun, không có database',
+  rps: 5, rpsMax: 1500, pods: 1, perPod: 14, dbPool: 0, qPerWork: 0, evtPerWork: 0, callPerWork: 2.4,
+  pipeline: ['caller', 'http', 'auth', 'app', 'out', 'obs'],
+  routes: ['/api/initiatives', '/api/teams', '/ (ứng dụng tĩnh)'],
+  tables: ['không có bảng, mọi thứ đọc thẳng từ Jira'],
+  pub: [], sub: [],
+  calls: ['Jira Cloud REST API', 'Atlassian Teams API'],
+  callers: ['<b>Người trong công ty</b>: mở bảng để xem các Initiative đang chạy.'],
+  clientLib: 'không có thư viện khách',
+  fgaObject: '', fgaRelation: '',
+  appRole: 'signalflow không giữ dữ liệu của riêng nó. Nó đọc Jira rồi dựng lại thành bốn cách nhìn: lộ trình theo Now, Next, Later, dòng thời gian dạng Gantt, danh sách đội và người, và danh sách thẻ chi tiết.',
+  appSub: 'đọc Jira và dựng bốn cách nhìn',
+  appHow: [
+    'Lấy các epic đang chạy từ Jira cùng người phụ trách, người cùng làm, ngày bắt đầu, hạn và đội.',
+    'Lộ trình xếp epic theo trạng thái: Now là Building, Next là Approved, Later là Proposed.',
+    'Dòng thời gian vẽ các epic có ngày, kèm mốc hôm nay, và tự suy ra đúng hạn, sắp tới hạn hay đã trễ.',
+    'Phần đội và thành viên hiện danh sách từng đội trong danh sách cho phép, kèm huy hiệu PDEV cho từng người.',
+    'Di chuột lên một huy hiệu thì epic đó sáng lên ở cả dòng thời gian, bảng và thẻ.',
+    'Thăm dò xác thực Jira ngay khi khởi động, nên sai khóa là biết ngay chứ không phải chờ người dùng mở trang.',
+    'Cổng 3000 bị ghim từ bên ngoài repo, bởi bản khai triển khai, nên không đổi được.',
+  ],
+  appUse: [
+    'Xem Initiative nào đang trễ hạn.',
+    'Xem một người đang được phân vào những epic nào.',
+  ],
+  appIssues: [
+    ['Jira giới hạn số lời gọi', 'Mỗi lần mở bảng là nhiều lời gọi ra Jira, nhiều người mở cùng lúc là chạm hạn mức.', 'Cache kết quả trong bộ nhớ với thời hạn ngắn. Dữ liệu lộ trình không cần tươi theo giây.'],
+    ['Jira chậm là bảng chậm theo', 'Không có cơ sở dữ liệu riêng nên không có gì để phục vụ khi Jira chậm.', 'Giữ bản chụp gần nhất trong bộ nhớ và hiện kèm thời điểm lấy, thay vì để trang trống.'],
+    ['Trường tùy biến đổi mã là bảng vỡ', 'Người cùng làm đọc từ customfield_10176, một mã riêng của site này.', 'Giữ mã trường ở một chỗ duy nhất trong cấu hình, và báo lỗi rõ khi không đọc được.'],
+  ],
+  appIo: {
+    in: [['Yêu cầu xem bảng', 'Từ trình duyệt'], ['Dữ liệu epic', 'Từ Jira Cloud REST']],
+    out: [['Lộ trình, dòng thời gian, đội, thẻ', 'Bốn cách nhìn cùng một dữ liệu']],
+    examples: [
+      { title: 'Lấy danh sách Initiative', in: 'GET /api/initiatives', out: '{ "initiatives": [ { "key": "PDEV-14899", "status": "Building", "lead": "Người A", "due": "2026-12-20", "state": "due-soon" } ] }' },
+    ],
+  },
+  introOverview: '<b>signalflow</b> là bảng điều khiển trực tiếp các Initiative kỹ thuật, tức các epic PDEV. Dữ liệu lấy từ Jira Cloud REST API và Atlassian Teams API, không lưu lại.',
+  introProblem: 'Jira trả lời được từng câu hỏi riêng lẻ nhưng không cho thấy bức tranh chung: cái gì đang chạy, ai đang làm, cái nào sắp trễ. Người ta phải tự ghép từ nhiều bộ lọc, và mỗi người ghép một kiểu.',
+  introNotThis: 'nó không ghi gì vào Jira, chỉ đọc.',
+  introArch: 'Hono trên Bun, cùng tầng công nghệ với access và gateway-auth, nhưng không có cơ sở dữ liệu. Toàn bộ trạng thái nằm ở Jira. Cổng 3000 bị ghim từ bên ngoài repo và không chạy chung máy với v1-frontend được, vì cả hai cùng dùng cổng đó.',
+  introScale: 'Lưu lượng rất thấp, nhưng mỗi request lại kéo theo nhiều lời gọi ra Jira. Nút thắt là hạn mức của Jira chứ không phải CPU, nên cache là cách mở rộng duy nhất có ý nghĩa ở đây.',
+  introStatus: 'Công cụ nội bộ, không nằm trong bộ Atrio và không phục vụ khách hàng.',
+});

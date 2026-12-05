@@ -1,0 +1,50 @@
+import { serviceSpec } from './_service-kit.mjs';
+
+export default serviceSpec({
+  key: 'decision-map', name: 'decision-map', port: 4082, owner: '@governance', deploy: 'botticelli-decision-map',
+  group: 'Công cụ nội bộ',
+  title: 'decision-map: tách một epic thành bản đồ quyết định',
+  subject: 'service tách một epic thành bản đồ các thách thức quyết định được, để cả nhóm gỡ từng nút một',
+  stackLine: 'Hono, Postgres, LLM',
+  lead: 'Bên trong <b>decision-map</b>: tách một epic thành một bản đồ dùng chung gồm các thách thức quyết định được, để cả nhóm gỡ từng nút một. <b>Mọi con số là giả định, chưa đo.</b>',
+  introSub: 'Mô phỏng nội bộ · công cụ nội bộ · Hono trên Bun, PostgreSQL, LLM',
+  rps: 8, rpsMax: 2000, pods: 1, perPod: 18, dbPool: 8, qPerWork: 2.0, evtPerWork: 0, callPerWork: 0.5,
+  pipeline: ['caller', 'http', 'auth', 'app', 'store', 'out', 'obs'],
+  routes: ['/api/boards', '/api/me', '/userinfo'],
+  tables: ['boards'],
+  pub: [], sub: [],
+  calls: ['LLM (tách epic thành các nút)', 'Zitadel userinfo'],
+  callers: ['<b>Người trong nhóm</b>: mở bản đồ của một epic và gỡ từng nút.'],
+  clientLib: 'không có thư viện khách, dùng trực tiếp qua giao diện của nó',
+  fgaObject: '', fgaRelation: '',
+  appRole: 'decision-map lấy một epic viết bằng văn xuôi và biến nó thành một danh sách câu hỏi trả lời được. Giá trị không nằm ở chỗ tạo ra văn bản, mà ở chỗ buộc một việc lớn mơ hồ phải vỡ ra thành những quyết định có thể chốt.',
+  appSub: 'bản đồ quyết định',
+  appHow: [
+    'Nhận một epic và dùng LLM tách nó thành các thách thức quyết định được.',
+    'Lưu kết quả thành một bảng dùng chung trong bảng boards.',
+    'Cả nhóm cùng nhìn một bản đồ, gỡ từng nút và ghi lại quyết định tại nút đó.',
+    'Xác thực người dùng qua Zitadel, có đường userinfo riêng.',
+    'Là công cụ nội bộ, không nằm trên đường phục vụ khách hàng.',
+  ],
+  appUse: [
+    'Mở một epic mới và xem nó gồm những quyết định nào.',
+    'Chốt một nút và ghi lại lý do cho người đọc sau.',
+  ],
+  appIssues: [
+    ['LLM tách ra những nút không phải quyết định', 'Mô hình dễ tạo ra việc cần làm thay vì câu hỏi cần trả lời.', 'Người dùng sửa được bản đồ, và lời nhắc nên nói rõ một nút phải là thứ có thể chốt.'],
+    ['Bản đồ cũ đi so với epic', 'Epic thay đổi nhưng bản đồ thì không.', 'Cho phép tạo lại bản đồ và so với bản cũ, đừng ép người dùng bắt đầu lại từ đầu.'],
+  ],
+  appIo: {
+    in: [['Nội dung epic', 'Văn xuôi'], ['Quyết định tại nút', 'Từ người trong nhóm']],
+    out: [['Bản đồ quyết định', 'Các nút và trạng thái'], ['Lý do đã chốt', 'Ghi tại nút']],
+    examples: [
+      { title: 'Tạo bản đồ từ một epic', in: 'POST /api/boards\n{ "epic": "PDEV-14899", "text": "..." }', out: '{ "boardId": "brd_2c9", "nodes": 7, "open": 7 }' },
+    ],
+  },
+  introOverview: '<b>decision-map</b> tách một epic thành một bản đồ dùng chung gồm các thách thức quyết định được, rồi cho cả nhóm gỡ từng nút một. Do nhóm <code>@governance</code> sở hữu.',
+  introProblem: 'Một epic viết bằng văn xuôi nghe thì rõ nhưng làm thì tắc, vì phần khó nhất là những quyết định chưa ai chốt mà cũng chưa ai gọi tên. Người ta bắt tay vào code rồi mới phát hiện ra chúng.',
+  introNotThis: 'nó không quản lý công việc (Jira làm việc đó) và không nằm trên đường phục vụ khách hàng.',
+  introArch: 'Hono trên Bun với Postgres, cổng 4082. Một bảng duy nhất là <code>boards</code>. Có phần gọi LLM riêng trong <code>src/llm</code> và phần công việc nền trong <code>src/jobs</code>.',
+  introScale: 'Lưu lượng rất thấp vì đây là công cụ nội bộ dùng theo đợt. Phần tốn nhất là một lời gọi LLM dài khi tạo bản đồ, nên nó nên chạy nền chứ không chặn request.',
+  introStatus: 'Công cụ nội bộ, không phục vụ khách hàng, nên sự cố ở đây không ảnh hưởng người dùng cuối.',
+});

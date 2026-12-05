@@ -1,0 +1,58 @@
+import { serviceSpec } from './_service-kit.mjs';
+
+export default serviceSpec({
+  key: 'genai-hub', name: 'genai-hub', port: 4073, owner: '@llmops', deploy: 'botticelli-genai-hub',
+  group: 'Mô hình và hạ tầng AI',
+  title: 'genai-hub: nguồn sự thật về mô hình GenAI',
+  subject: 'service giữ danh mục mô hình, vòng đời, ánh xạ theo tenant và cấu hình dự phòng',
+  stackLine: 'Hono, Postgres, LiteLLM',
+  lead: 'Bên trong <b>genai-hub</b>: nguồn sự thật duy nhất cho siêu dữ liệu mô hình GenAI gồm danh mục, vòng đời, ánh xạ theo tenant và cấu hình dự phòng. Có giao diện quản trị riêng dựng bằng blokkit tại <code>/admin</code>. <b>Mọi con số là giả định, chưa đo.</b>',
+  introSub: 'Mô phỏng nội bộ · service đang chạy · Hono trên Bun, PostgreSQL, LiteLLM',
+  rps: 120, rpsMax: 12000, pods: 2, perPod: 150, dbPool: 16, qPerWork: 1.4, evtPerWork: 0, callPerWork: 0.3,
+  routes: ['/api/models', '/api/public-models', '/api/providers', '/api/model-attributes', '/api/model-status', '/api/model-prices', '/api/model-price-changes', '/api/tenants', '/api/tenant-models', '/api/consumer-tenant-models', '/api/tenant-auto-routers', '/api/tenant-self-service', '/api/new-tenant-defaults', '/api/bulk-grants', '/api/fallbacks', '/api/evaluations', '/api/ops', '/admin'],
+  tables: ['provider_icons'],
+  pub: [], sub: [],
+  calls: ['LiteLLM qua @botticelli/client-litellm', 'OpenFGA'],
+  callers: [
+    '<b>mastra-operators</b>: hỏi tenant này được dùng mô hình nào.',
+    '<b>frontend</b>: hiển thị danh sách mô hình cho người dùng chọn.',
+    '<b>backoffice</b>: nhân viên duyệt mô hình, đặt giá và cấp cho tenant.',
+  ],
+  clientLib: '@botticelli/client-genai-hub',
+  fgaObject: 'model_catalog', fgaRelation: 'viewer',
+  appRole: 'genai-hub trả lời đúng một câu hỏi, nhưng là câu hỏi mọi lượt chat đều cần: tenant này lúc này được dùng những mô hình nào, với giá nào, và nếu mô hình chính hỏng thì rơi về đâu. Nó không gọi mô hình, nó chỉ giữ sự thật về mô hình.',
+  appSub: 'danh mục và ánh xạ mô hình',
+  appHow: [
+    'Giữ danh mục mô hình cùng nhà cung cấp, thuộc tính, trạng thái vòng đời và biểu tượng.',
+    'Đánh dấu mô hình là bản thử, bản chính thức, có sẵn hay đã bật ở mức nền tảng.',
+    'Giữ sổ giá và lịch sử thay đổi giá, nên quy đổi được token thành tiền ở nơi khác.',
+    'Cấp mô hình cho tenant, theo từng cái hoặc cấp hàng loạt.',
+    'Giữ mặc định cho tenant mới, nên tenant vừa tạo đã có sẵn mô hình dùng được.',
+    'Giữ bộ định tuyến tự động theo tenant và cấu hình dự phòng khi mô hình chính hỏng.',
+    'Có phần đánh giá mô hình và phần vận hành cho nhân viên.',
+    'Phơi riêng đường công khai, tách khỏi đường quản trị, để lộ ít thông tin nhất có thể.',
+  ],
+  appUse: [
+    'mastra-operators hỏi tenant này dùng được mô hình nào trước khi gọi.',
+    'Nhân viên duyệt một mô hình mới và cấp cho một tenang cụ thể.',
+    'Cấu hình mô hình dự phòng cho khi nhà cung cấp chính lỗi.',
+  ],
+  appIssues: [
+    ['Danh mục nằm trên đường nóng của chat', 'Mỗi lượt chat đều cần biết mô hình nào dùng được, nên genai-hub chậm là cả nền tảng chậm.', 'Cache ánh xạ theo tenant ở phía gọi, với thời hạn ngắn và đường làm mới khi có thay đổi.'],
+    ['Lộ mô hình chưa duyệt ra đường công khai', 'Danh mục chứa cả mô hình đang thử và mô hình nội bộ.', 'Giữ đường công khai tách hẳn, và có kiểm thử riêng cho ranh giới phơi bày, như các tệp exposure trong mã.'],
+    ['Giá sai làm sai cả hóa đơn', 'Sổ giá là nguồn cho mọi tính toán chi phí ở analytics và reporting.', 'Giữ lịch sử thay đổi giá và áp theo thời điểm dùng, đừng áp giá hiện tại cho dữ liệu cũ.'],
+  ],
+  appIo: {
+    in: [['Yêu cầu danh mục', 'Theo tenant hoặc công khai'], ['Thao tác quản trị', 'Duyệt, cấp, đặt giá']],
+    out: [['Danh sách mô hình dùng được', 'Theo tenant'], ['Cấu hình dự phòng', 'Mô hình thay thế']],
+    examples: [
+      { title: 'Hỏi mô hình dùng được của một tenant', in: 'GET /api/tenant-models?tenantId=tnt_7a3c', out: '{ "models": [ { "id": "gpt-4o-mini", "status": "ga", "agentic": true }, { "id": "claude-sonnet", "status": "ga", "agentic": true } ] }' },
+    ],
+  },
+  introOverview: '<b>genai-hub</b> là nguồn sự thật duy nhất cho siêu dữ liệu mô hình GenAI: danh mục, vòng đời, ánh xạ theo tenant và cấu hình dự phòng. Do nhóm <code>@llmops</code> sở hữu.',
+  introProblem: 'Mô hình thay đổi liên tục: nhà cung cấp ra bản mới, khai tử bản cũ, đổi giá. Nếu mỗi service tự giữ danh sách mô hình thì mỗi lần thay đổi phải sửa nhiều nơi, và không nơi nào biết tenant nào thật sự được dùng gì.',
+  introNotThis: 'nó không gọi mô hình (LiteLLM và mastra-operators làm việc đó).',
+  introArch: 'Hono trên Bun với Postgres, cổng 4073. Có giao diện quản trị riêng là một ứng dụng React dựng bằng blokkit, do chính service này phục vụ tại <code>/admin</code>. Gọi LiteLLM qua <code>@botticelli/client-litellm</code> để đối chiếu mô hình thật sự định tuyến được.',
+  introScale: 'Lưu lượng đọc cao và lưu lượng ghi rất thấp, nên đây là dạng chịu cache tốt. Nút thắt thực tế không phải cơ sở dữ liệu mà là việc mọi lượt chat đều hỏi lại, nên cache phía gọi là cách mở rộng đúng.',
+  introStatus: 'Service đang chạy, có kỹ năng <code>/genai-hub-curate</code> để cập nhật danh mục và gán cho tenant theo từng môi trường.',
+});

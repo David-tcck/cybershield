@@ -1,0 +1,14 @@
+        <section id="i-overview"><h2>Tổng quan</h2>
+          <p><b>blocky</b> là backend v1 của nền tảng chatbot doanh nghiệp gắn knowledge base. Người dùng của các công ty khách hàng tạo bot, nạp tài liệu, hỏi đáp và nhận câu trả lời có trích dẫn nguồn. Trang này mô phỏng đường đi của một request qua <b>một cụm Kubernetes</b>, để thấy nhanh kiến trúc hiện tại và các nút thắt của nó.</p>
+          <div class="note"><b>Trạng thái.</b> blocky <b>đang deprecated</b>. Logic của nó đang được tách dần sang các service riêng, và phần lớn domain hiện ở trạng thái chạy song song chứ chưa cắt hẳn. Đây là kiến trúc đang trên đường rút lui, không phải kiến trúc đích. <b>Mọi con số về lưu lượng, sức xử lý, kích thước pool và độ trễ trong trang này là giả định để minh họa, chưa đo.</b> Repo không chứa số đo nào về những thứ đó.</div>
+          <table>
+            <thead><tr><th>Câu hỏi</th><th>Trả lời</th></tr></thead>
+            <tbody>
+              <tr><td>Sản phẩm làm gì</td><td>Chatbot doanh nghiệp gắn knowledge base: tạo bot, nạp tài liệu, hỏi đáp có trích dẫn nguồn.</td></tr>
+              <tr><td>Tenant là ai</td><td>Công ty khách hàng. Một tổ chức trong Zitadel tương ứng một tenant.</td></tr>
+              <tr><td>Một cụm phục vụ bao nhiêu tenant</td><td><b>Rất nhiều, không phải một.</b> Xem mục kế tiếp.</td></tr>
+              <tr><td>Chạy ở đâu</td><td>Bốn cụm Kubernetes trên ba nền hạ tầng khác nhau.</td></tr>
+              <tr><td>Công nghệ chính</td><td>Python 3.11, FastAPI, MongoDB, PostgreSQL kèm vector, Redis, S3.</td></tr>
+            </tbody>
+          </table>
+        </section>

@@ -1,0 +1,5 @@
+        <section id="sec-scale">
+          <h2>Nút thắt và chịu lỗi</h2>
+          <p>Nút thắt rõ nhất không nằm ở chính service mà ở lời gọi sang OpenFGA. Dưới chính sách mạng chặn mặc định, một namespace chưa được cho phép sẽ bị thả gói tin, và triệu chứng là timeout 10 giây chứ không phải lỗi từ chối, nên rất dễ đọc nhầm thành sự cố của OpenFGA. Vì access là bên gọi kiểu từ chối an toàn, mọi thứ phụ thuộc nó sẽ cùng lúc trả về từ chối.</p>
+          <p class="muted">Nguyên tắc chung của repo: mọi lời chờ một phụ thuộc bên ngoài phải có hạn thời gian và khởi động ở trạng thái suy giảm, không bao giờ treo vô hạn. Quy tắc này sinh ra sau một sự cố thật, khi thiếu một khóa cấu hình làm client cờ tính năng không bao giờ đồng bộ xong và mọi request treo.</p>
+        </section>

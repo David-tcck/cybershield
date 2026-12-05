@@ -1,0 +1,4 @@
+        <section id="sec-arch">
+          <h2>Kiến trúc bên trong</h2>
+          <p>Hono trên Bun theo kiến trúc bounded context đóng: <code>src/context/</code> cho miền và ứng dụng, <code>src/contracts/</code> cho hợp đồng sự kiện và HTTP, <code>src/apps/</code> cho tiến trình thật sự chạy. Dùng <code>@botticelli/choreography</code> cho các bước phối hợp giữa bối cảnh, và NATS cho sự kiện. Ứng dụng <code>token-exchange</code> của nó sẽ nhận việc mà gateway-auth đang làm.</p>
+        </section>

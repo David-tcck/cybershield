@@ -1,0 +1,38 @@
+<aside id="detail" class="panel" role="dialog" aria-labelledby="dTitle" tabindex="-1">
+  <button id="closeDetail" aria-label="Đóng phần giải thích">✕</button>
+  <span class="tag" id="dTag"></span>
+  <h1 id="dTitle"></h1>
+  <button id="dFold" class="fold">Thu gọn tất cả</button>
+  <div id="dBody"></div>
+  <section class="review ctx" aria-label="Context của module">
+    <h2 data-sec="d:ctx">Context của module này</h2>
+    <div id="ctxBody"></div>
+    <details id="ctxFull"><summary>Xem toàn bộ CONTEXT.md</summary><pre id="ctxMd"></pre></details>
+  </section>
+  <section class="review" aria-labelledby="rvTitle">
+    <h2 id="rvTitle" data-sec="d:review">Review và prompt sửa module này</h2>
+    <p class="muted">Ghi điều cần sửa. Ghi chú tự lưu trong trình duyệt. Bấm “Sao chép prompt” rồi dán vào một phiên Claude đang mở thư mục dự án. Phiên đó chỉ sửa đúng thư mục của module này.</p>
+    <textarea id="rvText" data-review rows="5" aria-labelledby="rvTitle" placeholder="Ví dụ: thêm vấn đề “một tenant tải lên hàng loạt” và cách xử lý, sửa lại phần use case cho ngắn hơn…"></textarea>
+    <label class="check"><input type="checkbox" id="rvFull"> Kèm toàn bộ CONTEXT.md trong prompt (dùng khi phiên Claude không đọc được file dự án)</label>
+    <div class="review-actions">
+      <button id="rvFix" hidden>Sửa ngay bằng Claude</button>
+      <button id="rvStop" hidden>Dừng</button>
+      <button id="rvCopy" data-review-copy>Sao chép prompt</button>
+      <button id="rvClear">Xóa ghi chú</button>
+      <span id="rvStatus" class="muted" role="status"></span>
+    </div>
+    <p class="muted" id="rvCloud" role="status" hidden></p>
+    <div id="rvProposal" hidden>
+      <h3>Đề xuất của Claude</h3>
+      <p class="muted" id="rvPropNote"></p>
+      <div id="rvPropBody"></div>
+      <div class="review-actions">
+        <button id="rvApply">Áp dụng</button>
+        <button id="rvDiscard">Bỏ đề xuất</button>
+      </div>
+    </div>
+    <div class="review-actions"><button id="rvRestore" hidden>Khôi phục nội dung gốc của module</button></div>
+    <p class="muted" id="rvPath"></p>
+  </section>
+</aside>
+<div id="dGrip" role="separator" aria-orientation="vertical" aria-label="Kéo để đổi chiều rộng bảng chi tiết" tabindex="0" title="Kéo để đổi chiều rộng. Bấm đúp để về mặc định. Phím ← → cũng dùng được."></div>

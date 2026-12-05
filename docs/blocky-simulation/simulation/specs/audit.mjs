@@ -1,0 +1,56 @@
+import { serviceSpec } from './_service-kit.mjs';
+
+export default serviceSpec({
+  key: 'audit', name: 'audit', port: 4085, deploy: 'botticelli-audit',
+  group: 'Quản trị và tuân thủ',
+  title: 'audit: sổ ghi chống sửa đổi của một tenancy',
+  subject: 'bối cảnh ghi việc gì đã xảy ra, theo thứ tự nào, và bản ghi đó có đủ và còn nguyên không',
+  stackLine: 'Hono, Postgres, NATS, neo chuỗi',
+  lead: 'Bên trong <b>audit</b>. Nó sở hữu đúng một quyết định: việc gì đã xảy ra trong tenancy này, theo thứ tự nào, và bản ghi đó có đủ và còn nguyên không. Nó nghe sự kiện của bối cảnh khác và neo chuỗi để phát hiện sửa đổi. <b>Mọi con số là giả định, chưa đo.</b>',
+  introSub: 'Mô phỏng nội bộ · service đang chạy · Hono trên Bun, PostgreSQL, NATS, kiến trúc bounded context đóng',
+  rps: 200, rpsMax: 20000, pods: 3, perPod: 120, dbPool: 20, qPerWork: 1.8, evtPerWork: 1.2, callPerWork: 0.2,
+  pipeline: ['caller', 'http', 'auth', 'app', 'store', 'bus', 'obs'],
+  routes: [],
+  tables: ['sealed'],
+  pub: ['ai.blockbrain.audit.chain-anchored.v1', 'ai.blockbrain.audit.anchor.v1', 'ai.blockbrain.audit.stream-gap-detected.v1', 'ai.blockbrain.audit.export-manifest.v1', 'ai.blockbrain.audit.digest-chain-forked.v1', 'ai.blockbrain.audit.subject-key-destroyed.v1'],
+  sub: ['ai.blockbrain.agent-runtime.run-completed.v1', 'ai.blockbrain.external-connections.connection-authorized.v1'],
+  calls: ['data-keys'],
+  callers: [
+    '<b>Mọi bối cảnh của Atrio</b>: không gọi thẳng, mà công bố sự kiện cho audit nghe.',
+    '<b>backoffice</b>: nhân viên tra sổ khi có yêu cầu kiểm toán.',
+    '<b>disclosure</b>: xét chính sách xuất dựa trên dấu vết đã ghi.',
+  ],
+  appRole: 'audit nhận các sự kiện mà bối cảnh khác công bố, xếp từng cái thành một mục trong sổ theo thứ tự, rồi neo chuỗi lại để bất kỳ sửa đổi nào về sau đều lộ ra. Nó cũng phát hiện chỗ thủng trong dòng sự kiện, nên nó biết được bản ghi có đủ hay không, chứ không chỉ biết những gì nó đã nhận.',
+  appSub: 'sổ ghi, neo chuỗi, phát hiện thủng',
+  appHow: [
+    'Nghe sự kiện của các bối cảnh khác thay vì bắt họ gọi thẳng vào đây.',
+    'Xếp mỗi sự kiện thành một mục có số thứ tự trong sổ của đúng tenancy đó.',
+    'Neo chuỗi theo chu kỳ, nên sửa một mục cũ sẽ làm lệch neo và lộ ra.',
+    'Phát hiện chỗ thủng trong dòng sự kiện rồi công bố sự kiện riêng, vì thiếu mà im lặng mới là nguy hiểm.',
+    'Giữ trường nhạy cảm ở dạng niêm phong, và xin khóa từ data-keys khi cần mở.',
+    'Phụ thuộc theo kiểu đọc hợp đồng của rất nhiều bối cảnh khác, vì nó phải hiểu mọi loại sự kiện.',
+  ],
+  appUse: [
+    'Trả lời câu hỏi của kiểm toán về việc gì đã xảy ra với dữ liệu của một tenant.',
+    'Chứng minh một bản ghi chưa bị sửa kể từ lúc ghi.',
+    'Phát hiện một khoảng thời gian bị thiếu sự kiện.',
+  ],
+  appIssues: [
+    ['Thủng trong dòng sự kiện', 'Thiếu sự kiện thì sổ không còn đầy đủ, mà thiếu thì im lặng.', 'Phát hiện thủng và công bố sự kiện stream-gap-detected, rồi theo dõi chính sự kiện đó.'],
+    ['Chuỗi neo bị rẽ nhánh', 'Hai bản ghi cùng số thứ tự nghĩa là có gì đó sai ở đường ghi.', 'Công bố sự kiện digest-chain-forked và dừng tin vào phần sau của chuỗi cho tới khi điều tra xong.'],
+    ['Khóa bị hủy trong khi mục còn cần đọc', 'Mục niêm phong cần khóa từ data-keys, khóa hủy rồi thì không mở lại được.', 'Tách rõ việc hủy khóa với việc xóa mục, và ghi lại chính việc hủy khóa vào sổ.'],
+  ],
+  appIo: {
+    in: [['Sự kiện từ bối cảnh khác', 'Việc đã xảy ra ở nơi khác'], ['Khóa từ data-keys', 'Để mở trường niêm phong khi được phép']],
+    out: [['Mục trong sổ', 'Có số thứ tự và neo chuỗi'], ['Sự kiện phát hiện thủng', 'Khi dòng sự kiện không liền mạch'], ['Bản kê xuất', 'Khi có yêu cầu xuất sổ']],
+    examples: [
+      { title: 'Ghi một việc vào sổ', in: 'SUBJECT ai.blockbrain.external-connections.connection-authorized.v1\n{ "tenantId": "tnt_7a3c", "system": "sharepoint", "actor": "usr_19b4" }', out: '{ "entryId": "ent_4410", "seq": 90213, "chain": "ok", "anchoredAt": "2026-12-05T08:00:00Z" }' },
+    ],
+  },
+  introOverview: '<b>audit</b> là sổ ghi chống sửa đổi theo từng tenancy. Nó sở hữu đúng một quyết định: việc gì đã xảy ra trong tenancy này, theo thứ tự nào, và bản ghi đó có đủ và còn nguyên không.',
+  introProblem: 'Một sổ kiểm toán chỉ có giá trị khi trả lời được hai câu: nó có đủ không, và nó có bị sửa không. Ghi log bình thường không trả lời được câu nào trong hai câu đó, vì log có thể mất mà không ai biết, và có thể sửa mà không để lại dấu.',
+  introNotThis: 'nó không quyết dữ liệu nào được rời nền tảng (disclosure làm việc đó) và không giữ khóa (data-keys làm việc đó).',
+  introArch: 'Hono trên Bun theo kiến trúc bounded context đóng, với một API và một worker, cổng 4085. Nó phụ thuộc theo kiểu đọc hợp đồng của rất nhiều bối cảnh khác, vì nó phải hiểu mọi loại sự kiện mà nó ghi.',
+  introScale: 'audit nhận sự kiện từ cả nền tảng, nên lưu lượng vào của nó là tổng lưu lượng sự kiện. Nó nằm ngoài đường trả lời người dùng, nên chậm không làm hỏng trải nghiệm, nhưng mất sự kiện thì làm hỏng chính thứ nó tồn tại để bảo đảm.',
+  introStatus: 'Service đang chạy theo kiến trúc bounded context mới nhất. Nó là một trong những bối cảnh phụ thuộc rộng nhất về mặt hợp đồng, vì nó đọc sự kiện của gần như mọi bối cảnh khác.',
+});

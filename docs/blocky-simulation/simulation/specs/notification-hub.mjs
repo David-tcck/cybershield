@@ -1,0 +1,56 @@
+import { serviceSpec } from './_service-kit.mjs';
+
+export default serviceSpec({
+  key: 'notification-hub', name: 'notification-hub', port: 50051, deploy: 'botticelli-notification-hub',
+  group: 'Nền tảng phiên bản 1',
+  title: 'notification-hub: gửi thông báo và email',
+  subject: 'service Python gửi thông báo, vào bằng gRPC chứ không phải HTTP',
+  stackLine: 'Python 3.11, gRPC, Mailjet, SMTP, MongoDB',
+  lead: 'Bên trong <b>notification-hub</b>: service thông báo, chủ yếu phục vụ Knowledge Bot của blocky. Vào bằng <b>gRPC ở cổng 50051</b>, không có cổng HTTP thường. Gửi email qua Mailjet hoặc SMTP. <b>Mọi con số là giả định, chưa đo.</b>',
+  introSub: 'Mô phỏng nội bộ · service đang chạy · Python 3.11, gRPC, Mailjet, MongoDB',
+  rps: 12, rpsMax: 3000, pods: 2, perPod: 16, dbPool: 10, qPerWork: 1.2, evtPerWork: 0, callPerWork: 1.0,
+  pipeline: ['caller', 'http', 'auth', 'app', 'store', 'out', 'obs'],
+  routes: ['gRPC NotificationService (cổng 50051)', 'webhook Zitadel (HTTP)'],
+  tables: ['MongoDB của blocky theo từng tenant, collection mapping_user'],
+  pub: [], sub: [],
+  calls: ['Mailjet', 'SMTP', 'MongoDB của blocky'],
+  callers: [
+    '<b>blocky</b>: gửi thông báo lưu trữ và email cho Knowledge Bot.',
+    '<b>analytics-service</b>: gửi cảnh báo khi gần chạm hạn mức Compute Block.',
+    '<b>Zitadel</b>: gọi webhook khi có sự kiện danh tính.',
+  ],
+  clientLib: 'gRPC stub sinh từ tệp proto',
+  fgaObject: '', fgaRelation: '',
+  appRole: 'notification-hub là chỗ duy nhất biết cách gửi một thông điệp ra ngoài cho người thật. Nó không quyết định khi nào nên gửi, việc đó thuộc về bên gọi. Nó chỉ lo mẫu email, nhà cung cấp gửi, và việc tra ra địa chỉ của người nhận.',
+  appSub: 'gửi thông báo',
+  appHow: [
+    'Nhận yêu cầu gửi qua gRPC ở cổng 50051. Đây là service duy nhất trong repo vào bằng gRPC.',
+    'Gửi email qua Mailjet với mẫu của Mailjet, hoặc qua SMTP khi cần.',
+    'Có module thông báo lưu trữ cho Knowledge Bot của blocky.',
+    'Nhận webhook của Zitadel cho các sự kiện danh tính.',
+    'Đọc thẳng MongoDB của blocky theo từng tenant, collection mapping_user, bằng pymongo, để tra người nhận.',
+    'Đó là một trong hai chỗ còn đọc trực tiếp Mongo của blocky, và nếu cắt thì email cảnh báo không gửi tới ai mà cũng không báo lỗi.',
+  ],
+  appUse: [
+    'Gửi email cảnh báo khi một người sắp chạm hạn mức Compute Block.',
+    'Thông báo cho người dùng khi tài liệu của họ đã xử lý xong.',
+  ],
+  appIssues: [
+    ['Email đi vào hư không mà không ai biết', 'Nếu tra mapping_user không ra ai thì không có người nhận, và việc đó im lặng.', 'Ghi log rõ khi danh sách người nhận rỗng, và đếm số lần đó như một chỉ số.'],
+    ['Nhà cung cấp email giới hạn tốc độ', 'Mailjet có hạn mức, gửi dồn một lúc là bị chặn.', 'Xếp hàng và gửi đều tay, chấp nhận trễ. Thông báo chậm vẫn tốt hơn thông báo mất.'],
+    ['Phụ thuộc Mongo của blocky', 'blocky đã ngừng phát triển, nhưng đây vẫn đọc thẳng cơ sở dữ liệu của nó.', 'Cần nguồn người nhận riêng trước khi tắt được blocky. Quy tắc atrio-v1-safety liệt kê chỗ này.'],
+  ],
+  appIo: {
+    in: [['Yêu cầu gửi', 'Qua gRPC'], ['Sự kiện danh tính', 'Qua webhook Zitadel']],
+    out: [['Email', 'Qua Mailjet hoặc SMTP'], ['Thông báo lưu trữ', 'Cho Knowledge Bot']],
+    examples: [
+      { title: 'Gửi cảnh báo hạn mức', in: 'gRPC SendNotification\n{ "tenantId": "tnt_7a3c", "template": "cb-warning", "userId": "usr_19b4" }', out: '{ "sent": true, "provider": "mailjet", "to": "nguoi.a@vidu.example" }' },
+    ],
+  },
+  introOverview: '<b>notification-hub</b> là service thông báo, chủ yếu phục vụ Knowledge Bot của blocky. Viết bằng Python 3.11, vào bằng gRPC, gửi email qua Mailjet hoặc SMTP.',
+  introProblem: 'Nhiều service cần gửi email, và nếu mỗi service tự gửi thì mẫu email mỗi nơi một kiểu, khóa nhà cung cấp nằm rải rác, và không ai biết tổng cộng đã gửi những gì.',
+  introNotThis: 'nó không quyết định khi nào gửi. Bên gọi quyết định việc đó.',
+  introArch: 'Python 3.11 với gRPC ở cổng 50051. Không có cổng HTTP thường, nên nó nằm ngoài quy ước cổng dịch vụ của repo và được ghi riêng trong ports.ts. Có máy chủ HTTP nhỏ cho webhook của Zitadel. Đọc MongoDB của blocky trực tiếp bằng pymongo.',
+  introScale: 'Lưu lượng thấp và không nằm trên đường nóng của người dùng. Nút thắt là hạn mức của nhà cung cấp email, nên xếp hàng quan trọng hơn thêm pod.',
+  introStatus: 'Service đang chạy, thuộc nhóm phụ thuộc v1. Việc đọc thẳng Mongo của blocky là một trong hai chỗ như vậy còn lại trong repo.',
+});

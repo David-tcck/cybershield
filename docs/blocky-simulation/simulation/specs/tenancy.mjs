@@ -1,0 +1,56 @@
+import { serviceSpec } from './_service-kit.mjs';
+
+export default serviceSpec({
+  key: 'tenancy', name: 'tenancy', port: 4087, deploy: 'botticelli-tenancy',
+  group: 'Biên và danh tính',
+  title: 'tenancy: tenant nào tồn tại và đang ở trạng thái gì',
+  subject: 'nguồn sự thật về tenant: tồn tại, trạng thái, nơi đặt và chính sách',
+  stackLine: 'Hono, Postgres, NATS, bounded context',
+  lead: 'Bên trong <b>tenancy</b>: nguồn sự thật về tenant nào tồn tại, đang ở trạng thái nào, đặt ở đâu và theo chính sách nào. Mọi bối cảnh khác khóa theo một <code>TenantId</code>, và đây là nơi nó sinh ra. <b>Mọi con số là giả định, chưa đo.</b>',
+  introSub: 'Mô phỏng nội bộ · service đang chạy · Hono trên Bun, PostgreSQL, NATS, kiến trúc bounded context đóng',
+  rps: 90, rpsMax: 8000, pods: 2, perPod: 110, dbPool: 14, qPerWork: 2.2, evtPerWork: 0.9, callPerWork: 0.15,
+  pipeline: ['caller', 'http', 'auth', 'authz', 'app', 'store', 'bus', 'obs'],
+  routes: [],
+  tables: [],
+  pub: ['ai.blockbrain.tenancy.legacy-adoption-corrected.v1', 'ai.blockbrain.tenancy-staff.tenant-directory-read.v1', 'ai.blockbrain.tenancy-staff.legacy-tenant-move-recorded.v1'],
+  sub: ['ai.blockbrain.iam.organisation-registered.v1', 'ai.blockbrain.iam.organisation-adopted.v1', 'ai.blockbrain.iam.organisation-suspended.v1', 'ai.blockbrain.iam.organisation-reinstated.v1', 'ai.blockbrain.iam.identity-provider-linked.v1'],
+  calls: ['iam (qua sự kiện, không gọi thẳng)'],
+  callers: [
+    '<b>Mọi service của Atrio</b>: phân giải một request thành <code>TenantId</code> trước khi đọc dữ liệu.',
+    '<b>backoffice</b>: nhân viên xem danh bạ tenant và ghi lại việc chuyển tenant cũ.',
+    '<b>Quy trình cấp phát</b>: tạo tenant khi iam đăng ký một tổ chức mới.',
+  ],
+  fgaObject: 'tenant', fgaRelation: 'admin',
+  appRole: 'tenancy trả lời đúng một câu: tenant này có tồn tại không, đang ở trạng thái nào, đặt ở cụm nào, và chịu chính sách gì. Nó giữ aggregate <code>Tenant</code> và một bản sao các sự thật về tổ chức mà iam sở hữu. Nó không bao giờ mint <code>orgId</code> và không lưu mã của Zitadel.',
+  appSub: 'aggregate Tenant, trạng thái, nơi đặt',
+  appHow: [
+    'Giữ aggregate Tenant: tồn tại, trạng thái, nơi đặt, chính sách.',
+    'Gọi tên tổ chức bằng orgId bất biến của iam và không bằng gì khác.',
+    'Nghe sự kiện vòng đời tổ chức của iam rồi cập nhật trạng thái tenant theo.',
+    'Giữ bản ghi riêng cho việc nhận nuôi các tenant có từ thời phiên bản 1, và sửa lại khi việc nhận nuôi sai.',
+    'Theo kiến trúc bounded context đóng, nên bề mặt HTTP nằm trong contracts chứ không rải khắp router.',
+  ],
+  appUse: [
+    'Một service phân giải tên miền của request thành TenantId trước khi đọc dữ liệu.',
+    'Đình chỉ một tenant mà không đụng tới các tenant khác trên cùng cụm.',
+    'Ghi nhận việc một tenant cũ được chuyển sang cụm khác.',
+  ],
+  appIssues: [
+    ['Không phân giải được tenant', 'Bối cảnh của request thiếu thông tin, nên service không biết đọc dữ liệu ở đâu.', 'Từ chối sớm và rõ ràng. Đoán một tenant mặc định là rò dữ liệu chéo tenant, không bao giờ được làm.'],
+    ['Bản sao sự thật về tổ chức bị cũ', 'tenancy giữ bản sao các sự thật của iam, nếu bỏ lỡ sự kiện thì bản sao lệch.', 'Nghe đủ các sự kiện vòng đời, và chịu được việc nhận lại cùng một sự kiện.'],
+    ['Nhận nuôi tenant cũ sai', 'Tenant có từ thời phiên bản 1 được gắn nhầm tổ chức.', 'Có sự kiện riêng để sửa lại việc nhận nuôi, nên việc sửa để lại dấu vết thay vì âm thầm ghi đè.'],
+  ],
+  appIo: {
+    in: [['Yêu cầu phân giải tenant', 'Tên miền, hoặc claim trong token'], ['Sự kiện vòng đời tổ chức', 'Từ iam']],
+    out: [['TenantId và chính sách', 'Khóa mà mọi bối cảnh khác dùng'], ['Sự kiện của tenancy', 'Sửa việc nhận nuôi, ghi nhận chuyển tenant cũ']],
+    examples: [
+      { title: 'Phân giải tenant từ tên miền', in: 'GET /tenants/resolve?host=khach-hang.example', out: '{ "tenantId": "tnt_7a3c", "orgId": "org_41d2", "state": "active", "placement": "htz-dev" }' },
+    ],
+  },
+  introOverview: '<b>tenancy</b> là nguồn sự thật về tenant: tenant nào tồn tại, đang ở trạng thái nào, đặt ở đâu và theo chính sách nào. Mọi bối cảnh khác trong nền tảng khóa theo một <code>TenantId</code>, và đây là nơi <code>TenantId</code> sinh ra.',
+  introProblem: 'Trong một nền tảng nhiều tenant, câu hỏi khó nhất không phải là lưu dữ liệu ở đâu mà là biết chắc request này thuộc về ai. Trả lời sai câu đó một lần là rò dữ liệu chéo tenant. Gom câu trả lời về một bối cảnh làm cho nó kiểm được và sửa được ở một chỗ.',
+  introNotThis: 'tổ chức là của iam. tenancy gọi tên tổ chức bằng <code>orgId</code> bất biến của iam, không bao giờ tự mint, không lưu mã của Zitadel, và không giữ aggregate tổ chức nào.',
+  introArch: 'Hono trên Bun theo kiến trúc bounded context đóng, với Drizzle và Postgres. Quan hệ với iam đi hoàn toàn bằng sự kiện trên NATS chứ không gọi thẳng, nên hai bối cảnh không ràng vào nhau theo thời gian.',
+  introScale: 'Mọi request của nền tảng đều cần biết tenant, nên tenancy nằm trên đường nóng. Cách giảm tải là nhớ tạm kết quả phân giải ở phía gọi. Rủi ro lớn hơn tải là bản sao sự thật bị cũ: nếu bỏ lỡ một sự kiện của iam thì một tenant đã đình chỉ vẫn được phục vụ, và không có lỗi nào được ghi ra.',
+  introStatus: 'Service đang chạy theo kiến trúc bounded context mới nhất của repo. Việc nhận nuôi các tenant có từ thời phiên bản 1 vẫn đang diễn ra, và có sự kiện riêng để sửa khi nhận nuôi sai.',
+});

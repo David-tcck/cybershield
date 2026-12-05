@@ -1,0 +1,14 @@
+        <section id="i-clusters"><h2>Bốn cụm, ba nền hạ tầng</h2>
+          <p>Kiến trúc bên trong bốn cụm giống nhau về hình dạng. Thứ khác nhau là quy mô, nhà cung cấp hạ tầng, công cụ chính sách mạng, và danh sách service có mặt.</p>
+          <table>
+            <thead><tr><th>Cụm</th><th>Hạ tầng</th><th>Chính sách mạng</th><th>Ghi chú</th></tr></thead>
+            <tbody>
+              <tr><td><code>prod</code></td><td>AWS</td><td>Cilium</td><td>Production chính</td></tr>
+              <tr><td><code>stackit</code></td><td>STACKIT</td><td><b>Calico</b></td><td>Production chủ quyền dữ liệu EU. Nhỏ hơn và <b>thiếu một số service</b></td></tr>
+              <tr><td><code>staging</code></td><td>AWS</td><td>Cilium</td><td>Môi trường QA</td></tr>
+              <tr><td><code>htz-dev</code></td><td>Hetzner</td><td>Cilium</td><td>Môi trường dev</td></tr>
+            </tbody>
+          </table>
+          <div class="note"><b>Quy mô.</b> Ước lượng gián tiếp khoảng <b>735 tenant trên prod</b> và <b>66 trên STACKIT</b>, tính đến cuối tháng 11 năm 2026. Con số này suy ra từ số team trong hệ thống quản lý mô hình, mỗi tenant một team, nên nó là <b>cận dưới chứ không phải số chính thức</b>, và đã cũ.</div>
+          <p>Việc có hai production trên hai nhà cung cấp khác nhau là điểm thường được hỏi nhất trong một cuộc audit: STACKIT là cloud Đức, dựng riêng cho yêu cầu chủ quyền dữ liệu EU. Nó không phải bản sao của prod, vài service đơn giản là không được triển khai ở đó, nên một số thao tác quản trị trả về lỗi.</p>
+        </section>
