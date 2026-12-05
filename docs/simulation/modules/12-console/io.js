@@ -3,7 +3,7 @@
 INFO.console.io = {
   in: [
     ['Yêu cầu của người vận hành', 'Qua API (đã đăng nhập bằng Zitadel) hoặc qua Grafana.'],
-    ['Dữ liệu', 'Alert và rule từ PostgreSQL; event từ Elasticsearch; metric từ Prometheus.'],
+    ['Dữ liệu', 'Alert, rule và event đều từ PostgreSQL; metric từ Prometheus.'],
     ['Alert mới', 'Từ detection-worker, để gửi thông báo.'],
   ],
   out: [

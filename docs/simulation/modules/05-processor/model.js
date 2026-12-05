@@ -1,4 +1,4 @@
-// Tầng mô hình: normalizer đọc topic raw, chuẩn hóa, ghi Elasticsearch, đẩy sang topic normalized.
+// Tầng mô hình: normalizer đọc topic raw, chuẩn hóa, ghi PostgreSQL, đẩy sang topic normalized.
 Object.assign(P, { cons: 3, cap: 4000 });
 const partCap = () => P.cap * Math.min(1, P.cons / P.parts);     // sức xử lý trên mỗi partition; worker hữu ích tối đa = số partition
 

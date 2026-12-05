@@ -136,3 +136,4 @@
   #detail .exl { display:block; margin:8px 0 3px; font-size:11px; font-weight:600; letter-spacing:.05em; text-transform:uppercase; color:var(--primary); }
   #detail .ex pre { margin:0; padding:8px 10px; border-radius:6px; border:1px solid var(--border); background:var(--bg, transparent); color:var(--code); font:12px/1.5 ui-monospace,Menlo,monospace; white-space:pre-wrap; overflow-wrap:anywhere; max-height:320px; overflow:auto; }
   #introText .note { border-left:3px solid var(--warn); background:var(--sunken); padding:8px 12px; border-radius:0 6px 6px 0; margin:10px 0; }
+  #introText pre { margin:8px 0; padding:10px 12px; border-radius:8px; border:1px solid var(--border); background:var(--sunken); color:var(--code); font:12px/1.55 ui-monospace,Menlo,monospace; white-space:pre-wrap; overflow-wrap:anywhere; overflow:auto; }

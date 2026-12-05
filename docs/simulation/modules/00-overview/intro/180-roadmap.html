@@ -1,9 +1,9 @@
         <section id="i-roadmap"><h2>Lộ trình đề xuất</h2>
           <ol>
-            <li><b>Chạy được tại máy.</b> Docker Compose với Kafka, Redis, PostgreSQL, Elasticsearch; nối các adapter thật vào backend Go; thêm tenant vào event, bộ đếm và alert; trình sinh log giả lập theo dạng log của Blocky.</li>
+            <li><b>Chạy được tại máy.</b> Docker Compose với Kafka, Redis, PostgreSQL có pgvector; nối các adapter thật vào backend Go; thêm tenant vào event, bộ đếm và alert; trình sinh log giả lập theo dạng log của Blocky.</li>
             <li><b>Đo.</b> Prometheus và Grafana; đo thông lượng và độ trễ thật tại máy trước khi nói bất kỳ con số nào.</li>
             <li><b>Bốn rule đầu.</b> Brute-force, dò mật khẩu xuyên tenant, quét đường dẫn, lưu lượng bất thường.</li>
-            <li><b>Xin ý kiến đội hạ tầng.</b> Trình bày chi phí vận hành Kafka và Elasticsearch trên hai production; chốt phương án, kể cả phương án chỉ dùng Loki.</li>
+            <li><b>Xin ý kiến đội hạ tầng.</b> Trình bày chi phí vận hành Kafka trên hai production, và mức tải thêm mà kho event đặt lên PostgreSQL; chốt phương án, kể cả phương án chỉ dùng Loki.</li>
             <li><b>htz-dev và staging.</b> Bật nhánh Kafka của Alloy, chạy song song, chỉnh ngưỡng theo tenant.</li>
             <li><b>Prod và stackit.</b> Hai bản tách biệt; rà soát dữ liệu cá nhân trước khi bật.</li>
             <li><b>Rule lệch tenant.</b> Sau khi blocky ghi thêm trường cần thiết.</li>
@@ -13,6 +13,6 @@
             <li>Lưu lượng log thật mỗi giây và tỉ lệ log liên quan bảo mật.</li>
             <li>Log của blocky có IP client hay không; log của Zitadel và Tyk có đủ chi tiết hay không.</li>
             <li>Chính sách giữ log hiện tại của Loki, để đặt thời hạn giữ của CyberShield cho nhất quán.</li>
-            <li>Đội hạ tầng có chấp nhận vận hành Kafka và Elasticsearch hay không.</li>
+            <li>Đội hạ tầng có chấp nhận vận hành Kafka hay không, và PostgreSQL còn dư sức chứa kho event hay cần một máy chủ riêng.</li>
           </ul>
         </section>

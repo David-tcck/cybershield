@@ -1,27 +1,32 @@
 // Nội dung giải thích khi bấm vào module "store": tên ngắn (SHORT) và bảng chi tiết (INFO).
-SHORT.store = 'Elasticsearch';
+SHORT.store = 'Postgres (event)';
 INFO.store = {
-  title: 'Elasticsearch — kho event để tìm kiếm', tag: 'Mới · chạy trên Kubernetes của Blocky',
-  role: 'Lưu mọi event đã chuẩn hóa để đội vận hành tìm lại khi điều tra một alert. Khác với Loki, <code>tenant</code>, <code>user_id</code>, <code>src_ip</code> ở đây là trường được đánh chỉ mục, nên lọc theo tenant không phải quét thân JSON.',
+  title: 'PostgreSQL — kho event để tìm kiếm', tag: 'Dùng lại hạ tầng sẵn có · không thêm hệ thống mới',
+  role: 'Lưu mọi event đã chuẩn hóa để đội vận hành tìm lại khi điều tra một alert. Đây là cùng một database với module <b>PostgreSQL (alert, rule)</b>, chỉ khác bảng: bảng <code>events</code> được phân vùng theo ngày. Khác với Loki, <code>tenant</code>, <code>user_id</code>, <code>src_ip</code> ở đây là cột có chỉ mục, nên lọc theo tenant không phải quét thân JSON.',
   how: [
-    'Mỗi ngày một index (ví dụ <code>cybershield-events-2026.12.05</code>), có mapping cố định cho các trường chung.',
-    'Normalizer ghi theo lô bằng Bulk API; id document là <code>event_id</code> nên ghi lại không tạo bản trùng.',
-    'Chính sách vòng đời tự xóa index cũ sau thời hạn giữ (đề xuất 30 ngày, cần đội Blocky chốt).',
-    'API của CyberShield và Grafana truy vấn trực tiếp; mọi truy vấn điều tra đều lọc theo tenant và khoảng thời gian.',
-    'Mỗi môi trường một cụm riêng; dữ liệu của STACKIT nằm trong STACKIT.',
+    'Bảng <code>events</code> phân vùng theo ngày (<code>PARTITION BY RANGE (occurred_at)</code>); xóa dữ liệu cũ là bỏ nguyên một phân vùng, gần như tức thì.',
+    'Khóa chính <code>(event_id, occurred_at)</code>; normalizer ghi bằng <code>INSERT … ON CONFLICT DO NOTHING</code> nên ghi lại không tạo bản trùng.',
+    'Chỉ mục chính: <code>(tenant, occurred_at DESC)</code> cho mọi truy vấn điều tra; thêm chỉ mục cho <code>src_ip</code> và <code>user_id</code>; BRIN trên <code>occurred_at</code> để quét khoảng thời gian rẻ.',
+    'Tìm chữ trong <code>message</code>: chỉ mục toàn văn (<code>tsvector</code> + GIN, hoặc BM25 qua <code>pg_textsearch</code> mà Postgres của Blocky đã bật).',
+    'Trường lẻ của từng nguồn nằm trong cột <code>attributes</code> kiểu <code>jsonb</code>, có chỉ mục GIN khi cần.',
+    'Ghi theo lô bằng <code>COPY</code> hoặc <code>INSERT</code> nhiều dòng, trong một giao dịch cho mỗi lô Kafka.',
+    'Mỗi môi trường một database riêng; dữ liệu của STACKIT nằm trong STACKIT.',
   ],
   use: [
     'Mở một alert brute-force và xem toàn bộ event của IP đó trong 15 phút quanh thời điểm phát hiện.',
     'Tìm mọi hành động của một user_id trên một tenant trong ngày.',
     'Đếm số lần bị từ chối quyền theo tenant để vẽ biểu đồ trên Grafana.',
+    'Nối event với alert trong cùng một câu SQL, việc mà kho tìm kiếm riêng không làm được.',
   ],
   issues: [
-    ['Trùng vai trò với Loki', 'Log đã nằm ở Loki; thêm Elasticsearch là lưu hai lần phần log bảo mật.', 'Chỉ lưu event đã lọc và chuẩn hóa (một phần nhỏ của log), thời hạn giữ ngắn. Nếu đội hạ tầng không chấp nhận thêm một cụm, phương án thay thế là chỉ lưu alert và trỏ ngược về Loki.'],
-    ['Mapping bùng nổ', 'Mỗi nguồn thêm trường tùy ý, số trường tăng không kiểm soát.', 'Mapping chặt cho trường chung; phần còn lại vào một trường <code>attributes</code> kiểu flattened.'],
-    ['Ghi chậm lúc cao điểm', 'Lô quá nhỏ, hoặc refresh quá dày.', 'Tăng kích thước lô, giãn refresh interval cho index đang ghi.'],
-    ['Lưu dữ liệu cá nhân quá lâu', 'Event có user_id và IP.', 'Thời hạn giữ rõ ràng và tự động; không lưu email; ghi lại quyết định này cho việc rà soát GDPR.'],
-    ['Đĩa đầy', 'Không có chính sách vòng đời hoặc lưu lượng tăng.', 'Bật chính sách vòng đời từ ngày đầu; cảnh báo khi đĩa vượt 75%.'],
+    ['Trùng vai trò với Loki', 'Log đã nằm ở Loki; lưu lại phần log bảo mật là lưu hai lần.', 'Chỉ lưu event đã lọc và chuẩn hóa (một phần nhỏ của log), thời hạn giữ ngắn. Đổi lại được lọc theo cột và nối với alert, hai việc Loki không làm tốt.'],
+    ['Bảng phình to, truy vấn chậm dần', 'Không phân vùng, hoặc chỉ mục không khớp với điều kiện lọc.', 'Phân vùng theo ngày ngay từ đầu; chỉ mục kết hợp đúng thứ tự cột; kiểm tra bằng <code>EXPLAIN ANALYZE</code> rằng truy vấn chỉ chạm vài phân vùng.'],
+    ['Tổng hợp trên khoảng thời gian dài chậm', 'Dashboard đếm theo giờ trên 30 ngày phải quét nhiều phân vùng.', 'Bảng tổng hợp sẵn theo giờ, cập nhật bằng một job nhỏ; dashboard đọc bảng đó thay vì bảng gốc.'],
+    ['Quá nhiều chỉ mục làm chậm việc ghi', 'Mỗi chỉ mục là thêm việc cho mỗi dòng chèn.', 'Chỉ giữ chỉ mục có truy vấn thật dùng tới; bỏ chỉ mục không xuất hiện trong <code>pg_stat_user_indexes</code>.'],
+    ['Lưu dữ liệu cá nhân quá lâu', 'Event có user_id và IP.', 'Thời hạn giữ rõ ràng và tự động bằng việc bỏ phân vùng; không lưu email; ghi lại quyết định này cho việc rà soát GDPR.'],
+    ['Quên tạo phân vùng cho ngày mới', 'Chèn vào khoảng chưa có phân vùng sẽ lỗi.', 'Tạo trước vài ngày bằng pg_partman hoặc một job theo lịch; cảnh báo khi số phân vùng còn lại ít.'],
+    ['Lưu lượng vượt sức một máy chủ', 'Mỗi ngày hàng chục triệu event cần giữ lâu.', 'Khi đo được con số đó mới xét tới kho tìm kiếm riêng (Elasticsearch hoặc OpenSearch). Hiện chưa đo, nên chưa đáng thêm một hệ thống.'],
   ],
-  stack: 'Elasticsearch trên Kubernetes (đề xuất: operator ECK); index theo ngày + chính sách vòng đời; client Go chính thức',
+  stack: 'PostgreSQL trên hạ tầng sẵn có; bảng phân vùng theo ngày; tsvector + GIN hoặc pg_textsearch (BM25); client Go: pgx',
   live: () => `Đã ghi ${fmt(S.tot.proc)} event kể từ lúc bắt đầu mô phỏng.`,
 };

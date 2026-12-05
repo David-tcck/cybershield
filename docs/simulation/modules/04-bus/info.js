@@ -18,7 +18,7 @@ INFO.bus = {
   ],
   issues: [
     ['Tenant ồn ào làm nghẽn một partition', 'Một tenant bị tấn công hoặc lỗi lặp sinh log gấp nhiều lần bình thường; tất cả vào một partition.', 'Các tenant khác không bị ảnh hưởng, đó là điều mong muốn. Với tenant đó: đổi khóa thành tenant + IP để trải ra nhiều partition (đổi lại mất thứ tự trong tenant), hoặc giới hạn tốc độ theo tenant ở worker.'],
-    ['Lag tăng dần', 'Worker xử lý chậm hơn tốc độ log vào.', 'Thêm bản worker (tối đa bằng số partition), ghi Elasticsearch theo lô lớn hơn, tìm bước chậm nhất.'],
+    ['Lag tăng dần', 'Worker xử lý chậm hơn tốc độ log vào.', 'Thêm bản worker (tối đa bằng số partition), ghi PostgreSQL theo lô lớn hơn, tìm bước chậm nhất.'],
     ['Thêm worker không giúp gì', 'Số worker đã bằng số partition.', 'Tăng số partition. Lưu ý: tăng partition làm tenant đổi sang partition khác, nên làm lúc lag bằng 0.'],
     ['Đĩa broker đầy', 'Lưu lượng cao hơn dự tính so với thời hạn giữ.', 'Đặt giới hạn giữ theo cả thời gian lẫn dung lượng; cảnh báo khi đĩa vượt 70%.'],
     ['Thêm một hệ thống phải vận hành', 'Blocky chưa có Kafka; phải chạy trên cả prod AWS lẫn STACKIT.', 'Dùng operator trên Kubernetes (ví dụ Strimzi), 3 broker mỗi môi trường, triển khai bằng Helm + ArgoCD như các dịch vụ khác. Đây là chi phí thật cần đội hạ tầng đồng ý.'],

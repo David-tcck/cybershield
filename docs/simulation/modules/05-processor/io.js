@@ -7,7 +7,7 @@ INFO.processor.io = {
     ['Bảng tra tenant', 'domain_prefix ↔ org id của Zitadel ↔ tên tenant.'],
   ],
   out: [
-    ['Document trong Elasticsearch', 'Event theo schema chung; id là <code>event_id</code>.'],
+    ['Dòng trong bảng <code>events</code> của PostgreSQL', 'Event theo schema chung; khóa <code>(event_id, occurred_at)</code>, ghi theo lô.'],
     ['Message vào <code>security-events-normalized</code>', 'Cùng event, khóa là tenant.'],
     ['Message vào <code>security-events-dlq</code>', 'Log không xử lý được, kèm lý do.'],
     ['Offset commit', 'Sau khi các lần ghi trên thành công.'],

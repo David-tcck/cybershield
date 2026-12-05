@@ -50,10 +50,10 @@ Chỉ một phiên chạy `node docs/simulation/build.mjs` ở cuối (hoặc m�
 | `04-bus` | bus | Kafka, các làn partition (khóa: tenant) | info, io, scene, model, ui, controls, stats, intro/120-scale |
 | `05-processor` | processor | Normalizer (worker Go) | info, io, scene, model, ui, controls, stats |
 | `06-dlq` | dlq | Dead-letter topic | info, io, scene, ui, stats |
-| `07-store` | store | Elasticsearch | info, io, scene, intro/080-data |
+| `07-store` | store | PostgreSQL: kho event (bảng `events`, phân vùng theo ngày) | info, io, scene, intro/080-data |
 | `09-detector` | detector | Detection worker (Go) | info, io, scene, model, ui, stats, intro/090-rules |
 | `10-windows` | windows | Redis | info, io, scene |
-| `11-alerts` | alerts | PostgreSQL (alert, rule) | info, io, scene, ui, stats |
+| `11-alerts` | alerts | PostgreSQL: alert, rule, pgvector (tìm alert gần nghĩa) — **cùng database với 07-store** | info, io, scene, ui, stats |
 | `12-console` | console | API (Go Gin) + Grafana + thông báo | info, io, scene |
 | `13-platform` | platform | Vận hành: Kubernetes, Helm, ArgoCD, Prometheus, auto scaling | info, io, scene, model, ui, controls, stats |
 
@@ -93,20 +93,20 @@ Thư mục module có file `REMOVED.md` (01-sources, 01a-push, 01b-forward, 01c-
 
 ## 6. Quy tắc nội dung (bắt buộc)
 
-- Đây là **thiết kế đề xuất** cho hạ tầng của Blocky: Kubernetes (htz-dev, staging, prod trên AWS, stackit), Alloy → Kafka → worker Go → Redis, Elasticsearch, PostgreSQL → Grafana. **Chưa triển khai.** Code hiện tại trong `backend/` chạy in-memory, chỉ dùng thư viện chuẩn của Go, chưa có khái niệm tenant.
+- Đây là **thiết kế đề xuất** cho hạ tầng của Blocky: Kubernetes (htz-dev, staging, prod trên AWS, stackit), Alloy → Kafka → worker Go → Redis và PostgreSQL (pgvector) → Grafana. **Chưa triển khai.** Code hiện tại trong `backend/` chạy in-memory, chỉ dùng thư viện chuẩn của Go, chưa có khái niệm tenant.
 - Không viết như thể hệ thống đang chạy production hay đã đo được. Mọi con số lưu lượng và sức xử lý là **giả định**; lưu lượng log thật của Blocky chưa được đo. Số đo thật duy nhất là benchmark chế độ in-memory (1K/5K/10K EPS trên 2 vCPU) trong `docs/`.
 - Số tenant (khoảng 800) là ước lượng gián tiếp, luôn ghi kèm chú thích đó.
 - **Tenant ở mọi nơi:** event, khóa partition, bộ đếm, alert. **Không lưu `user_email`.** Dữ liệu của STACKIT không rời STACKIT; mỗi môi trường một bản riêng.
 - Chỉ đội vận hành của Blocky dùng; không có giao diện hay phân quyền cho tenant.
 - Không bịa benchmark, sự cố thật. Dữ liệu ví dụ là dữ liệu giả lập (IP 203.0.113.x / 198.51.100.x, tenant "acme"…). Không đưa secret, tên miền nội bộ hay dữ liệu thật của tenant vào file.
-- Những điều cần đội khác của Blocky đồng ý (thêm Kafka và Elasticsearch, sửa cấu hình Alloy, blocky ghi thêm trường) phải được viết là đề xuất, không phải việc đã quyết.
+- Những điều cần đội khác của Blocky đồng ý (thêm Kafka, đặt kho event vào PostgreSQL, sửa cấu hình Alloy, blocky ghi thêm trường) phải được viết là đề xuất, không phải việc đã quyết.
 - **Chưa cập nhật `docs/` khác và code** theo thiết kế này cho tới khi người dùng chốt file 3D.
 
 ## 7. Đã chốt và còn mở
 
-Đã chốt với người dùng: bản gọn; chỉ đội vận hành Blocky dùng; lấy log bằng cách cho Alloy ghi thêm sang Kafka; kho event là Elasticsearch.
+Đã chốt với người dùng: bản gọn; chỉ đội vận hành Blocky dùng; lấy log bằng cách cho Alloy ghi thêm sang Kafka; kho event là **PostgreSQL** (bảng phân vùng theo ngày + tìm toàn văn), không dùng Elasticsearch; pgvector dùng cho việc tìm alert gần nghĩa, không dùng cho event.
 
-Còn mở: log của blocky có IP client hay không; định dạng message Alloy ghi sang Kafka (OTLP hay thô); thời hạn giữ dữ liệu; Redis dùng chung hay riêng; đội hạ tầng có chấp nhận vận hành Kafka và Elasticsearch hay không.
+Còn mở: log của blocky có IP client hay không; định dạng message Alloy ghi sang Kafka (OTLP hay thô); thời hạn giữ dữ liệu; Redis dùng chung hay riêng; đội hạ tầng có chấp nhận vận hành Kafka hay không, và PostgreSQL còn dư sức chứa kho event hay cần một máy chủ riêng.
 
 Bản trước (kiến trúc AWS đầy đủ, có Console và AI Copilot) không còn là mục tiêu.
 

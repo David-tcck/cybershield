@@ -5,12 +5,12 @@
             <tbody>
               <tr><td>Backend Go trong thư mục <code>backend/</code></td><td>Chạy được, có kiểm thử, nhưng mọi thứ nằm trong bộ nhớ: hàng đợi, bộ đếm, kho event, kho alert. Chỉ dùng thư viện chuẩn của Go.</td></tr>
               <tr><td>Rule ngưỡng và rule đếm giá trị khác nhau, gộp alert, dead-letter</td><td>Đã có trong bản chạy trong bộ nhớ.</td></tr>
-              <tr><td>Kafka, Redis, PostgreSQL, Elasticsearch thật</td><td>Chưa nối.</td></tr>
+              <tr><td>Kafka, Redis, PostgreSQL thật</td><td>Chưa nối.</td></tr>
               <tr><td>Tenant trong event, rule xuyên tenant, rule lệch tenant</td><td>Chưa có; bản hiện tại không có khái niệm tenant.</td></tr>
               <tr><td>Nhận log từ Alloy qua Kafka, bộ ánh xạ cho blocky / Zitadel / Tyk</td><td>Chưa có; bản hiện tại nhận event qua HTTP.</td></tr>
               <tr><td>Prometheus, Grafana, Helm chart</td><td>Chưa có.</td></tr>
               <tr><td>Giao diện web và AI Copilot của bản trước</td><td>Có trong repo nhưng không thuộc bản gọn này.</td></tr>
             </tbody>
           </table>
-          <p>Số đo thật duy nhất là benchmark của bản chạy trong bộ nhớ (1.000, 5.000 và 10.000 event/giây trên 2 vCPU), nằm trong thư mục <code>docs/</code>. Nó không nói gì về hiệu năng khi có Kafka và Elasticsearch.</p>
+          <p>Số đo thật duy nhất là benchmark của bản chạy trong bộ nhớ (1.000, 5.000 và 10.000 event/giây trên 2 vCPU), nằm trong thư mục <code>docs/</code>. Nó không nói gì về hiệu năng khi có Kafka và PostgreSQL thật.</p>
         </section>

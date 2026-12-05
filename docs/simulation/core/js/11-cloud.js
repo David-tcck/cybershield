@@ -65,7 +65,7 @@ function fixPrompt(key) {
 
 Quy tắc bắt buộc:
 - Viết bằng tiếng Việt, ngắn gọn, đúng kỹ thuật.
-- Đây là THIẾT KẾ ĐỀ XUẤT cho một dự án nội bộ của Blocky (nền tảng chatbot doanh nghiệp nhiều tenant): log của các dịch vụ đi qua Alloy, rẽ sang Kafka, worker Go chuẩn hóa và phát hiện tấn công, dùng Redis, Elasticsearch, PostgreSQL, xem trên Grafana; chạy trên Kubernetes. Chưa triển khai. Không viết như thể đang chạy production hay đã đo được. Con số là giả định. Không bịa benchmark, sự cố thật, tên miền nội bộ.
+- Đây là THIẾT KẾ ĐỀ XUẤT cho một dự án nội bộ của Blocky (nền tảng chatbot doanh nghiệp nhiều tenant): log của các dịch vụ đi qua Alloy, rẽ sang Kafka, worker Go chuẩn hóa và phát hiện tấn công, dùng Redis và PostgreSQL (có pgvector), xem trên Grafana; chạy trên Kubernetes. Chưa triển khai. Không viết như thể đang chạy production hay đã đo được. Con số là giả định. Không bịa benchmark, sự cố thật, tên miền nội bộ.
 - Mọi event, bộ đếm và alert gắn tenant; không lưu user_email.
 - Chỉ sửa những gì yêu cầu nói tới; giữ nguyên phần còn lại, kể cả thứ tự.
 - Chữ thường, không HTML, không Markdown. Riêng tên kỹ thuật (topic, lệnh, trường) có thể đặt giữa hai dấu \` để hiện dạng mã.

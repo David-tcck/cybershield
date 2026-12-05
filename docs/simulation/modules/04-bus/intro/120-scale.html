@@ -4,7 +4,7 @@
             <li><b>Mở rộng ngang.</b> Thêm bản worker để tăng sức xử lý, tối đa bằng số partition. Muốn hơn nữa thì tăng partition.</li>
             <li><b>Tenant ồn ào.</b> Khóa partition là tenant nên một tenant bị tấn công chỉ làm trễ partition của nó. Thử kịch bản 3 trong mô phỏng.</li>
             <li><b>Quá tải.</b> Worker chậm thì lag tăng và alert trễ, không mất dữ liệu. Chỉ khi vượt trần ghi của Kafka thì Alloy mới bỏ log ở nhánh bảo mật; Loki không bị ảnh hưởng.</li>
-            <li><b>Xử lý lại an toàn.</b> <code>event_id</code> ổn định, ghi Elasticsearch theo id, bộ đếm dùng tập, alert dùng upsert: chạy lại không tạo bản trùng.</li>
+            <li><b>Xử lý lại an toàn.</b> <code>event_id</code> ổn định, ghi PostgreSQL theo khóa chính, bộ đếm dùng tập, alert dùng upsert: chạy lại không tạo bản trùng.</li>
             <li><b>Message hỏng.</b> Thử lại có giới hạn rồi vào dead-letter topic.</li>
             <li><b>CyberShield chết.</b> Blocky và Loki không bị ảnh hưởng. Cần cảnh báo khi đường ống im lặng, vì im lặng trông giống như không có tấn công.</li>
           </ul>

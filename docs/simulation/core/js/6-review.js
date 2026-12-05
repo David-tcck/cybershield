@@ -28,7 +28,7 @@ const FILE_ROLE = {
 const RULES = [
   'Chỉ sửa trong thư mục của module. Cần sửa core/, index.html, build.mjs hoặc module khác thì dừng lại, nói rõ lý do, chờ đồng ý.',
   'Không sửa trực tiếp docs/simulation-3d.html (file sinh ra). Sửa xong chạy: node docs/simulation/build.mjs',
-  'Đây là thiết kế đề xuất cho hạ tầng của Blocky (Kubernetes, Alloy, Kafka, Redis, PostgreSQL, Elasticsearch, Grafana), chưa triển khai; code hiện tại vẫn chạy in-memory. Không viết như thể đã chạy production hay đã đo được.',
+  'Đây là thiết kế đề xuất cho hạ tầng của Blocky (Kubernetes, Alloy, Kafka, Redis, PostgreSQL với pgvector, Grafana), chưa triển khai; code hiện tại vẫn chạy in-memory. Không viết như thể đã chạy production hay đã đo được.',
   'Mọi con số sức xử lý và lưu lượng là giả định; không bịa benchmark hay sự cố. Dữ liệu ví dụ là giả lập. Không đưa secret, tên miền nội bộ hay dữ liệu thật của tenant vào file.',
   'Mọi event, bộ đếm, alert phải gắn tenant; không lưu user_email; dữ liệu của STACKIT không rời STACKIT.',
   'Nội dung và giao diện viết bằng tiếng Việt; màu dùng biến CSS để đúng ở cả giao diện sáng và tối.',

@@ -4,7 +4,7 @@ INFO.dlq = {
   title: 'Dead-letter topic', tag: 'Lưới an toàn của pipeline',
   role: 'Topic <code>security-events-dlq</code> chứa những message không xử lý được: không giải mã nổi, không xác định được tenant, hoặc đã thử lại hết số lần cho phép. Nhờ vậy worker đi tiếp thay vì kẹt mãi ở một message.',
   how: [
-    'Lỗi tạm thời (Elasticsearch, Redis, PostgreSQL chậm) được thử lại với khoảng chờ tăng dần.',
+    'Lỗi tạm thời (PostgreSQL hoặc Redis chậm) được thử lại với khoảng chờ tăng dần.',
     'Lỗi vĩnh viễn (JSON hỏng, thiếu trường bắt buộc, không có tenant) vào thẳng dead-letter topic.',
     'Mỗi message kèm header: lý do lỗi, số lần đã thử, topic / partition / offset gốc.',
     'Một công cụ dòng lệnh nhỏ đọc dead-letter topic, thống kê theo lý do, và phát lại về topic gốc sau khi lỗi được sửa.',

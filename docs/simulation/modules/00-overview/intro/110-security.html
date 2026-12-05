@@ -2,7 +2,7 @@
           <p>CyberShield đọc log của mọi tenant, nên bản thân nó là một mục tiêu và là một nơi chứa dữ liệu cá nhân. Sáu nguyên tắc:</p>
           <ul>
             <li><b>Không lưu email.</b> Log của blocky gắn <code>user_email</code> vào mọi dòng. Normalizer bỏ trường này; event chỉ có <code>user_id</code>.</li>
-            <li><b>Thời hạn giữ rõ ràng.</b> Event trong Elasticsearch và message trên Kafka tự hết hạn (đề xuất 30 ngày và vài ngày; cần đội Blocky chốt).</li>
+            <li><b>Thời hạn giữ rõ ràng.</b> Phân vùng event trong PostgreSQL được bỏ theo lịch, message trên Kafka tự hết hạn (đề xuất 30 ngày và vài ngày; cần đội Blocky chốt).</li>
             <li><b>Dữ liệu ở đâu thì nằm ở đó.</b> Mỗi môi trường một bản riêng; log của STACKIT không rời STACKIT.</li>
             <li><b>Chỉ đội vận hành truy cập.</b> Đăng nhập bằng Zitadel, giới hạn theo nhóm; API không khai báo trên gateway.</li>
             <li><b>Quyền tối thiểu.</b> Tài khoản database riêng chỉ có quyền trên database của CyberShield; network policy chỉ cho worker nói chuyện với đúng dịch vụ nó cần; bí mật lấy từ Infisical.</li>

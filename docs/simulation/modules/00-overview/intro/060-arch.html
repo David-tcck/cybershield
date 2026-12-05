@@ -8,8 +8,7 @@
               <tr><td>Kafka</td><td><b>Mới</b></td><td>Hàng đợi bền giữa thu và xử lý</td></tr>
               <tr><td>Normalizer, detection worker, API</td><td><b>Mới</b>, viết bằng Go</td><td>Chuẩn hóa; phát hiện; thao tác trên alert</td></tr>
               <tr><td>Redis</td><td>Có sẵn loại này; nên dùng bản riêng</td><td>Bộ đếm cửa sổ trượt, chống trùng</td></tr>
-              <tr><td>PostgreSQL</td><td>Có sẵn loại này; database riêng</td><td>Alert, rule</td></tr>
-              <tr><td>Elasticsearch</td><td><b>Mới</b></td><td>Kho event để tìm kiếm theo tenant</td></tr>
+              <tr><td>PostgreSQL + pgvector</td><td>Có sẵn loại này; database riêng</td><td>Kho event, alert, rule, và tìm alert gần nghĩa</td></tr>
             </tbody>
           </table>
           <h3>Bốn môi trường, bốn bản độc lập</h3>
@@ -19,5 +18,6 @@
             <li><b>Lấy log từ Alloy, không bắt dịch vụ gửi.</b> Không phải sửa blocky, và bật / tắt được bằng cấu hình.</li>
             <li><b>Tenant là khóa của mọi thứ.</b> Khóa partition, khóa bộ đếm, cột của alert. Một tenant ồn ào chỉ làm chậm chính nó.</li>
             <li><b>Tách thu khỏi xử lý bằng Kafka.</b> Worker chậm hay đang triển khai lại thì log nằm chờ, không mất.</li>
+            <li><b>Một database cho cả event lẫn alert.</b> Postgres của Blocky đã có sẵn các extension cần dùng, nên không phải thêm một kho tìm kiếm riêng; đổi lại phải tự lo phân vùng theo ngày và chấp nhận tổng hợp chậm hơn khi dữ liệu rất lớn.</li>
           </ul>
         </section>

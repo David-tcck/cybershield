@@ -1,5 +1,5 @@
         <section id="i-data"><h2>Mô hình dữ liệu</h2>
-          <h3>Event (Elasticsearch và topic normalized)</h3>
+          <h3>Event (bảng <code>events</code> và topic normalized)</h3>
           <table>
             <thead><tr><th>Trường</th><th>Ý nghĩa</th></tr></thead>
             <tbody>
@@ -17,7 +17,15 @@
           <h3>Alert và rule (PostgreSQL)</h3>
           <ul>
             <li><b>rules</b>: loại (ngưỡng, đếm giá trị khác nhau), điều kiện lọc, khóa gộp, cửa sổ, ngưỡng, phạm vi (theo tenant hoặc xuyên tenant), ngưỡng riêng theo tenant.</li>
-            <li><b>alerts</b>: fingerprint, rule, tenant (trống nếu xuyên tenant), mức nghiêm trọng, trạng thái, lần đầu và lần cuối thấy, số lần xuất hiện, giá trị đã khớp, danh sách event làm bằng chứng, ghi chú.</li>
+            <li><b>alerts</b>: fingerprint, rule, tenant (trống nếu xuyên tenant), mức nghiêm trọng, trạng thái, lần đầu và lần cuối thấy, số lần xuất hiện, giá trị đã khớp, danh sách event làm bằng chứng, ghi chú, và một cột <code>embedding</code> kiểu vector để tìm alert gần nghĩa.</li>
           </ul>
-          <p>Xem chi tiết ở <button data-goto="store">Elasticsearch</button> và <button data-goto="alerts">PostgreSQL</button>.</p>
+          <h3>Ba bảng, một database</h3>
+          <p><code>events</code>, <code>alerts</code> và <code>rules</code> nằm cùng một database của CyberShield, nên một câu SQL nối được alert với bằng chứng của nó:</p>
+          <pre>SELECT a.id, a.title, e.occurred_at, e.src_ip, e.message
+FROM alerts a
+JOIN events e ON e.event_id = ANY(a.evidence_event_ids)
+WHERE a.id = 'alr-0192'
+ORDER BY e.occurred_at;</pre>
+          <p>Nếu event nằm ở một kho tìm kiếm riêng thì phải gọi hai nơi rồi ghép bằng tay trong mã.</p>
+          <p>Xem chi tiết ở <button data-goto="store">kho event</button> và <button data-goto="alerts">alert và rule</button>.</p>
         </section>

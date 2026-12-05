@@ -37,7 +37,7 @@ $('reset').addEventListener('click', resetState);
 function story() {
   const main = [], notes = [];
   for (const fn of STORIES) for (const item of fn(S.r) || []) (item.level === 'note' ? notes : main).push(item.html);
-  if (!main.length) main.push(`<p><b class="ok">Hệ thống theo kịp tải.</b> ${fmt(S.r.inn)} dòng log/giây từ ${nf.format(P.sources)} tenant; Alloy rẽ ${P.keep}% (${fmt(S.r.kept)}/giây) sang Kafka, phần còn lại chỉ vào Loki như cũ. ${Math.min(P.cons, P.parts)} worker đọc ${P.parts} partition, ghi Elasticsearch và đánh giá rule. Độ trễ phát hiện: ${fmtWait(S.r.wait)}.</p>`);
+  if (!main.length) main.push(`<p><b class="ok">Hệ thống theo kịp tải.</b> ${fmt(S.r.inn)} dòng log/giây từ ${nf.format(P.sources)} tenant; Alloy rẽ ${P.keep}% (${fmt(S.r.kept)}/giây) sang Kafka, phần còn lại chỉ vào Loki như cũ. ${Math.min(P.cons, P.parts)} worker đọc ${P.parts} partition, ghi PostgreSQL và đánh giá rule. Độ trễ phát hiện: ${fmtWait(S.r.wait)}.</p>`);
   $('storyText').innerHTML = main.concat(notes).join('');
 }
 function hud() {

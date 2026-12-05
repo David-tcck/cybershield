@@ -3,7 +3,7 @@
             <li><b>Dịch vụ của Blocky ghi log</b> ra stdout, đã có tenant. <button data-goto="logs">Xem trên mô phỏng</button></li>
             <li><b>Alloy</b> vẫn đẩy toàn bộ vào Loki, và rẽ phần liên quan bảo mật sang Kafka. <button data-goto="alloy">Xem</button></li>
             <li><b>Kafka</b> giữ log chờ xử lý, chia partition theo tenant. <button data-goto="bus">Xem</button></li>
-            <li><b>Normalizer</b> (Go) đổi log về schema chung, bỏ email, ghi Elasticsearch, chuyển tiếp. <button data-goto="processor">Xem</button></li>
+            <li><b>Normalizer</b> (Go) đổi log về schema chung, bỏ email, ghi PostgreSQL, chuyển tiếp. <button data-goto="processor">Xem</button></li>
             <li><b>Detection worker</b> (Go) đếm trên Redis theo tenant và so với ngưỡng của rule. <button data-goto="detector">Xem</button></li>
             <li><b>Alert</b> được gộp và lưu vào PostgreSQL. <button data-goto="alerts">Xem</button></li>
             <li><b>Đội vận hành</b> nhận thông báo và điều tra trên Grafana. <button data-goto="console">Xem</button></li>

@@ -143,6 +143,7 @@
   #detail .exl { display:block; margin:8px 0 3px; font-size:11px; font-weight:600; letter-spacing:.05em; text-transform:uppercase; color:var(--primary); }
   #detail .ex pre { margin:0; padding:8px 10px; border-radius:6px; border:1px solid var(--border); background:var(--bg, transparent); color:var(--code); font:12px/1.5 ui-monospace,Menlo,monospace; white-space:pre-wrap; overflow-wrap:anywhere; max-height:320px; overflow:auto; }
   #introText .note { border-left:3px solid var(--warn); background:var(--sunken); padding:8px 12px; border-radius:0 6px 6px 0; margin:10px 0; }
+  #introText pre { margin:8px 0; padding:10px 12px; border-radius:8px; border:1px solid var(--border); background:var(--sunken); color:var(--code); font:12px/1.55 ui-monospace,Menlo,monospace; white-space:pre-wrap; overflow-wrap:anywhere; overflow:auto; }
 </style>
 </head>
 <body>
@@ -168,7 +169,7 @@
 
 <div id="controls" class="panel" role="region" aria-label="Điều khiển mô phỏng">
   <h1>CyberShield cho Blocky — mô phỏng 3D</h1>
-  <p class="muted">Bản thiết kế gọn, chạy trong Kubernetes của Blocky: Alloy → Kafka → worker Go → Redis, Elasticsearch, PostgreSQL → Grafana. <b>Đây là thiết kế đề xuất, chưa triển khai; mọi con số là giả định, chưa đo.</b></p>
+  <p class="muted">Bản thiết kế gọn, chạy trong Kubernetes của Blocky: Alloy → Kafka → worker Go → Redis và PostgreSQL → Grafana. <b>Đây là thiết kế đề xuất, chưa triển khai; mọi con số là giả định, chưa đo.</b></p>
 
   <h2>Kịch bản</h2>
   <div id="scenarios"></div>
@@ -242,7 +243,7 @@
     <span><i class="dot" style="background:#f97316"></i>dấu hiệu tấn công</span>
     <span><i class="dot" style="background:#ef4444"></i>bị bỏ hoặc vào dead-letter</span>
     <span><i class="dot" style="background:#a78bfa"></i>chỉ vào Loki</span>
-    <span><i class="dot" style="background:#22c55e"></i>ghi Elasticsearch</span>
+    <span><i class="dot" style="background:#22c55e"></i>ghi PostgreSQL</span>
   </p>
   <p class="muted" id="scale"></p>
 </div>
@@ -290,7 +291,7 @@
     <header>
       <div>
         <h1 id="introTitle">CyberShield cho Blocky — giám sát bảo mật và phát hiện tấn công theo thời gian thực</h1>
-        <p class="muted">Dự án nội bộ · thiết kế đề xuất cho mọi tenant của Blocky · Go, Kafka, Redis, PostgreSQL, Elasticsearch, Docker / Kubernetes</p>
+        <p class="muted">Dự án nội bộ · thiết kế đề xuất cho mọi tenant của Blocky · Go, Kafka, Redis, PostgreSQL (pgvector), Docker / Kubernetes</p>
       </div>
       <button id="closeIntro" aria-label="Đóng phần giới thiệu">✕</button>
     </header>
@@ -301,7 +302,7 @@
         <section id="i-overview"><h2>Tổng quan</h2>
           <p><b>CyberShield</b> là một dự án nội bộ của Blocky: một đường ống phát hiện tấn công theo thời gian thực, dùng chính log mà các dịch vụ của Blocky đang ghi ra, cho toàn bộ tenant cùng lúc. Người dùng duy nhất là đội vận hành và bảo mật của Blocky.</p>
           <p>Ý tưởng trong một câu: log đã có sẵn và đã mang tên tenant; chỉ cần rẽ phần liên quan bảo mật sang một đường ống riêng, đếm theo từng tenant, và báo cho đội vận hành khi có dấu hiệu tấn công.</p>
-          <div class="note"><b>Trạng thái.</b> Tài liệu này mô tả <b>thiết kế đề xuất</b>, chưa triển khai trên hạ tầng của Blocky. Mọi con số về lưu lượng và sức xử lý là giả định để minh họa, chưa đo. Mã nguồn hiện có là một bản chạy trong bộ nhớ, chưa nối Kafka, Redis, PostgreSQL hay Elasticsearch (xem mục “Hiện trạng mã nguồn”).</div>
+          <div class="note"><b>Trạng thái.</b> Tài liệu này mô tả <b>thiết kế đề xuất</b>, chưa triển khai trên hạ tầng của Blocky. Mọi con số về lưu lượng và sức xử lý là giả định để minh họa, chưa đo. Mã nguồn hiện có là một bản chạy trong bộ nhớ, chưa nối Kafka, Redis hay PostgreSQL (xem mục “Hiện trạng mã nguồn”).</div>
           <table>
             <thead><tr><th>Câu hỏi</th><th>Trả lời</th></tr></thead>
             <tbody>
@@ -309,7 +310,7 @@
               <tr><td>Tenant là ai</td><td>Công ty khách hàng. Khoảng 800 tenant trên hai production (ước lượng gián tiếp từ tài liệu nội bộ, chưa phải số chính thức).</td></tr>
               <tr><td>Ai dùng</td><td>Chỉ đội vận hành của Blocky, xem được mọi tenant. Tenant không truy cập hệ thống này.</td></tr>
               <tr><td>Chạy ở đâu</td><td>Trong các cụm Kubernetes của Blocky; mỗi môi trường một bản riêng.</td></tr>
-              <tr><td>Công nghệ</td><td>Go, Kafka, Redis, PostgreSQL, Elasticsearch, Docker; giám sát bằng Prometheus và Grafana.</td></tr>
+              <tr><td>Công nghệ</td><td>Go, Kafka, Redis, PostgreSQL (pgvector), Docker; giám sát bằng Prometheus và Grafana.</td></tr>
             </tbody>
           </table>
         </section>
@@ -357,7 +358,7 @@
             <tbody>
               <tr><td>Nhận tin khi có alert mức cao</td><td>Kênh chat của đội, qua webhook</td></tr>
               <tr><td>Xem danh sách alert, lọc theo tenant và mức độ</td><td>Dashboard trên Grafana sẵn có</td></tr>
-              <tr><td>Điều tra: xem các event quanh thời điểm đó</td><td>Dashboard điều tra (nguồn Elasticsearch)</td></tr>
+              <tr><td>Điều tra: xem các event quanh thời điểm đó</td><td>Dashboard điều tra (nguồn PostgreSQL)</td></tr>
               <tr><td>Đổi trạng thái, ghi chú, bật / tắt rule</td><td>API nhỏ của CyberShield, đăng nhập bằng Zitadel</td></tr>
               <tr><td>Theo dõi sức khỏe đường ống</td><td>Dashboard Prometheus</td></tr>
             </tbody>
@@ -369,7 +370,7 @@
             <li><b>Dịch vụ của Blocky ghi log</b> ra stdout, đã có tenant. <button data-goto="logs">Xem trên mô phỏng</button></li>
             <li><b>Alloy</b> vẫn đẩy toàn bộ vào Loki, và rẽ phần liên quan bảo mật sang Kafka. <button data-goto="alloy">Xem</button></li>
             <li><b>Kafka</b> giữ log chờ xử lý, chia partition theo tenant. <button data-goto="bus">Xem</button></li>
-            <li><b>Normalizer</b> (Go) đổi log về schema chung, bỏ email, ghi Elasticsearch, chuyển tiếp. <button data-goto="processor">Xem</button></li>
+            <li><b>Normalizer</b> (Go) đổi log về schema chung, bỏ email, ghi PostgreSQL, chuyển tiếp. <button data-goto="processor">Xem</button></li>
             <li><b>Detection worker</b> (Go) đếm trên Redis theo tenant và so với ngưỡng của rule. <button data-goto="detector">Xem</button></li>
             <li><b>Alert</b> được gộp và lưu vào PostgreSQL. <button data-goto="alerts">Xem</button></li>
             <li><b>Đội vận hành</b> nhận thông báo và điều tra trên Grafana. <button data-goto="console">Xem</button></li>
@@ -387,8 +388,7 @@
               <tr><td>Kafka</td><td><b>Mới</b></td><td>Hàng đợi bền giữa thu và xử lý</td></tr>
               <tr><td>Normalizer, detection worker, API</td><td><b>Mới</b>, viết bằng Go</td><td>Chuẩn hóa; phát hiện; thao tác trên alert</td></tr>
               <tr><td>Redis</td><td>Có sẵn loại này; nên dùng bản riêng</td><td>Bộ đếm cửa sổ trượt, chống trùng</td></tr>
-              <tr><td>PostgreSQL</td><td>Có sẵn loại này; database riêng</td><td>Alert, rule</td></tr>
-              <tr><td>Elasticsearch</td><td><b>Mới</b></td><td>Kho event để tìm kiếm theo tenant</td></tr>
+              <tr><td>PostgreSQL + pgvector</td><td>Có sẵn loại này; database riêng</td><td>Kho event, alert, rule, và tìm alert gần nghĩa</td></tr>
             </tbody>
           </table>
           <h3>Bốn môi trường, bốn bản độc lập</h3>
@@ -398,6 +398,7 @@
             <li><b>Lấy log từ Alloy, không bắt dịch vụ gửi.</b> Không phải sửa blocky, và bật / tắt được bằng cấu hình.</li>
             <li><b>Tenant là khóa của mọi thứ.</b> Khóa partition, khóa bộ đếm, cột của alert. Một tenant ồn ào chỉ làm chậm chính nó.</li>
             <li><b>Tách thu khỏi xử lý bằng Kafka.</b> Worker chậm hay đang triển khai lại thì log nằm chờ, không mất.</li>
+            <li><b>Một database cho cả event lẫn alert.</b> Postgres của Blocky đã có sẵn các extension cần dùng, nên không phải thêm một kho tìm kiếm riêng; đổi lại phải tự lo phân vùng theo ngày và chấp nhận tổng hợp chậm hơn khi dữ liệu rất lớn.</li>
           </ul>
         </section>
         <section id="i-stack"><h2>Công nghệ và lý do chọn</h2>
@@ -407,17 +408,19 @@
               <tr><td>Go</td><td>Normalizer, detection worker, API</td><td>Goroutine và channel hợp với việc đọc theo lô và xử lý song song; một file chạy, image nhỏ. Lưu ý: Blocky chủ yếu dùng Python và TypeScript, nên đây là một ngôn ngữ thêm cho đội.</td></tr>
               <tr><td>Kafka</td><td>Hàng đợi</td><td>Giữ được log khi worker chậm, phát lại được, chia tải theo partition.</td></tr>
               <tr><td>Redis</td><td>Bộ đếm cửa sổ trượt, chống trùng</td><td>Nhanh, có thời hạn cho từng khóa, dùng chung được giữa nhiều worker.</td></tr>
-              <tr><td>PostgreSQL</td><td>Alert, rule</td><td>Ràng buộc duy nhất và upsert để gộp alert chắc chắn.</td></tr>
-              <tr><td>Elasticsearch</td><td>Kho event</td><td>Tìm theo trường (tenant, user, IP) nhanh hơn lọc trong thân JSON của Loki.</td></tr>
+              
+              <tr><td>PostgreSQL + pgvector</td><td>Kho event, alert, rule</td><td>Lọc theo cột nhanh hơn quét thân JSON của Loki; nối được alert với bằng chứng trong một câu SQL; pgvector cho việc tìm alert gần nghĩa. Postgres của Blocky đã bật sẵn <code>vector</code>, <code>vectorscale</code> và <code>pg_textsearch</code>.</td></tr>
               <tr><td>Docker, Kubernetes, Helm, ArgoCD</td><td>Đóng gói và triển khai</td><td>Đúng cách Blocky đang triển khai mọi dịch vụ.</td></tr>
               <tr><td>Prometheus, Grafana</td><td>Giám sát và hiển thị</td><td>Đã có sẵn; không phải xây giao diện riêng.</td></tr>
             </tbody>
           </table>
           <h3>Câu hỏi chắc chắn sẽ bị hỏi: sao không dùng luôn Loki?</h3>
-          <p>Dùng được, với ruler của Loki để viết cảnh báo theo LogQL, và đó là phương án ít tốn công nhất. CyberShield chọn đường riêng vì ba lý do: rule có trạng thái theo cửa sổ và đếm giá trị khác nhau xuyên tenant khó viết bằng LogQL; alert cần được gộp, có trạng thái và có bằng chứng chứ không chỉ là một lần bắn cảnh báo; và tìm theo tenant trên Loki phải quét thân JSON. Đổi lại là ba hệ thống có trạng thái phải vận hành thêm. Nếu đội hạ tầng không chấp nhận chi phí đó thì phương án Loki là lựa chọn hợp lý.</p>
+          <p>Dùng được, với ruler của Loki để viết cảnh báo theo LogQL, và đó là phương án ít tốn công nhất. CyberShield chọn đường riêng vì ba lý do: rule có trạng thái theo cửa sổ và đếm giá trị khác nhau xuyên tenant khó viết bằng LogQL; alert cần được gộp, có trạng thái và có bằng chứng chứ không chỉ là một lần bắn cảnh báo; và tìm theo tenant trên Loki phải quét thân JSON. Đổi lại là Kafka — hệ thống có trạng thái duy nhất phải thêm mới. Nếu đội hạ tầng không chấp nhận cả chi phí đó thì phương án Loki là lựa chọn hợp lý.</p>
+          <h3>Câu hỏi thứ hai: sao không dùng Elasticsearch hay OpenSearch?</h3>
+          <p>Kho tìm kiếm riêng mạnh hơn ở hai chỗ: tìm toàn văn có phân tích ngôn ngữ, và tổng hợp trên rất nhiều bản ghi. CyberShield gần như không cần cái thứ nhất (truy vấn là lọc theo tenant, thời gian, IP, user), còn cái thứ hai chỉ thành vấn đề khi dữ liệu rất lớn. Vì lưu lượng log thật của Blocky <b>chưa được đo</b>, thêm ngay một cụm tìm kiếm trên cả hai production là trả giá trước cho một vấn đề chưa chắc có. Nếu sau khi đo mà mỗi ngày có hàng chục triệu event cần giữ lâu, đây là quyết định nên xem lại.</p>
         </section>
         <section id="i-data"><h2>Mô hình dữ liệu</h2>
-          <h3>Event (Elasticsearch và topic normalized)</h3>
+          <h3>Event (bảng <code>events</code> và topic normalized)</h3>
           <table>
             <thead><tr><th>Trường</th><th>Ý nghĩa</th></tr></thead>
             <tbody>
@@ -435,9 +438,17 @@
           <h3>Alert và rule (PostgreSQL)</h3>
           <ul>
             <li><b>rules</b>: loại (ngưỡng, đếm giá trị khác nhau), điều kiện lọc, khóa gộp, cửa sổ, ngưỡng, phạm vi (theo tenant hoặc xuyên tenant), ngưỡng riêng theo tenant.</li>
-            <li><b>alerts</b>: fingerprint, rule, tenant (trống nếu xuyên tenant), mức nghiêm trọng, trạng thái, lần đầu và lần cuối thấy, số lần xuất hiện, giá trị đã khớp, danh sách event làm bằng chứng, ghi chú.</li>
+            <li><b>alerts</b>: fingerprint, rule, tenant (trống nếu xuyên tenant), mức nghiêm trọng, trạng thái, lần đầu và lần cuối thấy, số lần xuất hiện, giá trị đã khớp, danh sách event làm bằng chứng, ghi chú, và một cột <code>embedding</code> kiểu vector để tìm alert gần nghĩa.</li>
           </ul>
-          <p>Xem chi tiết ở <button data-goto="store">Elasticsearch</button> và <button data-goto="alerts">PostgreSQL</button>.</p>
+          <h3>Ba bảng, một database</h3>
+          <p><code>events</code>, <code>alerts</code> và <code>rules</code> nằm cùng một database của CyberShield, nên một câu SQL nối được alert với bằng chứng của nó:</p>
+          <pre>SELECT a.id, a.title, e.occurred_at, e.src_ip, e.message
+FROM alerts a
+JOIN events e ON e.event_id = ANY(a.evidence_event_ids)
+WHERE a.id = 'alr-0192'
+ORDER BY e.occurred_at;</pre>
+          <p>Nếu event nằm ở một kho tìm kiếm riêng thì phải gọi hai nơi rồi ghép bằng tay trong mã.</p>
+          <p>Xem chi tiết ở <button data-goto="store">kho event</button> và <button data-goto="alerts">alert và rule</button>.</p>
         </section>
         <section id="i-rules"><h2>Các rule phát hiện</h2>
           <table>
@@ -459,7 +470,7 @@
           <p>CyberShield đọc log của mọi tenant, nên bản thân nó là một mục tiêu và là một nơi chứa dữ liệu cá nhân. Sáu nguyên tắc:</p>
           <ul>
             <li><b>Không lưu email.</b> Log của blocky gắn <code>user_email</code> vào mọi dòng. Normalizer bỏ trường này; event chỉ có <code>user_id</code>.</li>
-            <li><b>Thời hạn giữ rõ ràng.</b> Event trong Elasticsearch và message trên Kafka tự hết hạn (đề xuất 30 ngày và vài ngày; cần đội Blocky chốt).</li>
+            <li><b>Thời hạn giữ rõ ràng.</b> Phân vùng event trong PostgreSQL được bỏ theo lịch, message trên Kafka tự hết hạn (đề xuất 30 ngày và vài ngày; cần đội Blocky chốt).</li>
             <li><b>Dữ liệu ở đâu thì nằm ở đó.</b> Mỗi môi trường một bản riêng; log của STACKIT không rời STACKIT.</li>
             <li><b>Chỉ đội vận hành truy cập.</b> Đăng nhập bằng Zitadel, giới hạn theo nhóm; API không khai báo trên gateway.</li>
             <li><b>Quyền tối thiểu.</b> Tài khoản database riêng chỉ có quyền trên database của CyberShield; network policy chỉ cho worker nói chuyện với đúng dịch vụ nó cần; bí mật lấy từ Infisical.</li>
@@ -473,7 +484,7 @@
             <li><b>Mở rộng ngang.</b> Thêm bản worker để tăng sức xử lý, tối đa bằng số partition. Muốn hơn nữa thì tăng partition.</li>
             <li><b>Tenant ồn ào.</b> Khóa partition là tenant nên một tenant bị tấn công chỉ làm trễ partition của nó. Thử kịch bản 3 trong mô phỏng.</li>
             <li><b>Quá tải.</b> Worker chậm thì lag tăng và alert trễ, không mất dữ liệu. Chỉ khi vượt trần ghi của Kafka thì Alloy mới bỏ log ở nhánh bảo mật; Loki không bị ảnh hưởng.</li>
-            <li><b>Xử lý lại an toàn.</b> <code>event_id</code> ổn định, ghi Elasticsearch theo id, bộ đếm dùng tập, alert dùng upsert: chạy lại không tạo bản trùng.</li>
+            <li><b>Xử lý lại an toàn.</b> <code>event_id</code> ổn định, ghi PostgreSQL theo khóa chính, bộ đếm dùng tập, alert dùng upsert: chạy lại không tạo bản trùng.</li>
             <li><b>Message hỏng.</b> Thử lại có giới hạn rồi vào dead-letter topic.</li>
             <li><b>CyberShield chết.</b> Blocky và Loki không bị ảnh hưởng. Cần cảnh báo khi đường ống im lặng, vì im lặng trông giống như không có tấn công.</li>
           </ul>
@@ -481,7 +492,7 @@
         </section>
         <section id="i-ops"><h2>Triển khai và giám sát</h2>
           <h3>Tại máy lập trình</h3>
-          <p>Một file Docker Compose dựng Kafka, Redis, PostgreSQL, Elasticsearch, Prometheus và Grafana; một trình sinh log giả lập phát ra log theo đúng dạng của blocky, Zitadel và Tyk.</p>
+          <p>Một file Docker Compose dựng Kafka, Redis, PostgreSQL (có pgvector), Prometheus và Grafana; một trình sinh log giả lập phát ra log theo đúng dạng của blocky, Zitadel và Tyk.</p>
           <h3>Trên cụm của Blocky</h3>
           <ul>
             <li>Mỗi worker một image; Helm chart đặt trong repo workloads; ArgoCD đồng bộ từng môi trường.</li>
@@ -507,21 +518,21 @@
             <tbody>
               <tr><td>Backend Go trong thư mục <code>backend/</code></td><td>Chạy được, có kiểm thử, nhưng mọi thứ nằm trong bộ nhớ: hàng đợi, bộ đếm, kho event, kho alert. Chỉ dùng thư viện chuẩn của Go.</td></tr>
               <tr><td>Rule ngưỡng và rule đếm giá trị khác nhau, gộp alert, dead-letter</td><td>Đã có trong bản chạy trong bộ nhớ.</td></tr>
-              <tr><td>Kafka, Redis, PostgreSQL, Elasticsearch thật</td><td>Chưa nối.</td></tr>
+              <tr><td>Kafka, Redis, PostgreSQL thật</td><td>Chưa nối.</td></tr>
               <tr><td>Tenant trong event, rule xuyên tenant, rule lệch tenant</td><td>Chưa có; bản hiện tại không có khái niệm tenant.</td></tr>
               <tr><td>Nhận log từ Alloy qua Kafka, bộ ánh xạ cho blocky / Zitadel / Tyk</td><td>Chưa có; bản hiện tại nhận event qua HTTP.</td></tr>
               <tr><td>Prometheus, Grafana, Helm chart</td><td>Chưa có.</td></tr>
               <tr><td>Giao diện web và AI Copilot của bản trước</td><td>Có trong repo nhưng không thuộc bản gọn này.</td></tr>
             </tbody>
           </table>
-          <p>Số đo thật duy nhất là benchmark của bản chạy trong bộ nhớ (1.000, 5.000 và 10.000 event/giây trên 2 vCPU), nằm trong thư mục <code>docs/</code>. Nó không nói gì về hiệu năng khi có Kafka và Elasticsearch.</p>
+          <p>Số đo thật duy nhất là benchmark của bản chạy trong bộ nhớ (1.000, 5.000 và 10.000 event/giây trên 2 vCPU), nằm trong thư mục <code>docs/</code>. Nó không nói gì về hiệu năng khi có Kafka và PostgreSQL thật.</p>
         </section>
         <section id="i-roadmap"><h2>Lộ trình đề xuất</h2>
           <ol>
-            <li><b>Chạy được tại máy.</b> Docker Compose với Kafka, Redis, PostgreSQL, Elasticsearch; nối các adapter thật vào backend Go; thêm tenant vào event, bộ đếm và alert; trình sinh log giả lập theo dạng log của Blocky.</li>
+            <li><b>Chạy được tại máy.</b> Docker Compose với Kafka, Redis, PostgreSQL có pgvector; nối các adapter thật vào backend Go; thêm tenant vào event, bộ đếm và alert; trình sinh log giả lập theo dạng log của Blocky.</li>
             <li><b>Đo.</b> Prometheus và Grafana; đo thông lượng và độ trễ thật tại máy trước khi nói bất kỳ con số nào.</li>
             <li><b>Bốn rule đầu.</b> Brute-force, dò mật khẩu xuyên tenant, quét đường dẫn, lưu lượng bất thường.</li>
-            <li><b>Xin ý kiến đội hạ tầng.</b> Trình bày chi phí vận hành Kafka và Elasticsearch trên hai production; chốt phương án, kể cả phương án chỉ dùng Loki.</li>
+            <li><b>Xin ý kiến đội hạ tầng.</b> Trình bày chi phí vận hành Kafka trên hai production, và mức tải thêm mà kho event đặt lên PostgreSQL; chốt phương án, kể cả phương án chỉ dùng Loki.</li>
             <li><b>htz-dev và staging.</b> Bật nhánh Kafka của Alloy, chạy song song, chỉnh ngưỡng theo tenant.</li>
             <li><b>Prod và stackit.</b> Hai bản tách biệt; rà soát dữ liệu cá nhân trước khi bật.</li>
             <li><b>Rule lệch tenant.</b> Sau khi blocky ghi thêm trường cần thiết.</li>
@@ -531,7 +542,7 @@
             <li>Lưu lượng log thật mỗi giây và tỉ lệ log liên quan bảo mật.</li>
             <li>Log của blocky có IP client hay không; log của Zitadel và Tyk có đủ chi tiết hay không.</li>
             <li>Chính sách giữ log hiện tại của Loki, để đặt thời hạn giữ của CyberShield cho nhất quán.</li>
-            <li>Đội hạ tầng có chấp nhận vận hành Kafka và Elasticsearch hay không.</li>
+            <li>Đội hạ tầng có chấp nhận vận hành Kafka hay không, và PostgreSQL còn dư sức chứa kho event hay cần một máy chủ riêng.</li>
           </ul>
         </section>
         <section class="review" id="rvOverview" aria-labelledby="rvOvTitle">
@@ -590,7 +601,7 @@ const INFO = {}, SHORT = {};      // nội dung giải thích; mỗi khối gán
 const MODULE_DIRS = {"overview":"00-overview","logs":"01-logs","alloy":"02-alloy","bus":"04-bus","processor":"05-processor","dlq":"06-dlq","store":"07-store","detector":"09-detector","windows":"10-windows","alerts":"11-alerts","console":"12-console","platform":"13-platform"};
 const MODULE_FILES = {"overview":["intro/010-overview.html","intro/020-problem.html","intro/025-compare.html","intro/030-users.html","intro/040-features.html","intro/050-flow.html","intro/060-arch.html","intro/070-stack.html","intro/100-ai.html","intro/110-security.html","intro/130-ops.html","intro/140-deploy.html","intro/150-api.html","intro/160-code.html","intro/170-howto.html","intro/180-roadmap.html"],"logs":["info.js","io.js","scene.js"],"alloy":["controls.html","info.js","io.js","model.js","scene.js","stats.html","ui.js"],"bus":["controls.html","info.js","intro/120-scale.html","io.js","model.js","scene.js","stats.html","ui.js"],"processor":["controls.html","info.js","io.js","model.js","scene.js","stats.html","ui.js"],"dlq":["info.js","io.js","scene.js","stats.html","ui.js"],"store":["info.js","intro/080-data.html","io.js","scene.js"],"detector":["info.js","intro/090-rules.html","io.js","model.js","scene.js","stats.html","ui.js"],"windows":["info.js","io.js","scene.js"],"alerts":["info.js","io.js","scene.js","stats.html","ui.js"],"console":["info.js","io.js","scene.js"],"platform":["controls.html","info.js","io.js","model.js","scene.js","stats.html","ui.js"]};
 const MODULE_PARAMS = {"overview":[],"logs":[],"alloy":["keep"],"bus":["brokers","parts","subkey"],"processor":["cons","cap"],"dlq":[],"store":[],"detector":[],"windows":[],"alerts":[],"console":[],"platform":["auto"]};
-const CONTEXT_MD = "# CONTEXT — Mô phỏng 3D CyberShield cho Blocky (đọc file này trước khi sửa bất cứ thứ gì)\n\nCyberShield ở đây là **dự án nội bộ của Blocky**: phát hiện tấn công theo thời gian thực cho mọi tenant, dùng log sẵn có. Người dùng duy nhất là đội vận hành của Blocky. Đây là **bản gọn, là thiết kế đề xuất, chưa triển khai**.\n\nFile người dùng mở là `docs/simulation-3d.html`. Đó là **file sinh ra**; không sửa trực tiếp.\nNguồn nằm trong `docs/simulation/`, chia thành **module độc lập**: mỗi thành phần của hệ thống là một thư mục riêng.\n\n## 1. Cách làm việc: review trong trình duyệt → prompt → sửa đúng một module\n\n1. Mở `docs/simulation-3d.html`, bấm vào một khối (hoặc chọn ở mục \"Giải thích từng phần\").\n2. Cuối bảng chi tiết có ô **\"Review và prompt sửa module này\"**. Ghi điều cần sửa; ghi chú tự lưu trong trình duyệt (localStorage, khóa `cybershield-sim-review`).\n3. Bấm **\"Sao chép prompt\"** rồi dán vào một phiên Claude đang mở thư mục dự án. Prompt đã ghi sẵn thư mục module được phép sửa.\n4. Nút **\"Review: N\"** trên thanh công cụ sao chép một prompt gồm mọi ghi chú, chia theo module.\n5. Mọi mục trong bảng chi tiết đều thu gọn được (bấm tiêu đề, hoặc nút \"Thu gọn tất cả\"); trạng thái được nhớ và dùng chung cho mọi module.\n6. Mục **\"Context của module này\"** hiện thư mục, danh sách file, tham số và quy tắc của module; phần này được kèm sẵn vào prompt. Có thể tick \"Kèm toàn bộ CONTEXT.md\" để prompt tự đủ. Nội dung file này được nhúng vào file 3D lúc build, nên sửa file này xong phải build lại.\n7. Phần giới thiệu chung có ô review riêng ở cuối bảng \"Giới thiệu dự án\" (module `00-overview`).\n\nMở file HTML trên máy thì trang không tự gọi được Claude; nó chỉ soạn prompt.\n\n**Bản chạy trong Claude (artifact)** của cùng file này có thêm, không cần dán:\n- Ghi chú review tự lưu vào kho dữ liệu của trang: `reviews/\u003ckhóa>` `{key, module, dir, text, status, updatedAt}`.\n- Nút **\"Sửa ngay bằng Claude\"**: Claude soạn lại phần chữ của module (tên ngắn, tiêu đề, nhãn, vai trò, hoạt động, use case, vấn đề, công nghệ); người dùng xem đề xuất rồi bấm \"Áp dụng\". Bản đã áp dụng lưu ở `content/\u003ckhóa>` và đè lên nội dung gốc khi trang mở. \"Khôi phục nội dung gốc\" xóa bản đó.\n- Yêu cầu vượt ngoài phần chữ (khối 3D, mô hình, thanh điều khiển, phần giới thiệu) không sửa tại trang được; ghi chú nằm lại trong `reviews/`.\n\n**Việc của phiên Claude khi người dùng nhắn \"xử lý review\" hoặc \"đồng bộ nội dung về file nguồn\":**\n1. Đọc `reviews/` và `content/` của artifact (db_list / db_get).\n2. Với mỗi `content/\u003ckhóa>`: chép nội dung vào `modules/\u003cNN-khóa>/info.js` (chữ giữa hai dấu \\` đổi thành `\u003ccode>…\u003c/code>`), rồi xóa tài liệu `content/\u003ckhóa>`.\n3. Với mỗi `reviews/\u003ckhóa>`: sửa trong thư mục module tương ứng, rồi xóa tài liệu `reviews/\u003ckhóa>`.\n4. Build, ghi lại file vào máy người dùng, xuất bản lại artifact.\n\nMã của phần này nằm ở `core/js/11-cloud.js`. Dữ liệu từ Claude và từ kho dữ liệu luôn được coi là chữ thường và escape trước khi hiển thị.\n\nVì mỗi module là một thư mục riêng, có thể chạy nhiều phiên cùng lúc, **mỗi phiên một module**, không đụng nhau.\nChỉ một phiên chạy `node docs/simulation/build.mjs` ở cuối (hoặc mỗi phiên tự chạy; lệnh build luôn ghép lại từ đầu nên chạy nhiều lần không sao).\n\n## 2. Quy tắc cho phiên sửa một module\n\n- Chỉ sửa trong `docs/simulation/modules/\u003cNN-khóa>/` được giao.\n- Cần sửa `core/`, `index.html`, `build.mjs` hoặc module khác → **dừng lại**, nói rõ cần gì và vì sao, chờ người dùng đồng ý.\n- Sửa xong chạy `node docs/simulation/build.mjs` (không cần cài gì ngoài Node). Lệnh này kiểm tra cú pháp JS và hợp đồng ở mục 5; lỗi thì sửa cho tới khi qua.\n- Giao diện và nội dung viết bằng tiếng Việt.\n\n## 3. Bản đồ module\n\n| Thư mục | Khóa | Thành phần | File có trong module |\n|---|---|---|---|\n| `00-overview` | overview | Phần giới thiệu chung | intro/ |\n| `01-logs` | logs | Nguồn log của Blocky (blocky, Zitadel, Tyk, Cilium / Calico) | info, io, scene |\n| `02-alloy` | alloy | Alloy: thu log, lọc, rẽ nhánh sang Kafka; Loki sẵn có | info, io, scene, model, ui, controls, stats |\n| `04-bus` | bus | Kafka, các làn partition (khóa: tenant) | info, io, scene, model, ui, controls, stats, intro/120-scale |\n| `05-processor` | processor | Normalizer (worker Go) | info, io, scene, model, ui, controls, stats |\n| `06-dlq` | dlq | Dead-letter topic | info, io, scene, ui, stats |\n| `07-store` | store | Elasticsearch | info, io, scene, intro/080-data |\n| `09-detector` | detector | Detection worker (Go) | info, io, scene, model, ui, stats, intro/090-rules |\n| `10-windows` | windows | Redis | info, io, scene |\n| `11-alerts` | alerts | PostgreSQL (alert, rule) | info, io, scene, ui, stats |\n| `12-console` | console | API (Go Gin) + Grafana + thông báo | info, io, scene |\n| `13-platform` | platform | Vận hành: Kubernetes, Helm, ArgoCD, Prometheus, auto scaling | info, io, scene, model, ui, controls, stats |\n\nSố đầu thư mục quyết định thứ tự ghép, tức là thứ tự các tầng của mô hình. Không đổi tên thư mục.\n\nThư mục module có file `REMOVED.md` (01-sources, 01a-push, 01b-forward, 01c-pull, 02-edge, 03-ingestion, 08-archive) và file giới thiệu bắt đầu bằng `\u003c!-- removed` thuộc các phiên bản trước; build bỏ qua chúng, có thể xóa.\n\n## 4. Mỗi file trong một module làm gì (file nào không cần thì không tạo)\n\n| File | Nội dung |\n|---|---|\n| `info.js` | `SHORT.\u003ckhóa> = '…'` và `INFO.\u003ckhóa> = { title, tag, role, how[], use[], issues[[tên, nguyên nhân, cách xử lý]], stack, live(r) }` — nội dung bảng chi tiết khi bấm vào khối |\n| `io.js` | `INFO.\u003ckhóa>.io = { in: [[tên, mô tả]], out: [[tên, mô tả]], examples: [{ title, in, out }] }` — định nghĩa đầu vào, đầu ra và ví dụ; **module nào cũng phải có**. `in`/`out` của ví dụ là chữ thường hiển thị nguyên văn; dữ liệu ví dụ phải là dữ liệu giả lập (IP trong dải 203.0.113.x / 198.51.100.x) |\n| `scene.js` | Khối 3D: `box(khóa, tên, phụ đề, x, y, z, rộng, cao, sâu, màu)`, `link(a, b)`, `label()`, `pick()` |\n| `model.js` | Tham số `Object.assign(P, {…})`, hằng số, `STAGES.push((f) => …)`, `RESETS.push(() => …)` |\n| `ui.js` | `HUDS.push((r) => …)` cập nhật ô số liệu và màu khối; `STORIES.push((r) => [{ level: 'main' \\| 'note', html }])` |\n| `controls.html` | Thanh trượt/công tắc. Không cần JS: `\u003cinput data-param=\"tên\">`, `\u003cb data-val=\"tên\">`; thêm `data-rebuild` nếu phải dựng lại làn |\n| `stats.html` | Các dòng số liệu của module (`\u003cb id=\"…\">`), `ui.js` của module điền giá trị |\n| `intro/NNN-id.html` | Một `\u003csection id=\"…\">\u003ch2>Tiêu đề\u003c/h2>…\u003c/section>` trong bảng giới thiệu. Số mục tự đánh; thứ tự theo `NNN` của tên file trên toàn bộ module |\n\n## 5. Hợp đồng với lõi (`core/`) — module chỉ được dựa vào những thứ này\n\n1. **11 khóa thành phần** (`ORDER` trong `core/js/1-state.js`): logs, alloy, bus, processor, store, detector, windows, alerts, console, dlq, platform.\n2. **Điểm đăng ký:** `STAGES, RESETS, HUDS, STORIES, THEME_HOOKS, LANE_NODES`, hàm `addScenario(key, nhãn, {tham số khác mặc định})`.\n3. **Tham số lõi:** `P.eps` (dòng log/giây trên mọi tenant), `P.sources` (số tenant đang hoạt động), `P.hot` (% lưu lượng của một tenant ồn ào).\n4. **Dòng chảy `f`** đi qua các tầng theo thứ tự thư mục; sau khung hình nó là `S.r` (tham số `r` của `HUDS`, `STORIES`, `live`):\n   - lõi: `dt, inn, rest` (lưu lượng còn đi tiếp), `drop` (bị bỏ vì Kafka nghẽn; cộng dồn)\n   - alloy: `kept, skip, hotShare` (lõi cũng đọc `P.keep` để vẽ hạt) · bus: `capKafka, kafkaFull, acc, hotPart` (lõi đọc `P.subkey`)\n   - processor: `pc, capProc, lagP` · detector: `proc, lagD, wait`\n   - Trạng thái tích lũy: `S.rawQ[]` (bus), `S.normQ[]` (processor), `S.tot.{proc, drop, dlq, attack}`.\n   - Đổi tên hoặc bỏ một trường mà module khác đang đọc là thay đổi hợp đồng → phải hỏi trước.\n5. **Hàm dùng chung:** `$`, `fmt`, `nf`, `fmtWait`, `cls`, `setBar`, `escHtml`, `box`, `link`, `label`, `pick`, `X` (tọa độ các cột), `THEME`, `cGreen`, `cRed`, `syncInputs`.\n6. **Màu chữ và nền** dùng biến CSS (`var(--text)`, `--ok`, `--warn`, `--bad`, `--primary`, `--border`, `--sunken`) để chạy đúng ở cả giao diện sáng và tối.\n7. **Phím tắt đã dùng:** I, T, H, 1–6, phím cách, Esc.\n\n`build.mjs` tự kiểm tra: cú pháp JS, id trùng, id mà JS dùng phải có trong HTML, mỗi khóa có đủ `INFO`/`SHORT`/`io` và đủ trường, module không gán `INFO`/`SHORT` cho khóa khác, `data-param` phải là tham số đã khai báo, `data-goto` phải là khóa hợp lệ.\n\n## 6. Quy tắc nội dung (bắt buộc)\n\n- Đây là **thiết kế đề xuất** cho hạ tầng của Blocky: Kubernetes (htz-dev, staging, prod trên AWS, stackit), Alloy → Kafka → worker Go → Redis, Elasticsearch, PostgreSQL → Grafana. **Chưa triển khai.** Code hiện tại trong `backend/` chạy in-memory, chỉ dùng thư viện chuẩn của Go, chưa có khái niệm tenant.\n- Không viết như thể hệ thống đang chạy production hay đã đo được. Mọi con số lưu lượng và sức xử lý là **giả định**; lưu lượng log thật của Blocky chưa được đo. Số đo thật duy nhất là benchmark chế độ in-memory (1K/5K/10K EPS trên 2 vCPU) trong `docs/`.\n- Số tenant (khoảng 800) là ước lượng gián tiếp, luôn ghi kèm chú thích đó.\n- **Tenant ở mọi nơi:** event, khóa partition, bộ đếm, alert. **Không lưu `user_email`.** Dữ liệu của STACKIT không rời STACKIT; mỗi môi trường một bản riêng.\n- Chỉ đội vận hành của Blocky dùng; không có giao diện hay phân quyền cho tenant.\n- Không bịa benchmark, sự cố thật. Dữ liệu ví dụ là dữ liệu giả lập (IP 203.0.113.x / 198.51.100.x, tenant \"acme\"…). Không đưa secret, tên miền nội bộ hay dữ liệu thật của tenant vào file.\n- Những điều cần đội khác của Blocky đồng ý (thêm Kafka và Elasticsearch, sửa cấu hình Alloy, blocky ghi thêm trường) phải được viết là đề xuất, không phải việc đã quyết.\n- **Chưa cập nhật `docs/` khác và code** theo thiết kế này cho tới khi người dùng chốt file 3D.\n\n## 7. Đã chốt và còn mở\n\nĐã chốt với người dùng: bản gọn; chỉ đội vận hành Blocky dùng; lấy log bằng cách cho Alloy ghi thêm sang Kafka; kho event là Elasticsearch.\n\nCòn mở: log của blocky có IP client hay không; định dạng message Alloy ghi sang Kafka (OTLP hay thô); thời hạn giữ dữ liệu; Redis dùng chung hay riêng; đội hạ tầng có chấp nhận vận hành Kafka và Elasticsearch hay không.\n\nBản trước (kiến trúc AWS đầy đủ, có Console và AI Copilot) không còn là mục tiêu.\n\n## 8. Cấu trúc thư mục\n\n```\ndocs/simulation-3d.html      file sinh ra — mở file này để xem và review\ndocs/simulation/\n  CONTEXT.md                 file này\n  build.mjs                  ghép + kiểm tra\n  index.html                 khung trang, thứ tự ghép\n  core/                      lõi: cảnh 3D, vòng lặp, bảng điều khiển, review, giao diện sáng/tối\n  modules/NN-khóa/           mỗi thành phần một thư mục (mục 3)\n```\n\nCác thư mục `docs/simulation/src/` và `docs/simulation/notes/` là của cách chia cũ, không còn được dùng; có thể xóa.";
+const CONTEXT_MD = "# CONTEXT — Mô phỏng 3D CyberShield cho Blocky (đọc file này trước khi sửa bất cứ thứ gì)\n\nCyberShield ở đây là **dự án nội bộ của Blocky**: phát hiện tấn công theo thời gian thực cho mọi tenant, dùng log sẵn có. Người dùng duy nhất là đội vận hành của Blocky. Đây là **bản gọn, là thiết kế đề xuất, chưa triển khai**.\n\nFile người dùng mở là `docs/simulation-3d.html`. Đó là **file sinh ra**; không sửa trực tiếp.\nNguồn nằm trong `docs/simulation/`, chia thành **module độc lập**: mỗi thành phần của hệ thống là một thư mục riêng.\n\n## 1. Cách làm việc: review trong trình duyệt → prompt → sửa đúng một module\n\n1. Mở `docs/simulation-3d.html`, bấm vào một khối (hoặc chọn ở mục \"Giải thích từng phần\").\n2. Cuối bảng chi tiết có ô **\"Review và prompt sửa module này\"**. Ghi điều cần sửa; ghi chú tự lưu trong trình duyệt (localStorage, khóa `cybershield-sim-review`).\n3. Bấm **\"Sao chép prompt\"** rồi dán vào một phiên Claude đang mở thư mục dự án. Prompt đã ghi sẵn thư mục module được phép sửa.\n4. Nút **\"Review: N\"** trên thanh công cụ sao chép một prompt gồm mọi ghi chú, chia theo module.\n5. Mọi mục trong bảng chi tiết đều thu gọn được (bấm tiêu đề, hoặc nút \"Thu gọn tất cả\"); trạng thái được nhớ và dùng chung cho mọi module.\n6. Mục **\"Context của module này\"** hiện thư mục, danh sách file, tham số và quy tắc của module; phần này được kèm sẵn vào prompt. Có thể tick \"Kèm toàn bộ CONTEXT.md\" để prompt tự đủ. Nội dung file này được nhúng vào file 3D lúc build, nên sửa file này xong phải build lại.\n7. Phần giới thiệu chung có ô review riêng ở cuối bảng \"Giới thiệu dự án\" (module `00-overview`).\n\nMở file HTML trên máy thì trang không tự gọi được Claude; nó chỉ soạn prompt.\n\n**Bản chạy trong Claude (artifact)** của cùng file này có thêm, không cần dán:\n- Ghi chú review tự lưu vào kho dữ liệu của trang: `reviews/\u003ckhóa>` `{key, module, dir, text, status, updatedAt}`.\n- Nút **\"Sửa ngay bằng Claude\"**: Claude soạn lại phần chữ của module (tên ngắn, tiêu đề, nhãn, vai trò, hoạt động, use case, vấn đề, công nghệ); người dùng xem đề xuất rồi bấm \"Áp dụng\". Bản đã áp dụng lưu ở `content/\u003ckhóa>` và đè lên nội dung gốc khi trang mở. \"Khôi phục nội dung gốc\" xóa bản đó.\n- Yêu cầu vượt ngoài phần chữ (khối 3D, mô hình, thanh điều khiển, phần giới thiệu) không sửa tại trang được; ghi chú nằm lại trong `reviews/`.\n\n**Việc của phiên Claude khi người dùng nhắn \"xử lý review\" hoặc \"đồng bộ nội dung về file nguồn\":**\n1. Đọc `reviews/` và `content/` của artifact (db_list / db_get).\n2. Với mỗi `content/\u003ckhóa>`: chép nội dung vào `modules/\u003cNN-khóa>/info.js` (chữ giữa hai dấu \\` đổi thành `\u003ccode>…\u003c/code>`), rồi xóa tài liệu `content/\u003ckhóa>`.\n3. Với mỗi `reviews/\u003ckhóa>`: sửa trong thư mục module tương ứng, rồi xóa tài liệu `reviews/\u003ckhóa>`.\n4. Build, ghi lại file vào máy người dùng, xuất bản lại artifact.\n\nMã của phần này nằm ở `core/js/11-cloud.js`. Dữ liệu từ Claude và từ kho dữ liệu luôn được coi là chữ thường và escape trước khi hiển thị.\n\nVì mỗi module là một thư mục riêng, có thể chạy nhiều phiên cùng lúc, **mỗi phiên một module**, không đụng nhau.\nChỉ một phiên chạy `node docs/simulation/build.mjs` ở cuối (hoặc mỗi phiên tự chạy; lệnh build luôn ghép lại từ đầu nên chạy nhiều lần không sao).\n\n## 2. Quy tắc cho phiên sửa một module\n\n- Chỉ sửa trong `docs/simulation/modules/\u003cNN-khóa>/` được giao.\n- Cần sửa `core/`, `index.html`, `build.mjs` hoặc module khác → **dừng lại**, nói rõ cần gì và vì sao, chờ người dùng đồng ý.\n- Sửa xong chạy `node docs/simulation/build.mjs` (không cần cài gì ngoài Node). Lệnh này kiểm tra cú pháp JS và hợp đồng ở mục 5; lỗi thì sửa cho tới khi qua.\n- Giao diện và nội dung viết bằng tiếng Việt.\n\n## 3. Bản đồ module\n\n| Thư mục | Khóa | Thành phần | File có trong module |\n|---|---|---|---|\n| `00-overview` | overview | Phần giới thiệu chung | intro/ |\n| `01-logs` | logs | Nguồn log của Blocky (blocky, Zitadel, Tyk, Cilium / Calico) | info, io, scene |\n| `02-alloy` | alloy | Alloy: thu log, lọc, rẽ nhánh sang Kafka; Loki sẵn có | info, io, scene, model, ui, controls, stats |\n| `04-bus` | bus | Kafka, các làn partition (khóa: tenant) | info, io, scene, model, ui, controls, stats, intro/120-scale |\n| `05-processor` | processor | Normalizer (worker Go) | info, io, scene, model, ui, controls, stats |\n| `06-dlq` | dlq | Dead-letter topic | info, io, scene, ui, stats |\n| `07-store` | store | PostgreSQL: kho event (bảng `events`, phân vùng theo ngày) | info, io, scene, intro/080-data |\n| `09-detector` | detector | Detection worker (Go) | info, io, scene, model, ui, stats, intro/090-rules |\n| `10-windows` | windows | Redis | info, io, scene |\n| `11-alerts` | alerts | PostgreSQL: alert, rule, pgvector (tìm alert gần nghĩa) — **cùng database với 07-store** | info, io, scene, ui, stats |\n| `12-console` | console | API (Go Gin) + Grafana + thông báo | info, io, scene |\n| `13-platform` | platform | Vận hành: Kubernetes, Helm, ArgoCD, Prometheus, auto scaling | info, io, scene, model, ui, controls, stats |\n\nSố đầu thư mục quyết định thứ tự ghép, tức là thứ tự các tầng của mô hình. Không đổi tên thư mục.\n\nThư mục module có file `REMOVED.md` (01-sources, 01a-push, 01b-forward, 01c-pull, 02-edge, 03-ingestion, 08-archive) và file giới thiệu bắt đầu bằng `\u003c!-- removed` thuộc các phiên bản trước; build bỏ qua chúng, có thể xóa.\n\n## 4. Mỗi file trong một module làm gì (file nào không cần thì không tạo)\n\n| File | Nội dung |\n|---|---|\n| `info.js` | `SHORT.\u003ckhóa> = '…'` và `INFO.\u003ckhóa> = { title, tag, role, how[], use[], issues[[tên, nguyên nhân, cách xử lý]], stack, live(r) }` — nội dung bảng chi tiết khi bấm vào khối |\n| `io.js` | `INFO.\u003ckhóa>.io = { in: [[tên, mô tả]], out: [[tên, mô tả]], examples: [{ title, in, out }] }` — định nghĩa đầu vào, đầu ra và ví dụ; **module nào cũng phải có**. `in`/`out` của ví dụ là chữ thường hiển thị nguyên văn; dữ liệu ví dụ phải là dữ liệu giả lập (IP trong dải 203.0.113.x / 198.51.100.x) |\n| `scene.js` | Khối 3D: `box(khóa, tên, phụ đề, x, y, z, rộng, cao, sâu, màu)`, `link(a, b)`, `label()`, `pick()` |\n| `model.js` | Tham số `Object.assign(P, {…})`, hằng số, `STAGES.push((f) => …)`, `RESETS.push(() => …)` |\n| `ui.js` | `HUDS.push((r) => …)` cập nhật ô số liệu và màu khối; `STORIES.push((r) => [{ level: 'main' \\| 'note', html }])` |\n| `controls.html` | Thanh trượt/công tắc. Không cần JS: `\u003cinput data-param=\"tên\">`, `\u003cb data-val=\"tên\">`; thêm `data-rebuild` nếu phải dựng lại làn |\n| `stats.html` | Các dòng số liệu của module (`\u003cb id=\"…\">`), `ui.js` của module điền giá trị |\n| `intro/NNN-id.html` | Một `\u003csection id=\"…\">\u003ch2>Tiêu đề\u003c/h2>…\u003c/section>` trong bảng giới thiệu. Số mục tự đánh; thứ tự theo `NNN` của tên file trên toàn bộ module |\n\n## 5. Hợp đồng với lõi (`core/`) — module chỉ được dựa vào những thứ này\n\n1. **11 khóa thành phần** (`ORDER` trong `core/js/1-state.js`): logs, alloy, bus, processor, store, detector, windows, alerts, console, dlq, platform.\n2. **Điểm đăng ký:** `STAGES, RESETS, HUDS, STORIES, THEME_HOOKS, LANE_NODES`, hàm `addScenario(key, nhãn, {tham số khác mặc định})`.\n3. **Tham số lõi:** `P.eps` (dòng log/giây trên mọi tenant), `P.sources` (số tenant đang hoạt động), `P.hot` (% lưu lượng của một tenant ồn ào).\n4. **Dòng chảy `f`** đi qua các tầng theo thứ tự thư mục; sau khung hình nó là `S.r` (tham số `r` của `HUDS`, `STORIES`, `live`):\n   - lõi: `dt, inn, rest` (lưu lượng còn đi tiếp), `drop` (bị bỏ vì Kafka nghẽn; cộng dồn)\n   - alloy: `kept, skip, hotShare` (lõi cũng đọc `P.keep` để vẽ hạt) · bus: `capKafka, kafkaFull, acc, hotPart` (lõi đọc `P.subkey`)\n   - processor: `pc, capProc, lagP` · detector: `proc, lagD, wait`\n   - Trạng thái tích lũy: `S.rawQ[]` (bus), `S.normQ[]` (processor), `S.tot.{proc, drop, dlq, attack}`.\n   - Đổi tên hoặc bỏ một trường mà module khác đang đọc là thay đổi hợp đồng → phải hỏi trước.\n5. **Hàm dùng chung:** `$`, `fmt`, `nf`, `fmtWait`, `cls`, `setBar`, `escHtml`, `box`, `link`, `label`, `pick`, `X` (tọa độ các cột), `THEME`, `cGreen`, `cRed`, `syncInputs`.\n6. **Màu chữ và nền** dùng biến CSS (`var(--text)`, `--ok`, `--warn`, `--bad`, `--primary`, `--border`, `--sunken`) để chạy đúng ở cả giao diện sáng và tối.\n7. **Phím tắt đã dùng:** I, T, H, 1–6, phím cách, Esc.\n\n`build.mjs` tự kiểm tra: cú pháp JS, id trùng, id mà JS dùng phải có trong HTML, mỗi khóa có đủ `INFO`/`SHORT`/`io` và đủ trường, module không gán `INFO`/`SHORT` cho khóa khác, `data-param` phải là tham số đã khai báo, `data-goto` phải là khóa hợp lệ.\n\n## 6. Quy tắc nội dung (bắt buộc)\n\n- Đây là **thiết kế đề xuất** cho hạ tầng của Blocky: Kubernetes (htz-dev, staging, prod trên AWS, stackit), Alloy → Kafka → worker Go → Redis và PostgreSQL (pgvector) → Grafana. **Chưa triển khai.** Code hiện tại trong `backend/` chạy in-memory, chỉ dùng thư viện chuẩn của Go, chưa có khái niệm tenant.\n- Không viết như thể hệ thống đang chạy production hay đã đo được. Mọi con số lưu lượng và sức xử lý là **giả định**; lưu lượng log thật của Blocky chưa được đo. Số đo thật duy nhất là benchmark chế độ in-memory (1K/5K/10K EPS trên 2 vCPU) trong `docs/`.\n- Số tenant (khoảng 800) là ước lượng gián tiếp, luôn ghi kèm chú thích đó.\n- **Tenant ở mọi nơi:** event, khóa partition, bộ đếm, alert. **Không lưu `user_email`.** Dữ liệu của STACKIT không rời STACKIT; mỗi môi trường một bản riêng.\n- Chỉ đội vận hành của Blocky dùng; không có giao diện hay phân quyền cho tenant.\n- Không bịa benchmark, sự cố thật. Dữ liệu ví dụ là dữ liệu giả lập (IP 203.0.113.x / 198.51.100.x, tenant \"acme\"…). Không đưa secret, tên miền nội bộ hay dữ liệu thật của tenant vào file.\n- Những điều cần đội khác của Blocky đồng ý (thêm Kafka, đặt kho event vào PostgreSQL, sửa cấu hình Alloy, blocky ghi thêm trường) phải được viết là đề xuất, không phải việc đã quyết.\n- **Chưa cập nhật `docs/` khác và code** theo thiết kế này cho tới khi người dùng chốt file 3D.\n\n## 7. Đã chốt và còn mở\n\nĐã chốt với người dùng: bản gọn; chỉ đội vận hành Blocky dùng; lấy log bằng cách cho Alloy ghi thêm sang Kafka; kho event là **PostgreSQL** (bảng phân vùng theo ngày + tìm toàn văn), không dùng Elasticsearch; pgvector dùng cho việc tìm alert gần nghĩa, không dùng cho event.\n\nCòn mở: log của blocky có IP client hay không; định dạng message Alloy ghi sang Kafka (OTLP hay thô); thời hạn giữ dữ liệu; Redis dùng chung hay riêng; đội hạ tầng có chấp nhận vận hành Kafka hay không, và PostgreSQL còn dư sức chứa kho event hay cần một máy chủ riêng.\n\nBản trước (kiến trúc AWS đầy đủ, có Console và AI Copilot) không còn là mục tiêu.\n\n## 8. Cấu trúc thư mục\n\n```\ndocs/simulation-3d.html      file sinh ra — mở file này để xem và review\ndocs/simulation/\n  CONTEXT.md                 file này\n  build.mjs                  ghép + kiểm tra\n  index.html                 khung trang, thứ tự ghép\n  core/                      lõi: cảnh 3D, vòng lặp, bảng điều khiển, review, giao diện sáng/tối\n  modules/NN-khóa/           mỗi thành phần một thư mục (mục 3)\n```\n\nCác thư mục `docs/simulation/src/` và `docs/simulation/notes/` là của cách chia cũ, không còn được dùng; có thể xóa.";
 const ORDER = ['logs', 'alloy', 'bus', 'processor', 'store', 'detector', 'windows', 'alerts', 'console', 'dlq', 'platform'];
 
 function addScenario(key, label, values) { SCENARIOS.push({ key, label, values }); }
@@ -757,7 +768,7 @@ STAGES.push(function stageBus(f) {
   for (let i = 0; i < P.parts; i++) S.rawQ[i] += (each + (i === 0 ? valid * hot : 0)) * f.dt;
 });
 // ── modules/05-processor/model.js ──
-// Tầng mô hình: normalizer đọc topic raw, chuẩn hóa, ghi Elasticsearch, đẩy sang topic normalized.
+// Tầng mô hình: normalizer đọc topic raw, chuẩn hóa, ghi PostgreSQL, đẩy sang topic normalized.
 Object.assign(P, { cons: 3, cap: 4000 });
 const partCap = () => P.cap * Math.min(1, P.cons / P.parts);     // sức xử lý trên mỗi partition; worker hữu ích tối đa = số partition
 
@@ -869,8 +880,8 @@ LANE_NODES.push({ key: 'processor', title: 'normalizer', sub: 'Go · worker pool
 // Khối 3D của module.
 const dlqBox = box('dlq', 'Dead-letter topic', 'message lỗi, chờ phát lại', X.proc - 16, -4, 32, 8, 3, 5, 0xef4444);
 // ── modules/07-store/scene.js ──
-// Khối 3D của module.
-box('store', 'Elasticsearch', 'kho event, tìm theo tenant', X.proc, 20, 0, 12, 5, 12, 0x22c55e);
+// Khối 3D của module. Cùng một database với module alerts, chỉ khác bảng; vẽ thành hai khối cho dễ theo dòng chảy.
+box('store', 'PostgreSQL', 'bảng events, phân vùng theo ngày', X.proc, 20, 0, 12, 5, 12, 0x22c55e);
 // ── modules/09-detector/scene.js ──
 // Khối 3D của module: một khối worker trên mỗi làn partition (bus dựng làn và gọi danh sách này).
 LANE_NODES.push({ key: 'detector', title: 'detection-worker', sub: 'Go · đánh giá rule', color: 0x8b5cf6, x: () => X.det + 0.5, dx: 0.5 });
@@ -878,8 +889,8 @@ LANE_NODES.push({ key: 'detector', title: 'detection-worker', sub: 'Go · đánh
 // Khối 3D của module.
 box('windows', 'Redis', 'bộ đếm theo tenant, chống trùng', X.det, -4, 30, 9, 4, 6, 0xa78bfa);
 // ── modules/11-alerts/scene.js ──
-// Khối 3D của module và đường nối từ detection-worker.
-const alertBox = box('alerts', 'PostgreSQL', 'alert, rule', X.alerts, 0, 0, 7, 8, 12, 0xf97316);
+// Khối 3D của module và đường nối từ detection-worker. Cùng một database với module store, khác bảng.
+const alertBox = box('alerts', 'PostgreSQL', 'alert, rule · pgvector', X.alerts, 0, 0, 7, 8, 12, 0xf97316);
 link(new THREE.Vector3(X.det + 2, 0, 0), new THREE.Vector3(X.alerts - 4, 0, 0));
 // ── modules/12-console/scene.js ──
 // Khối 3D của module, đường nối từ PostgreSQL và màu theo giao diện.
@@ -928,7 +939,7 @@ INFO.alloy = {
   how: [
     'Nhánh cũ giữ nguyên: container → Alloy → Loki → Grafana.',
     'Nhánh mới: một bộ lọc chỉ cho qua log của các nguồn và loại sự kiện có rule dùng tới, rồi xuất sang Kafka bằng thành phần <code>otelcol.exporter.kafka</code> của Alloy.',
-    'Lọc ngay tại Alloy để phần lớn log vận hành (debug, health check) không tốn Kafka và Elasticsearch.',
+    'Lọc ngay tại Alloy để phần lớn log vận hành (debug, health check) không tốn Kafka và PostgreSQL.',
     'Gom lô trước khi ghi Kafka; có bộ đệm để chịu được lúc Kafka chậm.',
     'Khi Kafka nghẽn quá lâu và bộ đệm đầy, nhánh bảo mật bỏ bớt log và tăng một bộ đếm; nhánh Loki không bị ảnh hưởng.',
     'Mỗi môi trường có Alloy riêng, ghi vào Kafka của chính môi trường đó. Log của STACKIT không rời STACKIT.',
@@ -941,7 +952,7 @@ INFO.alloy = {
   issues: [
     ['Nhánh mới làm chậm nhánh Loki', 'Hai nhánh dùng chung một hàng đợi hoặc nhánh Kafka chặn khi nghẽn.', 'Tách hàng đợi cho từng nhánh; nhánh Kafka được phép bỏ log khi đầy, không được chặn.'],
     ['Lọc quá tay làm mất dữ liệu cần cho rule', 'Bộ lọc viết theo tên logger hoặc mức log, rule mới cần loại log chưa cho qua.', 'Coi bộ lọc là một phần của rule: thêm rule thì rà lại bộ lọc; có bài thử gửi log mẫu và kiểm tra nó tới Kafka.'],
-    ['Lọc quá lỏng làm đầy Kafka và Elasticsearch', 'Cho qua cả log debug.', 'Theo dõi tỉ lệ log được giữ; đặt cảnh báo khi tỉ lệ này tăng đột ngột.'],
+    ['Lọc quá lỏng làm đầy Kafka và PostgreSQL', 'Cho qua cả log debug.', 'Theo dõi tỉ lệ log được giữ; đặt cảnh báo khi tỉ lệ này tăng đột ngột.'],
     ['Định dạng message trên Kafka', 'Thành phần xuất của Alloy ghi theo định dạng OTLP hoặc dạng thô, tùy cấu hình.', 'Chốt một định dạng và viết bộ giải mã tương ứng trong worker; ghi rõ trong tài liệu để hai bên không lệch.'],
     ['Mất log khi pod Alloy khởi động lại', 'Bộ đệm nằm trong bộ nhớ.', 'Chấp nhận với nhánh bảo mật, hoặc bật bộ đệm trên đĩa; ghi nhận số log bị bỏ bằng metric.'],
   ],
@@ -969,7 +980,7 @@ INFO.bus = {
   ],
   issues: [
     ['Tenant ồn ào làm nghẽn một partition', 'Một tenant bị tấn công hoặc lỗi lặp sinh log gấp nhiều lần bình thường; tất cả vào một partition.', 'Các tenant khác không bị ảnh hưởng, đó là điều mong muốn. Với tenant đó: đổi khóa thành tenant + IP để trải ra nhiều partition (đổi lại mất thứ tự trong tenant), hoặc giới hạn tốc độ theo tenant ở worker.'],
-    ['Lag tăng dần', 'Worker xử lý chậm hơn tốc độ log vào.', 'Thêm bản worker (tối đa bằng số partition), ghi Elasticsearch theo lô lớn hơn, tìm bước chậm nhất.'],
+    ['Lag tăng dần', 'Worker xử lý chậm hơn tốc độ log vào.', 'Thêm bản worker (tối đa bằng số partition), ghi PostgreSQL theo lô lớn hơn, tìm bước chậm nhất.'],
     ['Thêm worker không giúp gì', 'Số worker đã bằng số partition.', 'Tăng số partition. Lưu ý: tăng partition làm tenant đổi sang partition khác, nên làm lúc lag bằng 0.'],
     ['Đĩa broker đầy', 'Lưu lượng cao hơn dự tính so với thời hạn giữ.', 'Đặt giới hạn giữ theo cả thời gian lẫn dung lượng; cảnh báo khi đĩa vượt 70%.'],
     ['Thêm một hệ thống phải vận hành', 'Blocky chưa có Kafka; phải chạy trên cả prod AWS lẫn STACKIT.', 'Dùng operator trên Kubernetes (ví dụ Strimzi), 3 broker mỗi môi trường, triển khai bằng Helm + ArgoCD như các dịch vụ khác. Đây là chi phí thật cần đội hạ tầng đồng ý.'],
@@ -982,28 +993,28 @@ INFO.bus = {
 SHORT.processor = 'Normalizer';
 INFO.processor = {
   title: 'Normalizer — worker chuẩn hóa (Go)', tag: 'Mới · consumer group của topic raw',
-  role: 'Đọc log thô từ Kafka, đổi mỗi dòng thành một event theo schema chung có <code>tenant</code>, bỏ dữ liệu cá nhân không cần, ghi vào Elasticsearch rồi chuyển tiếp cho detection-worker. Đây là nơi dùng goroutine, worker pool và xử lý theo lô.',
+  role: 'Đọc log thô từ Kafka, đổi mỗi dòng thành một event theo schema chung có <code>tenant</code>, bỏ dữ liệu cá nhân không cần, ghi vào PostgreSQL rồi chuyển tiếp cho detection-worker. Đây là nơi dùng goroutine, worker pool và xử lý theo lô.',
   how: [
     'Một goroutine đọc Kafka theo lô và đưa vào channel có giới hạn; một nhóm worker cố định lấy việc từ channel. Channel đầy thì việc đọc tự chậm lại (backpressure).',
     'Mỗi nguồn (blocky, Zitadel, Tyk, luồng mạng) có một bộ ánh xạ riêng sang schema chung.',
     'Xác định tenant: lấy trường <code>tenant</code> của blocky, hoặc tra org id / domain sang tên tenant với các nguồn khác.',
     'Bỏ <code>user_email</code>, chỉ giữ <code>user_id</code>. Sinh <code>event_id</code> ổn định từ nội dung để xử lý lại không tạo bản trùng.',
-    'Ghi Elasticsearch bằng Bulk API theo lô; ghi topic normalized với khóa là tenant.',
+    'Ghi PostgreSQL theo lô (<code>COPY</code> hoặc <code>INSERT</code> nhiều dòng, một giao dịch mỗi lô); ghi topic normalized với khóa là tenant.',
     'Chỉ commit offset khi cả hai lần ghi thành công. Lỗi tạm thời thì thử lại có giới hạn; lỗi vĩnh viễn thì đưa vào dead-letter topic.',
   ],
   use: [
     'Đưa log từ bốn nguồn có định dạng khác nhau về một dạng để viết rule một lần.',
-    'Xử lý bù hàng triệu dòng log sau khi Elasticsearch bảo trì xong.',
+    'Xử lý bù hàng triệu dòng log sau khi PostgreSQL bảo trì xong.',
     'Thêm một nguồn log mới bằng cách viết thêm một bộ ánh xạ.',
   ],
   issues: [
     ['Không xác định được tenant', 'Log của nguồn ngoài blocky không có tên tenant, hoặc bảng tra chưa có tenant mới tạo.', 'Làm mới bảng tra định kỳ từ sổ đăng ký tenant; event không có tenant vào dead-letter topic, không gán bừa.'],
-    ['Elasticsearch chậm kéo cả pipeline chậm', 'Ghi từng event một, hoặc cụm đang quá tải.', 'Ghi theo lô vài trăm tới vài nghìn event; khi Elasticsearch lỗi thì dừng đọc và chờ, không đẩy vào dead-letter.'],
-    ['Xử lý trùng sau khi worker khởi động lại', 'Đã ghi xong nhưng chưa kịp commit offset.', 'An toàn nhờ <code>event_id</code> ổn định: Elasticsearch ghi đè đúng document đó, bộ đếm chống trùng trên Redis bỏ qua lần hai.'],
+    ['PostgreSQL chậm kéo cả pipeline chậm', 'Ghi từng event một, hoặc máy chủ đang quá tải.', 'Ghi theo lô vài trăm tới vài nghìn event; khi PostgreSQL lỗi thì dừng đọc và chờ, không đẩy vào dead-letter.'],
+    ['Xử lý trùng sau khi worker khởi động lại', 'Đã ghi xong nhưng chưa kịp commit offset.', 'An toàn nhờ <code>event_id</code> ổn định: <code>ON CONFLICT DO NOTHING</code> bỏ qua dòng đã có, bộ đếm chống trùng trên Redis bỏ qua lần hai.'],
     ['Một message hỏng làm kẹt cả partition', 'Worker thử lại mãi một message không bao giờ xử lý được.', 'Giới hạn số lần thử, sau đó chuyển sang dead-letter topic và đi tiếp.'],
     ['Rebalance liên tục', 'Một lô xử lý quá lâu nên Kafka coi worker đã chết.', 'Giảm kích thước lô hoặc tăng thời gian cho phép giữa hai lần poll; dùng static membership.'],
   ],
-  stack: 'Go: goroutine + worker pool + channel có giới hạn; client Kafka (franz-go hoặc kafka-go); client Elasticsearch chính thức, Bulk API',
+  stack: 'Go: goroutine + worker pool + channel có giới hạn; client Kafka (franz-go hoặc kafka-go); client PostgreSQL pgx (ghi theo lô)',
   live: (r) => `${Math.min(P.cons, P.parts)} worker hữu ích × ${nf.format(P.cap)} = trần ${fmt(r.capProc)}/giây. Đang nhận ${fmt(r.acc)}/giây, tồn ${fmt(r.lagP)} message.`,
 };
 // ── modules/06-dlq/info.js ──
@@ -1013,7 +1024,7 @@ INFO.dlq = {
   title: 'Dead-letter topic', tag: 'Lưới an toàn của pipeline',
   role: 'Topic <code>security-events-dlq</code> chứa những message không xử lý được: không giải mã nổi, không xác định được tenant, hoặc đã thử lại hết số lần cho phép. Nhờ vậy worker đi tiếp thay vì kẹt mãi ở một message.',
   how: [
-    'Lỗi tạm thời (Elasticsearch, Redis, PostgreSQL chậm) được thử lại với khoảng chờ tăng dần.',
+    'Lỗi tạm thời (PostgreSQL hoặc Redis chậm) được thử lại với khoảng chờ tăng dần.',
     'Lỗi vĩnh viễn (JSON hỏng, thiếu trường bắt buộc, không có tenant) vào thẳng dead-letter topic.',
     'Mỗi message kèm header: lý do lỗi, số lần đã thử, topic / partition / offset gốc.',
     'Một công cụ dòng lệnh nhỏ đọc dead-letter topic, thống kê theo lý do, và phát lại về topic gốc sau khi lỗi được sửa.',
@@ -1034,30 +1045,35 @@ INFO.dlq = {
 };
 // ── modules/07-store/info.js ──
 // Nội dung giải thích khi bấm vào module "store": tên ngắn (SHORT) và bảng chi tiết (INFO).
-SHORT.store = 'Elasticsearch';
+SHORT.store = 'Postgres (event)';
 INFO.store = {
-  title: 'Elasticsearch — kho event để tìm kiếm', tag: 'Mới · chạy trên Kubernetes của Blocky',
-  role: 'Lưu mọi event đã chuẩn hóa để đội vận hành tìm lại khi điều tra một alert. Khác với Loki, <code>tenant</code>, <code>user_id</code>, <code>src_ip</code> ở đây là trường được đánh chỉ mục, nên lọc theo tenant không phải quét thân JSON.',
+  title: 'PostgreSQL — kho event để tìm kiếm', tag: 'Dùng lại hạ tầng sẵn có · không thêm hệ thống mới',
+  role: 'Lưu mọi event đã chuẩn hóa để đội vận hành tìm lại khi điều tra một alert. Đây là cùng một database với module <b>PostgreSQL (alert, rule)</b>, chỉ khác bảng: bảng <code>events</code> được phân vùng theo ngày. Khác với Loki, <code>tenant</code>, <code>user_id</code>, <code>src_ip</code> ở đây là cột có chỉ mục, nên lọc theo tenant không phải quét thân JSON.',
   how: [
-    'Mỗi ngày một index (ví dụ <code>cybershield-events-2026.12.05</code>), có mapping cố định cho các trường chung.',
-    'Normalizer ghi theo lô bằng Bulk API; id document là <code>event_id</code> nên ghi lại không tạo bản trùng.',
-    'Chính sách vòng đời tự xóa index cũ sau thời hạn giữ (đề xuất 30 ngày, cần đội Blocky chốt).',
-    'API của CyberShield và Grafana truy vấn trực tiếp; mọi truy vấn điều tra đều lọc theo tenant và khoảng thời gian.',
-    'Mỗi môi trường một cụm riêng; dữ liệu của STACKIT nằm trong STACKIT.',
+    'Bảng <code>events</code> phân vùng theo ngày (<code>PARTITION BY RANGE (occurred_at)</code>); xóa dữ liệu cũ là bỏ nguyên một phân vùng, gần như tức thì.',
+    'Khóa chính <code>(event_id, occurred_at)</code>; normalizer ghi bằng <code>INSERT … ON CONFLICT DO NOTHING</code> nên ghi lại không tạo bản trùng.',
+    'Chỉ mục chính: <code>(tenant, occurred_at DESC)</code> cho mọi truy vấn điều tra; thêm chỉ mục cho <code>src_ip</code> và <code>user_id</code>; BRIN trên <code>occurred_at</code> để quét khoảng thời gian rẻ.',
+    'Tìm chữ trong <code>message</code>: chỉ mục toàn văn (<code>tsvector</code> + GIN, hoặc BM25 qua <code>pg_textsearch</code> mà Postgres của Blocky đã bật).',
+    'Trường lẻ của từng nguồn nằm trong cột <code>attributes</code> kiểu <code>jsonb</code>, có chỉ mục GIN khi cần.',
+    'Ghi theo lô bằng <code>COPY</code> hoặc <code>INSERT</code> nhiều dòng, trong một giao dịch cho mỗi lô Kafka.',
+    'Mỗi môi trường một database riêng; dữ liệu của STACKIT nằm trong STACKIT.',
   ],
   use: [
     'Mở một alert brute-force và xem toàn bộ event của IP đó trong 15 phút quanh thời điểm phát hiện.',
     'Tìm mọi hành động của một user_id trên một tenant trong ngày.',
     'Đếm số lần bị từ chối quyền theo tenant để vẽ biểu đồ trên Grafana.',
+    'Nối event với alert trong cùng một câu SQL, việc mà kho tìm kiếm riêng không làm được.',
   ],
   issues: [
-    ['Trùng vai trò với Loki', 'Log đã nằm ở Loki; thêm Elasticsearch là lưu hai lần phần log bảo mật.', 'Chỉ lưu event đã lọc và chuẩn hóa (một phần nhỏ của log), thời hạn giữ ngắn. Nếu đội hạ tầng không chấp nhận thêm một cụm, phương án thay thế là chỉ lưu alert và trỏ ngược về Loki.'],
-    ['Mapping bùng nổ', 'Mỗi nguồn thêm trường tùy ý, số trường tăng không kiểm soát.', 'Mapping chặt cho trường chung; phần còn lại vào một trường <code>attributes</code> kiểu flattened.'],
-    ['Ghi chậm lúc cao điểm', 'Lô quá nhỏ, hoặc refresh quá dày.', 'Tăng kích thước lô, giãn refresh interval cho index đang ghi.'],
-    ['Lưu dữ liệu cá nhân quá lâu', 'Event có user_id và IP.', 'Thời hạn giữ rõ ràng và tự động; không lưu email; ghi lại quyết định này cho việc rà soát GDPR.'],
-    ['Đĩa đầy', 'Không có chính sách vòng đời hoặc lưu lượng tăng.', 'Bật chính sách vòng đời từ ngày đầu; cảnh báo khi đĩa vượt 75%.'],
+    ['Trùng vai trò với Loki', 'Log đã nằm ở Loki; lưu lại phần log bảo mật là lưu hai lần.', 'Chỉ lưu event đã lọc và chuẩn hóa (một phần nhỏ của log), thời hạn giữ ngắn. Đổi lại được lọc theo cột và nối với alert, hai việc Loki không làm tốt.'],
+    ['Bảng phình to, truy vấn chậm dần', 'Không phân vùng, hoặc chỉ mục không khớp với điều kiện lọc.', 'Phân vùng theo ngày ngay từ đầu; chỉ mục kết hợp đúng thứ tự cột; kiểm tra bằng <code>EXPLAIN ANALYZE</code> rằng truy vấn chỉ chạm vài phân vùng.'],
+    ['Tổng hợp trên khoảng thời gian dài chậm', 'Dashboard đếm theo giờ trên 30 ngày phải quét nhiều phân vùng.', 'Bảng tổng hợp sẵn theo giờ, cập nhật bằng một job nhỏ; dashboard đọc bảng đó thay vì bảng gốc.'],
+    ['Quá nhiều chỉ mục làm chậm việc ghi', 'Mỗi chỉ mục là thêm việc cho mỗi dòng chèn.', 'Chỉ giữ chỉ mục có truy vấn thật dùng tới; bỏ chỉ mục không xuất hiện trong <code>pg_stat_user_indexes</code>.'],
+    ['Lưu dữ liệu cá nhân quá lâu', 'Event có user_id và IP.', 'Thời hạn giữ rõ ràng và tự động bằng việc bỏ phân vùng; không lưu email; ghi lại quyết định này cho việc rà soát GDPR.'],
+    ['Quên tạo phân vùng cho ngày mới', 'Chèn vào khoảng chưa có phân vùng sẽ lỗi.', 'Tạo trước vài ngày bằng pg_partman hoặc một job theo lịch; cảnh báo khi số phân vùng còn lại ít.'],
+    ['Lưu lượng vượt sức một máy chủ', 'Mỗi ngày hàng chục triệu event cần giữ lâu.', 'Khi đo được con số đó mới xét tới kho tìm kiếm riêng (Elasticsearch hoặc OpenSearch). Hiện chưa đo, nên chưa đáng thêm một hệ thống.'],
   ],
-  stack: 'Elasticsearch trên Kubernetes (đề xuất: operator ECK); index theo ngày + chính sách vòng đời; client Go chính thức',
+  stack: 'PostgreSQL trên hạ tầng sẵn có; bảng phân vùng theo ngày; tsvector + GIN hoặc pg_textsearch (BM25); client Go: pgx',
   live: () => `Đã ghi ${fmt(S.tot.proc)} event kể từ lúc bắt đầu mô phỏng.`,
 };
 // ── modules/09-detector/info.js ──
@@ -1120,29 +1136,35 @@ INFO.windows = {
 };
 // ── modules/11-alerts/info.js ──
 // Nội dung giải thích khi bấm vào module "alerts": tên ngắn (SHORT) và bảng chi tiết (INFO).
-SHORT.alerts = 'PostgreSQL';
+SHORT.alerts = 'Postgres (alert)';
 INFO.alerts = {
-  title: 'PostgreSQL — alert và rule', tag: 'Database riêng của CyberShield',
-  role: 'Lưu những thứ cần bền và cần quan hệ: rule, alert, ghi chú xử lý, bảng tra tenant. Alert được gộp theo fingerprint bằng ràng buộc duy nhất, nên hai worker cùng phát hiện một việc vẫn chỉ ra một alert.',
+  title: 'PostgreSQL — alert, rule và tìm alert tương tự', tag: 'Cùng database với kho event · database riêng của CyberShield',
+  role: 'Lưu những thứ cần bền và cần quan hệ: rule, alert, ghi chú xử lý, bảng tra tenant. Alert được gộp theo fingerprint bằng ràng buộc duy nhất, nên hai worker cùng phát hiện một việc vẫn chỉ ra một alert. Vì event cũng nằm trong database này, alert nối thẳng với bằng chứng của nó bằng một câu SQL. Mỗi alert còn có một vector mô tả để tìm các alert cũ <b>gần nghĩa</b>, dùng pgvector.',
   how: [
     'Bảng <code>rules</code>: định nghĩa rule, trạng thái bật / tắt, ngưỡng riêng theo tenant.',
-    'Bảng <code>alerts</code>: có cột <code>tenant</code> (để trống với alert xuyên tenant), mức nghiêm trọng, trạng thái, lần đầu và lần cuối thấy, số lần xuất hiện, giá trị đã khớp, danh sách <code>event_id</code> làm bằng chứng.',
+    'Bảng <code>alerts</code>: fingerprint, rule, <code>tenant</code> (để trống với alert xuyên tenant), mức nghiêm trọng, trạng thái, lần đầu và lần cuối thấy, số lần xuất hiện, giá trị đã khớp, danh sách <code>event_id</code> làm bằng chứng.',
     'Ghi alert bằng một câu <code>INSERT … ON CONFLICT (fingerprint) WHERE trạng thái đang mở DO UPDATE</code>.',
     'Chỉ mục theo (trạng thái, mức nghiêm trọng, thời gian) và theo tenant cho các truy vấn của dashboard.',
+    'Cột <code>embedding vector(…)</code> giữ vector của tiêu đề và phần mô tả alert; chỉ mục HNSW của pgvector để tìm alert gần nhất.',
+    'Vector được sinh khi tạo alert, bằng một lời gọi embedding qua LiteLLM của Blocky. Chỉ alert mới cần, không phải mọi event, nên chi phí nhỏ.',
     'CyberShield dùng một database riêng, không đặt vào database <code>blockbrain</code> nơi mỗi tenant một schema.',
   ],
   use: [
     'Liệt kê alert đang mở, mức cao trước.',
     'Xem mọi alert của một tenant trong tuần.',
     'Đánh dấu một alert là báo động giả kèm ghi chú.',
+    'Mở một alert và xem ngay các alert cũ gần nghĩa cùng cách xử lý lần trước.',
   ],
   issues: [
-    ['Truy vấn danh sách chậm dần', 'Bảng alert lớn lên, truy vấn lọc theo trạng thái và sắp theo thời gian không có chỉ mục phù hợp.', 'Chỉ mục kết hợp đúng với điều kiện lọc và thứ tự sắp; phân trang theo con trỏ thay vì OFFSET; xem kế hoạch thực thi bằng EXPLAIN ANALYZE.'],
+    ['Truy vấn danh sách chậm dần', 'Bảng alert lớn lên, truy vấn lọc theo trạng thái và sắp theo thời gian không có chỉ mục phù hợp.', 'Chỉ mục kết hợp đúng với điều kiện lọc và thứ tự sắp; phân trang theo con trỏ thay vì OFFSET; xem kế hoạch thực thi bằng <code>EXPLAIN ANALYZE</code>.'],
     ['Hai worker tạo hai alert cho cùng một việc', 'Kiểm tra rồi mới chèn, không có ràng buộc.', 'Ràng buộc duy nhất một phần trên fingerprint của alert đang mở, và dùng upsert.'],
     ['Đặt chung database với blocky', 'Tiện, nhưng một lỗi ở CyberShield có thể chạm vào dữ liệu tenant.', 'Database và tài khoản riêng, chỉ có quyền trên database đó.'],
-    ['Cạn kết nối', 'Mỗi worker mở nhiều kết nối.', 'Giới hạn pool trong từng worker; tổng không vượt giới hạn của máy chủ.'],
+    ['Cạn kết nối', 'Mỗi worker mở nhiều kết nối, cộng thêm việc ghi event vào cùng database.', 'Giới hạn pool trong từng worker; tổng không vượt giới hạn của máy chủ; cân nhắc PgBouncer.'],
+    ['Alert tương tự trả về rác', 'Vector sinh từ câu mô tả quá chung nên alert nào cũng giống nhau.', 'Nhúng cả tên rule, loại đối tượng và phần giá trị đã khớp; đặt ngưỡng khoảng cách và chỉ hiện khi đủ gần.'],
+    ['Lời gọi embedding làm chậm việc tạo alert', 'Chờ model trả lời rồi mới ghi alert.', 'Ghi alert trước, sinh vector ở một job nền; alert vẫn hiện ngay, phần "tương tự" đến sau vài giây.'],
+    ['Việc ghi event ảnh hưởng truy vấn alert', 'Hai loại tải trên cùng một máy chủ.', 'Theo dõi độ trễ truy vấn; nếu đụng nhau thì tách event sang một máy chủ PostgreSQL riêng, không cần đổi mã.'],
   ],
-  stack: 'PostgreSQL (database riêng trên hạ tầng sẵn có); client Go: pgx; migration bằng công cụ như golang-migrate',
+  stack: 'PostgreSQL (database riêng trên hạ tầng sẵn có) + pgvector; client Go: pgx; migration bằng công cụ như golang-migrate; embedding lấy qua LiteLLM',
   live: () => `${fmt(S.tot.attack)} event tấn công đã xử lý → ${alertsOpen()} alert đang mở.`,
 };
 // ── modules/12-console/info.js ──
@@ -1152,9 +1174,9 @@ INFO.console = {
   title: 'API và Grafana — nơi đội vận hành làm việc', tag: 'Chỉ đội vận hành của Blocky dùng',
   role: 'Không có giao diện riêng. Đội vận hành xem alert trên Grafana mà họ đã dùng hằng ngày, nhận thông báo ở kênh chat, và thao tác qua một API nhỏ viết bằng Go (Gin). Tenant không truy cập hệ thống này, nên không cần phân quyền theo tenant.',
   how: [
-    'API (Go + Gin): liệt kê và xem alert, đổi trạng thái, ghi chú, quản lý rule, tìm event trong Elasticsearch.',
+    'API (Go + Gin): liệt kê và xem alert, đổi trạng thái, ghi chú, quản lý rule, tìm event trong PostgreSQL.',
     'Đăng nhập bằng Zitadel của Blocky (OIDC); chỉ nhóm vận hành / bảo mật được vào. API không mở ra Internet.',
-    'Grafana: một dashboard alert (nguồn PostgreSQL), một dashboard điều tra (nguồn Elasticsearch), một dashboard sức khỏe pipeline (nguồn Prometheus).',
+    'Grafana: một dashboard alert (nguồn PostgreSQL), một dashboard điều tra (cùng nguồn PostgreSQL, truy vấn bảng events), một dashboard sức khỏe pipeline (nguồn Prometheus).',
     'Thông báo: alert mới mức cao được đẩy qua webhook tới kênh của đội vận hành, kèm đường dẫn tới dashboard điều tra đã lọc sẵn theo tenant và thời gian.',
     'Mỗi alert hiển thị rule đã khớp, giá trị vượt ngưỡng và các event bằng chứng.',
   ],
@@ -1169,7 +1191,7 @@ INFO.console = {
     ['API bị gọi từ ngoài cụm', 'Lộ qua gateway.', 'Không khai báo route trên Tyk; chỉ truy cập nội bộ hoặc qua VPN.'],
     ['Không có incident, phân công nhiều bước', 'Bản gọn chỉ có trạng thái và ghi chú trên alert.', 'Đủ cho một đội nhỏ. Nếu cần quy trình đầy đủ thì tích hợp với công cụ ticket đang dùng thay vì tự xây.'],
   ],
-  stack: 'Go + Gin; OIDC qua Zitadel; Grafana sẵn có (nguồn PostgreSQL, Elasticsearch, Prometheus); webhook thông báo',
+  stack: 'Go + Gin; OIDC qua Zitadel; Grafana sẵn có (nguồn PostgreSQL và Prometheus); webhook thông báo',
   live: () => `${alertsOpen()} alert đang mở sẽ hiện trên dashboard của đội vận hành.`,
 };
 // ── modules/13-platform/info.js ──
@@ -1179,7 +1201,7 @@ INFO.platform = {
   title: 'Vận hành trên hạ tầng của Blocky', tag: 'Kubernetes · Helm · ArgoCD · Prometheus',
   role: 'CyberShield không có hạ tầng riêng. Nó chạy trong các cụm Kubernetes của Blocky, triển khai và giám sát bằng đúng công cụ Blocky đang dùng. Mỗi môi trường một bản độc lập; dữ liệu không đi từ môi trường này sang môi trường khác.',
   how: [
-    'Đóng gói: mỗi worker một image Docker; chạy thử tại máy bằng Docker Compose (Kafka, Redis, PostgreSQL, Elasticsearch, Prometheus, Grafana).',
+    'Đóng gói: mỗi worker một image Docker; chạy thử tại máy bằng Docker Compose (Kafka, Redis, PostgreSQL có pgvector, Prometheus, Grafana).',
     'Triển khai: Helm chart trong repo workloads, ArgoCD đồng bộ, như mọi dịch vụ khác của Blocky.',
     'Bốn môi trường: htz-dev, staging, prod (AWS) và stackit (prod chủ quyền EU). Prod và stackit là hai bản tách biệt hoàn toàn.',
     'Giám sát: mỗi worker mở <code>/metrics</code>; Prometheus thu; Grafana vẽ thông lượng, độ trễ xử lý, lag, số message vào dead-letter, số alert.',
@@ -1193,8 +1215,8 @@ INFO.platform = {
   ],
   issues: [
     ['Hai production, hai nhà cung cấp', 'Prod trên AWS dùng Cilium, STACKIT dùng Calico; khác nhau về network policy và dịch vụ quản lý sẵn có.', 'Helm chart không phụ thuộc nhà cung cấp; network policy viết theo chuẩn Kubernetes; kiểm thử trên cả hai trước khi phát hành.'],
-    ['Dữ liệu EU rời khỏi STACKIT', 'Dùng chung một Kafka hoặc Elasticsearch cho cả hai production cho tiện.', 'Không dùng chung. Mỗi môi trường có đủ Kafka, Redis, PostgreSQL, Elasticsearch của riêng nó.'],
-    ['Thêm ba hệ thống có trạng thái', 'Kafka và Elasticsearch là mới với Blocky; cộng thêm database riêng.', 'Đây là chi phí vận hành lớn nhất của dự án. Cần đội hạ tầng đồng ý trước; dùng operator để giảm việc tay.'],
+    ['Dữ liệu EU rời khỏi STACKIT', 'Dùng chung một Kafka hoặc một database cho cả hai production cho tiện.', 'Không dùng chung. Mỗi môi trường có đủ Kafka, Redis và PostgreSQL của riêng nó.'],
+    ['Thêm một hệ thống có trạng thái', 'Kafka là thứ duy nhất mới với Blocky; Redis và PostgreSQL thì hạ tầng đã quen.', 'Vẫn là chi phí vận hành lớn nhất của dự án và cần đội hạ tầng đồng ý trước, nhưng nhỏ hơn hẳn so với việc thêm cả một kho tìm kiếm riêng. Dùng operator để giảm việc tay.'],
     ['Auto scaling dao động', 'Thêm bớt worker liên tục gây rebalance.', 'Khoảng chờ giữa hai lần co giãn; giảm chậm hơn tăng.'],
     ['Pipeline chết mà không ai biết', 'CyberShield im lặng trông giống như không có tấn công.', 'Cảnh báo khi thông lượng về 0 trong giờ làm việc, khi lag vượt ngưỡng, khi Alloy bỏ log.'],
   ],
@@ -1290,7 +1312,7 @@ INFO.processor.io = {
     ['Bảng tra tenant', 'domain_prefix ↔ org id của Zitadel ↔ tên tenant.'],
   ],
   out: [
-    ['Document trong Elasticsearch', 'Event theo schema chung; id là <code>event_id</code>.'],
+    ['Dòng trong bảng <code>events</code> của PostgreSQL', 'Event theo schema chung; khóa <code>(event_id, occurred_at)</code>, ghi theo lô.'],
     ['Message vào <code>security-events-normalized</code>', 'Cùng event, khóa là tenant.'],
     ['Message vào <code>security-events-dlq</code>', 'Log không xử lý được, kèm lý do.'],
     ['Offset commit', 'Sau khi các lần ghi trên thành công.'],
@@ -1351,25 +1373,38 @@ value = nguyên văn payload gốc
 // in / out: [[tên, mô tả]] (mô tả được phép dùng <code>…</code>). examples: [{ title, in, out }] — in/out là chữ thường, hiển thị nguyên văn.
 INFO.store.io = {
   in: [
-    ['Lô event đã chuẩn hóa', 'Từ normalizer qua Bulk API.'],
+    ['Lô event đã chuẩn hóa', 'Từ normalizer, mỗi lô một giao dịch.'],
     ['Truy vấn', 'Từ API của CyberShield và từ Grafana: lọc theo tenant, thời gian, user_id, IP, loại event.'],
+    ['Lịch tạo và bỏ phân vùng', 'Tạo trước phân vùng của ngày mới; bỏ phân vùng quá thời hạn giữ.'],
   ],
   out: [
-    ['Kết quả tìm kiếm có phân trang', 'Event khớp, sắp theo thời gian.'],
+    ['Kết quả tìm kiếm có phân trang', 'Event khớp, sắp theo thời gian, phân trang theo con trỏ.'],
     ['Kết quả tổng hợp', 'Đếm theo thời gian, theo tenant, top IP — cho dashboard.'],
+    ['Bằng chứng kèm alert', 'Các event có <code>event_id</code> nằm trong danh sách bằng chứng của một alert.'],
   ],
   examples: [
     { title: 'Tìm các lần bị từ chối quyền của một tenant trong 15 phút',
-      in: `GET cybershield-events-2026.12.05/_search
-{ "query": { "bool": { "filter": [
-    { "term":  { "tenant": "acme" } },
-    { "term":  { "event_type": "authorization_failure" } },
-    { "range": { "occurred_at": { "gte": "2026-12-05T08:00:00Z", "lte": "2026-12-05T08:15:00Z" } } } ] } },
-  "sort": [ { "occurred_at": "desc" } ], "size": 2 }`,
-      out: `{ "hits": { "total": { "value": 37 }, "hits": [
-  { "_id": "blocky-b7f3c0de", "_source": { "tenant": "acme", "user_id": "u-4821", "action": "kb.export", "occurred_at": "2026-12-05T08:15:02.114Z" } },
-  { "_id": "blocky-a91e44b2", "_source": { "tenant": "acme", "user_id": "u-4821", "action": "kb.export", "occurred_at": "2026-12-05T08:14:58.870Z" } }
-] } }` },
+      in: `SELECT event_id, occurred_at, user_id, action
+FROM events
+WHERE tenant = 'acme'
+  AND event_type = 'authorization_failure'
+  AND occurred_at >= '2026-12-05T08:00:00Z'
+  AND occurred_at <  '2026-12-05T08:15:00Z'
+ORDER BY occurred_at DESC
+LIMIT 2;`,
+      out: `  event_id       |        occurred_at         | user_id |   action
+-----------------+----------------------------+---------+-----------
+ blocky-b7f3c0de | 2026-12-05 08:15:02.114+00 | u-4821  | kb.export
+ blocky-a91e44b2 | 2026-12-05 08:14:58.870+00 | u-4821  | kb.export
+
+EXPLAIN: chỉ quét phân vùng events_2026_12_05,
+dùng chỉ mục (tenant, occurred_at DESC)` },
+    { title: 'Bỏ dữ liệu quá hạn giữ (tên phân vùng là ví dụ)',
+      in: `Job hằng ngày, thời hạn giữ đề xuất 30 ngày`,
+      out: `ALTER TABLE events DETACH PARTITION events_2026_11_05;
+DROP TABLE events_2026_11_05;
+
+→ xóa cả ngày trong vài giây, không cần quét hay VACUUM bảng chính` },
   ],
 };
 // ── modules/09-detector/io.js ──
@@ -1446,10 +1481,12 @@ INFO.alerts.io = {
     ['Upsert alert từ detection-worker', 'Tạo mới hoặc cập nhật lần cuối thấy, số lần xuất hiện, bằng chứng.'],
     ['Thao tác của đội vận hành qua API', 'Nhận xử lý, đóng, đánh dấu báo động giả, ghi chú; bật / tắt và sửa rule.'],
     ['Bảng tra tenant', 'Làm mới định kỳ từ sổ đăng ký tenant của Blocky.'],
+    ['Vector mô tả alert', 'Từ job nền: embedding của tên rule, đối tượng và giá trị đã khớp.'],
   ],
   out: [
     ['Danh sách và chi tiết alert', 'Cho API và cho Grafana (nguồn dữ liệu PostgreSQL).'],
     ['Danh sách rule đang bật', 'Cho detection-worker.'],
+    ['Alert cũ gần nghĩa', 'Vài alert gần nhất theo khoảng cách vector, kèm cách đã xử lý.'],
   ],
   examples: [
     { title: 'Upsert một alert brute-force (rút gọn)',
@@ -1464,6 +1501,22 @@ Các lần sau:  vẫn 1 dòng, occurrence_count = 2, 3, … và last_seen đư�
 WHERE status IN ('new', 'in_progress')
 ORDER BY severity_rank DESC, last_seen DESC LIMIT 50;`,
       out: `Dùng chỉ mục (status, severity_rank, last_seen); không quét cả bảng` },
+    { title: 'Tìm alert cũ gần nghĩa với alert đang mở (pgvector)',
+      in: `Alert alr-0192: "Brute-force đăng nhập từ 203.0.113.45", tenant acme`,
+      out: `SELECT id, title, status, resolution_note,
+       embedding <=> $1 AS distance          -- <=> là khoảng cách cosine
+FROM alerts
+WHERE id <> $2 AND status IN ('resolved', 'false_positive')
+ORDER BY embedding <=> $1
+LIMIT 3;
+
+   id    |                 title                  |     status      | distance
+---------+----------------------------------------+-----------------+----------
+ alr-0144| Brute-force đăng nhập từ 198.51.100.22 | resolved        |    0.071
+ alr-0097| Brute-force đăng nhập từ 203.0.113.45  | false_positive  |    0.088
+ alr-0151| Dò mật khẩu trên nhiều tenant          | resolved        |    0.219
+
+→ alr-0097 từng là báo động giả với chính IP này; analyst xem ghi chú trước khi điều tra lại` },
   ],
 };
 // ── modules/12-console/io.js ──
@@ -1472,7 +1525,7 @@ ORDER BY severity_rank DESC, last_seen DESC LIMIT 50;`,
 INFO.console.io = {
   in: [
     ['Yêu cầu của người vận hành', 'Qua API (đã đăng nhập bằng Zitadel) hoặc qua Grafana.'],
-    ['Dữ liệu', 'Alert và rule từ PostgreSQL; event từ Elasticsearch; metric từ Prometheus.'],
+    ['Dữ liệu', 'Alert, rule và event đều từ PostgreSQL; metric từ Prometheus.'],
     ['Alert mới', 'Từ detection-worker, để gửi thông báo.'],
   ],
   out: [
@@ -1627,7 +1680,7 @@ $('reset').addEventListener('click', resetState);
 function story() {
   const main = [], notes = [];
   for (const fn of STORIES) for (const item of fn(S.r) || []) (item.level === 'note' ? notes : main).push(item.html);
-  if (!main.length) main.push(`<p><b class="ok">Hệ thống theo kịp tải.</b> ${fmt(S.r.inn)} dòng log/giây từ ${nf.format(P.sources)} tenant; Alloy rẽ ${P.keep}% (${fmt(S.r.kept)}/giây) sang Kafka, phần còn lại chỉ vào Loki như cũ. ${Math.min(P.cons, P.parts)} worker đọc ${P.parts} partition, ghi Elasticsearch và đánh giá rule. Độ trễ phát hiện: ${fmtWait(S.r.wait)}.</p>`);
+  if (!main.length) main.push(`<p><b class="ok">Hệ thống theo kịp tải.</b> ${fmt(S.r.inn)} dòng log/giây từ ${nf.format(P.sources)} tenant; Alloy rẽ ${P.keep}% (${fmt(S.r.kept)}/giây) sang Kafka, phần còn lại chỉ vào Loki như cũ. ${Math.min(P.cons, P.parts)} worker đọc ${P.parts} partition, ghi PostgreSQL và đánh giá rule. Độ trễ phát hiện: ${fmtWait(S.r.wait)}.</p>`);
   $('storyText').innerHTML = main.concat(notes).join('');
 }
 function hud() {
@@ -1671,7 +1724,7 @@ const FILE_ROLE = {
 const RULES = [
   'Chỉ sửa trong thư mục của module. Cần sửa core/, index.html, build.mjs hoặc module khác thì dừng lại, nói rõ lý do, chờ đồng ý.',
   'Không sửa trực tiếp docs/simulation-3d.html (file sinh ra). Sửa xong chạy: node docs/simulation/build.mjs',
-  'Đây là thiết kế đề xuất cho hạ tầng của Blocky (Kubernetes, Alloy, Kafka, Redis, PostgreSQL, Elasticsearch, Grafana), chưa triển khai; code hiện tại vẫn chạy in-memory. Không viết như thể đã chạy production hay đã đo được.',
+  'Đây là thiết kế đề xuất cho hạ tầng của Blocky (Kubernetes, Alloy, Kafka, Redis, PostgreSQL với pgvector, Grafana), chưa triển khai; code hiện tại vẫn chạy in-memory. Không viết như thể đã chạy production hay đã đo được.',
   'Mọi con số sức xử lý và lưu lượng là giả định; không bịa benchmark hay sự cố. Dữ liệu ví dụ là giả lập. Không đưa secret, tên miền nội bộ hay dữ liệu thật của tenant vào file.',
   'Mọi event, bộ đếm, alert phải gắn tenant; không lưu user_email; dữ liệu của STACKIT không rời STACKIT.',
   'Nội dung và giao diện viết bằng tiếng Việt; màu dùng biến CSS để đúng ở cả giao diện sáng và tối.',
@@ -2026,7 +2079,7 @@ function fixPrompt(key) {
 
 Quy tắc bắt buộc:
 - Viết bằng tiếng Việt, ngắn gọn, đúng kỹ thuật.
-- Đây là THIẾT KẾ ĐỀ XUẤT cho một dự án nội bộ của Blocky (nền tảng chatbot doanh nghiệp nhiều tenant): log của các dịch vụ đi qua Alloy, rẽ sang Kafka, worker Go chuẩn hóa và phát hiện tấn công, dùng Redis, Elasticsearch, PostgreSQL, xem trên Grafana; chạy trên Kubernetes. Chưa triển khai. Không viết như thể đang chạy production hay đã đo được. Con số là giả định. Không bịa benchmark, sự cố thật, tên miền nội bộ.
+- Đây là THIẾT KẾ ĐỀ XUẤT cho một dự án nội bộ của Blocky (nền tảng chatbot doanh nghiệp nhiều tenant): log của các dịch vụ đi qua Alloy, rẽ sang Kafka, worker Go chuẩn hóa và phát hiện tấn công, dùng Redis và PostgreSQL (có pgvector), xem trên Grafana; chạy trên Kubernetes. Chưa triển khai. Không viết như thể đang chạy production hay đã đo được. Con số là giả định. Không bịa benchmark, sự cố thật, tên miền nội bộ.
 - Mọi event, bộ đếm và alert gắn tenant; không lưu user_email.
 - Chỉ sửa những gì yêu cầu nói tới; giữ nguyên phần còn lại, kể cả thứ tự.
 - Chữ thường, không HTML, không Markdown. Riêng tên kỹ thuật (topic, lệnh, trường) có thể đặt giữa hai dấu \` để hiện dạng mã.
