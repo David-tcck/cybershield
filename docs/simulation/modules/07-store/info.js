@@ -26,6 +26,8 @@ INFO.store = {
     ['Lưu dữ liệu cá nhân quá lâu', 'Event có user_id và IP.', 'Thời hạn giữ rõ ràng và tự động bằng việc bỏ phân vùng; không lưu email; ghi lại quyết định này cho việc rà soát GDPR.'],
     ['Quên tạo phân vùng cho ngày mới', 'Chèn vào khoảng chưa có phân vùng sẽ lỗi.', 'Tạo trước vài ngày bằng pg_partman hoặc một job theo lịch; cảnh báo khi số phân vùng còn lại ít.'],
     ['Lưu lượng vượt sức một máy chủ', 'Mỗi ngày hàng chục triệu event cần giữ lâu.', 'Khi đo được con số đó mới xét tới kho tìm kiếm riêng (Elasticsearch hoặc OpenSearch). Hiện chưa đo, nên chưa đáng thêm một hệ thống.'],
+    ['Mục tiêu 200.000 dòng log/giây', 'Giữ 30% là 60.000 dòng ghi mỗi giây, vượt trần giả định 40.000 của một máy chủ.', 'Bốn lựa chọn, theo thứ tự nên thử: siết bộ lọc ở Alloy; giữ chi tiết 7 ngày và tổng hợp theo giờ 90 ngày; tách kho event sang máy chủ PostgreSQL riêng; cuối cùng mới đổi sang kho cột hoặc kho tìm kiếm. Xem mục “Mục tiêu công suất” trong phần giới thiệu.'],
+    ['Khối lượng lưu trữ lớn hơn dự tính', '30.000 dòng/giây là khoảng 2,6 tỉ dòng và 0,8–1 TB mỗi ngày kể cả chỉ mục.', 'Tính dung lượng cho cả thời hạn giữ trước khi chốt; nếu 30 ngày là 25–30 TB thì phải rút ngắn thời hạn hoặc giảm lượng giữ.'],
   ],
   stack: 'PostgreSQL trên hạ tầng sẵn có; bảng phân vùng theo ngày; tsvector + GIN hoặc pg_textsearch (BM25); client Go: pgx',
   live: () => `Đã ghi ${fmt(S.tot.proc)} event kể từ lúc bắt đầu mô phỏng.`,

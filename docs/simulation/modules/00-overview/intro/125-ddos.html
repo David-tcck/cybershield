@@ -1,0 +1,25 @@
+        <section id="i-ddos"><h2>Tấn công DDoS 60 GB/s</h2>
+          <p>Mục tiêu đặt ra là chịu được tấn công từ chối dịch vụ ở mức <b>60 GB/giây</b>, tức khoảng <b>480 Gbps</b>. Cần nói thẳng một điều trước: <b>CyberShield không chặn được tấn công này, và không hệ thống nào chạy trong cụm Kubernetes chặn được.</b></p>
+          <h3>Vì sao phải chặn ở phía trên</h3>
+          <p>480 Gbps làm nghẽn đường truyền vào trung tâm dữ liệu trước khi gói tin chạm tới bất kỳ pod nào. Lúc đó mọi thứ bên trong — Tyk, blocky, CyberShield — đều không nhận được gì để mà xử lý. Chặn phải xảy ra ở tầng mạng, bên ngoài cụm: dịch vụ lọc lưu lượng của nhà cung cấp, CDN, hoặc dịch vụ chống DDoS chuyên dụng.</p>
+          <p>Đây là việc của đội hạ tầng Blocky, không phải của dự án này. Điều CyberShield cần làm là <b>đừng chết theo</b>, và <b>nói được chuyện gì đang xảy ra</b>.</p>
+          <h3>Hai tình huống rất khác nhau</h3>
+          <table>
+            <thead><tr><th></th><th>Tấn công thể tích (480 Gbps)</th><th>Tấn công tầng ứng dụng</th></tr></thead>
+            <tbody>
+              <tr><td>Đặc điểm</td><td>Gói tin rác, chủ yếu UDP hoặc SYN, không cần hợp lệ</td><td>Request HTTP trông như thật, băng thông nhỏ hơn nhiều</td></tr>
+              <tr><td>Chặn ở đâu</td><td>Ngoài cụm: nhà cung cấp, CDN, dịch vụ lọc</td><td>Tyk và blocky: giới hạn tốc độ, chặn IP, captcha</td></tr>
+              <tr><td>CyberShield thấy gì</td><td>Gần như không thấy gì: lưu lượng hợp lệ tụt đột ngột</td><td><b>Một cơn bão log</b> từ access log của Tyk</td></tr>
+              <tr><td>Rủi ro với CyberShield</td><td>Mù vì không còn log để đọc</td><td>Mù vì quá nhiều log để đọc</td></tr>
+            </tbody>
+          </table>
+          <p>Cả hai đều dẫn tới cùng một kết quả xấu: <b>mù đúng lúc đang bị tấn công</b>. Đó mới là điều thiết kế phải lo.</p>
+          <h3>Bốn việc CyberShield phải làm được</h3>
+          <ul>
+            <li><b>Bỏ log chứ không chặn.</b> Khi Kafka không nhận kịp, nhánh bảo mật của Alloy bỏ bớt và đếm số đã bỏ. Nhánh Loki không bao giờ bị ảnh hưởng, nên vận hành vẫn thấy log. Thử kịch bản “Bão log do DDoS tầng ứng dụng”.</li>
+            <li><b>Giới hạn theo tenant ngay tại Alloy.</b> Một tenant bị tấn công không được chiếm hết đường ống của 800 tenant còn lại.</li>
+            <li><b>Đếm thay vì lưu.</b> Khi phát hiện bão, chuyển sang ghi số lượng theo IP và theo đường dẫn mỗi giây, thay vì lưu từng dòng. Một dòng tổng hợp thay cho một triệu dòng chi tiết vẫn đủ để biết đang bị tấn công.</li>
+            <li><b>Cảnh báo về sự im lặng.</b> Lưu lượng hợp lệ tụt đột ngột là dấu hiệu của tấn công thể tích đang bị chặn ở phía trên. Không có cảnh báo này thì mọi thứ trông như một đêm yên tĩnh.</li>
+          </ul>
+          <div class="note"><b>Con số để hình dung:</b> 480 Gbps với request cỡ 1 KB tương đương khoảng 60 triệu request mỗi giây. Không hệ thống ghi log nào trên đời ghi nổi từng dòng ở mức đó. Mọi thiết kế chịu DDoS đều phải dựa trên việc <b>không ghi</b> phần lớn lưu lượng tấn công.</div>
+        </section>

@@ -21,6 +21,8 @@ INFO.bus = {
     ['Lag tăng dần', 'Worker xử lý chậm hơn tốc độ log vào.', 'Thêm bản worker (tối đa bằng số partition), ghi PostgreSQL theo lô lớn hơn, tìm bước chậm nhất.'],
     ['Thêm worker không giúp gì', 'Số worker đã bằng số partition.', 'Tăng số partition. Lưu ý: tăng partition làm tenant đổi sang partition khác, nên làm lúc lag bằng 0.'],
     ['Đĩa broker đầy', 'Lưu lượng cao hơn dự tính so với thời hạn giữ.', 'Đặt giới hạn giữ theo cả thời gian lẫn dung lượng; cảnh báo khi đĩa vượt 70%.'],
+    ['Mục tiêu 200.000 dòng/giây', 'Với bộ lọc giữ 30% là 60.000 message/giây, khoảng 15 MB/giây.', 'Đây là phần dễ nhất của mục tiêu: 3–4 broker theo giả định 50.000/broker là đủ. Kafka không phải chỗ gãy; PostgreSQL mới là.'],
+    ['Bão log do DDoS vượt trần ghi của cụm', 'Lưu lượng gấp hàng chục lần bình thường trong vài phút.', 'Alloy bỏ bớt ở nhánh bảo mật và đếm số đã bỏ — mất một phần dữ liệu nhưng Loki và việc vận hành không bị ảnh hưởng. Thêm broker không kịp trong lúc đang bị tấn công; phải chuẩn bị trước hoặc chấp nhận bỏ.'],
     ['Thêm một hệ thống phải vận hành', 'Blocky chưa có Kafka; phải chạy trên cả prod AWS lẫn STACKIT.', 'Dùng operator trên Kubernetes (ví dụ Strimzi), 3 broker mỗi môi trường, triển khai bằng Helm + ArgoCD như các dịch vụ khác. Đây là chi phí thật cần đội hạ tầng đồng ý.'],
   ],
   stack: 'Apache Kafka trên Kubernetes (đề xuất: operator Strimzi), 3 broker, replication factor 3; client Go: franz-go hoặc kafka-go',

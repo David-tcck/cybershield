@@ -44,13 +44,13 @@ Chỉ một phiên chạy `node docs/simulation/build.mjs` ở cuối (hoặc m�
 
 | Thư mục | Khóa | Thành phần | File có trong module |
 |---|---|---|---|
-| `00-overview` | overview | Phần giới thiệu chung | intro/ |
+| `00-overview` | overview | Phần giới thiệu chung (gồm mục tiêu 200k event/giây và DDoS 60 GB/s) | intro/ |
 | `01-logs` | logs | Nguồn log của Blocky (blocky, Zitadel, Tyk, Cilium / Calico) | info, io, scene |
 | `02-alloy` | alloy | Alloy: thu log, lọc, rẽ nhánh sang Kafka; Loki sẵn có | info, io, scene, model, ui, controls, stats |
 | `04-bus` | bus | Kafka, các làn partition (khóa: tenant) | info, io, scene, model, ui, controls, stats, intro/120-scale |
 | `05-processor` | processor | Normalizer (worker Go) | info, io, scene, model, ui, controls, stats |
 | `06-dlq` | dlq | Dead-letter topic | info, io, scene, ui, stats |
-| `07-store` | store | PostgreSQL: kho event (bảng `events`, phân vùng theo ngày) | info, io, scene, intro/080-data |
+| `07-store` | store | PostgreSQL: kho event (bảng `events`, phân vùng theo ngày) | info, io, scene, model, ui, controls, stats, intro/080-data |
 | `09-detector` | detector | Detection worker (Go) | info, io, scene, model, ui, stats, intro/090-rules |
 | `10-windows` | windows | Redis | info, io, scene |
 | `11-alerts` | alerts | PostgreSQL: alert, rule, pgvector (tìm alert gần nghĩa) — **cùng database với 07-store** | info, io, scene, ui, stats |
@@ -82,7 +82,8 @@ Thư mục module có file `REMOVED.md` (01-sources, 01a-push, 01b-forward, 01c-
 4. **Dòng chảy `f`** đi qua các tầng theo thứ tự thư mục; sau khung hình nó là `S.r` (tham số `r` của `HUDS`, `STORIES`, `live`):
    - lõi: `dt, inn, rest` (lưu lượng còn đi tiếp), `drop` (bị bỏ vì Kafka nghẽn; cộng dồn)
    - alloy: `kept, skip, hotShare` (lõi cũng đọc `P.keep` để vẽ hạt) · bus: `capKafka, kafkaFull, acc, hotPart` (lõi đọc `P.subkey`)
-   - processor: `pc, capProc, lagP` · detector: `proc, lagD, wait`
+   - processor: `pc, capProc, lagP, pgLimited` · detector: `proc, lagD, wait`
+   - **Ngoại lệ về phụ thuộc:** `05-processor/model.js` đọc `P.pgcap` do `07-store/model.js` khai báo, để lấy trần thật (worker hay database, cái nào thấp hơn). Đây là cặp duy nhất đọc tham số của module khác; đổi tên `pgcap` phải sửa cả hai.
    - Trạng thái tích lũy: `S.rawQ[]` (bus), `S.normQ[]` (processor), `S.tot.{proc, drop, dlq, attack}`.
    - Đổi tên hoặc bỏ một trường mà module khác đang đọc là thay đổi hợp đồng → phải hỏi trước.
 5. **Hàm dùng chung:** `$`, `fmt`, `nf`, `fmtWait`, `cls`, `setBar`, `escHtml`, `box`, `link`, `label`, `pick`, `X` (tọa độ các cột), `THEME`, `cGreen`, `cRed`, `syncInputs`.
@@ -106,7 +107,9 @@ Thư mục module có file `REMOVED.md` (01-sources, 01a-push, 01b-forward, 01c-
 
 Đã chốt với người dùng: bản gọn; chỉ đội vận hành Blocky dùng; lấy log bằng cách cho Alloy ghi thêm sang Kafka; kho event là **PostgreSQL** (bảng phân vùng theo ngày + tìm toàn văn), không dùng Elasticsearch; pgvector dùng cho việc tìm alert gần nghĩa, không dùng cho event.
 
-Còn mở: log của blocky có IP client hay không; định dạng message Alloy ghi sang Kafka (OTLP hay thô); thời hạn giữ dữ liệu; Redis dùng chung hay riêng; đội hạ tầng có chấp nhận vận hành Kafka hay không, và PostgreSQL còn dư sức chứa kho event hay cần một máy chủ riêng.
+Mục tiêu công suất đã nêu: **200.000 dòng log/giây** và **chịu được DDoS 60 GB/s (≈480 Gbps)**. Cả hai là mục tiêu thiết kế, chưa đo. Hai điều quan trọng đã ghi trong phần giới thiệu: ở 200k thì PostgreSQL là nút thắt chứ không phải worker; và DDoS 480 Gbps phải chặn ở tầng mạng ngoài cụm, CyberShield chỉ cần sống sót qua cơn bão log.
+
+Còn mở: 200.000 là dòng log hay event bảo mật sau lọc (hai con số cách nhau cả chục lần và quyết định thiết kế kho dữ liệu); log của blocky có IP client hay không; định dạng message Alloy ghi sang Kafka (OTLP hay thô); thời hạn giữ dữ liệu; Redis dùng chung hay riêng; đội hạ tầng có chấp nhận vận hành Kafka hay không, và PostgreSQL còn dư sức chứa kho event hay cần một máy chủ riêng.
 
 Bản trước (kiến trúc AWS đầy đủ, có Console và AI Copilot) không còn là mục tiêu.
 

@@ -22,6 +22,7 @@ INFO.processor = {
     ['Xử lý trùng sau khi worker khởi động lại', 'Đã ghi xong nhưng chưa kịp commit offset.', 'An toàn nhờ <code>event_id</code> ổn định: <code>ON CONFLICT DO NOTHING</code> bỏ qua dòng đã có, bộ đếm chống trùng trên Redis bỏ qua lần hai.'],
     ['Một message hỏng làm kẹt cả partition', 'Worker thử lại mãi một message không bao giờ xử lý được.', 'Giới hạn số lần thử, sau đó chuyển sang dead-letter topic và đi tiếp.'],
     ['Rebalance liên tục', 'Một lô xử lý quá lâu nên Kafka coi worker đã chết.', 'Giảm kích thước lô hoặc tăng thời gian cho phép giữa hai lần poll; dùng static membership.'],
+    ['Thêm worker mà lag không giảm', 'Mọi worker cùng ghi vào một database; trần của database thấp hơn tổng sức của worker.', 'Kiểm tra số liệu “Trần ghi” ở bảng Chỉ số. Khi database là trần thì phải giữ ít log hơn ở Alloy, tách máy chủ cho kho event, hoặc đổi kho. Thêm pod chỉ tốn tiền.'],
   ],
   stack: 'Go: goroutine + worker pool + channel có giới hạn; client Kafka (franz-go hoặc kafka-go); client PostgreSQL pgx (ghi theo lô)',
   live: (r) => `${Math.min(P.cons, P.parts)} worker hữu ích × ${nf.format(P.cap)} = trần ${fmt(r.capProc)}/giây. Đang nhận ${fmt(r.acc)}/giây, tồn ${fmt(r.lagP)} message.`,

@@ -1,0 +1,23 @@
+        <section id="i-capacity"><h2>Mục tiêu công suất: 200.000 event/giây</h2>
+          <p>Mục tiêu đặt ra là đường ống chịu được <b>200.000 dòng log mỗi giây</b> trên toàn bộ tenant. Đây là mục tiêu thiết kế, chưa phải con số đo được từ Blocky. Bảng dưới đây là ước tính từng khâu cần gì để đạt mức đó, với giả định mỗi dòng log khoảng 250–300 byte.</p>
+          <table>
+            <thead><tr><th>Khâu</th><th>Cần gì ở 200.000/giây</th><th>Có khó không</th></tr></thead>
+            <tbody>
+              <tr><td>Alloy</td><td>Đọc 200.000 dòng/giây, lọc, rẽ nhánh. Nhiều bản chạy trên mỗi node.</td><td>Vừa phải — đây là việc Alloy đã làm cho Loki</td></tr>
+              <tr><td>Kafka</td><td>Với bộ lọc giữ 30%: 60.000 message/giây ≈ 15 MB/giây. Khoảng 3–4 broker theo giả định 50.000/broker.</td><td>Dễ — Kafka thường chịu hơn thế nhiều</td></tr>
+              <tr><td>Worker</td><td>60.000 / 4.000 mỗi bản = 15 bản, nên cần ít nhất 15 partition.</td><td>Dễ — thêm pod là xong</td></tr>
+              <tr><td><b>PostgreSQL</b></td><td><b>60.000 dòng ghi mỗi giây, liên tục.</b></td><td><b>Đây là nút thắt</b></td></tr>
+            </tbody>
+          </table>
+          <h3>Vì sao database là chỗ gãy</h3>
+          <p>Thêm worker không giúp được, vì mọi worker cùng ghi vào một database. Trần ghi giả định trong mô phỏng là 40.000 dòng/giây cho một máy chủ PostgreSQL ghi theo lô vào bảng phân vùng có vài chỉ mục. Ở 60.000/giây, hàng đợi Kafka chỉ tăng mãi.</p>
+          <p>Kể cả khi đạt được, khối lượng vẫn lớn: 30.000 dòng/giây là <b>khoảng 2,6 tỉ dòng mỗi ngày</b>, cỡ 0,8–1 TB/ngày kể cả chỉ mục. Giữ 30 ngày là 25–30 TB.</p>
+          <h3>Bốn cách để đạt mục tiêu</h3>
+          <ul>
+            <li><b>Lọc chặt hơn ở Alloy.</b> Giữ 5–15% thay vì 30%. Rẻ nhất và nên làm trước: phần lớn log không rule nào dùng tới. Thử kịch bản “Mục tiêu 200.000/giây — lọc chặt hơn”.</li>
+            <li><b>Giữ chi tiết ngắn, tổng hợp dài.</b> Event đầy đủ 7 ngày, bảng tổng hợp theo giờ 90 ngày. Analyst hiếm khi cần từng dòng của tháng trước.</li>
+            <li><b>Tách máy chủ.</b> Kho event sang một PostgreSQL riêng, alert và rule ở máy chủ hiện tại. Không phải đổi mã, chỉ đổi chuỗi kết nối.</li>
+            <li><b>Đổi kho event.</b> Nếu sau khi đo mà thật sự cần giữ hàng tỉ dòng, một kho cột (ClickHouse) hoặc kho tìm kiếm (OpenSearch) hợp hơn PostgreSQL. Đây là lúc nên xem lại quyết định ở mục Công nghệ.</li>
+          </ul>
+          <div class="note"><b>Chưa biết điều quan trọng nhất:</b> 200.000 là dòng log hay event bảo mật sau lọc? Hai con số đó cách nhau cả chục lần và quyết định toàn bộ thiết kế kho dữ liệu. Cần chốt trước khi xây.</div>
+        </section>

@@ -22,6 +22,8 @@ INFO.alloy = {
     ['Lọc quá lỏng làm đầy Kafka và PostgreSQL', 'Cho qua cả log debug.', 'Theo dõi tỉ lệ log được giữ; đặt cảnh báo khi tỉ lệ này tăng đột ngột.'],
     ['Định dạng message trên Kafka', 'Thành phần xuất của Alloy ghi theo định dạng OTLP hoặc dạng thô, tùy cấu hình.', 'Chốt một định dạng và viết bộ giải mã tương ứng trong worker; ghi rõ trong tài liệu để hai bên không lệch.'],
     ['Mất log khi pod Alloy khởi động lại', 'Bộ đệm nằm trong bộ nhớ.', 'Chấp nhận với nhánh bảo mật, hoặc bật bộ đệm trên đĩa; ghi nhận số log bị bỏ bằng metric.'],
+    ['Một tenant bị tấn công chiếm hết đường ống', 'Bão log của một tenant đẩy log của 800 tenant khác ra khỏi nhánh bảo mật.', 'Giới hạn tốc độ theo tenant ngay tại Alloy, không chỉ giới hạn tổng. Mỗi tenant có một hạn mức; vượt thì chỉ phần của tenant đó bị bỏ.'],
+    ['Ở mục tiêu 200.000 dòng/giây, bộ lọc quyết định tất cả', 'Giữ 30% là 60.000 event/giây phải ghi, vượt trần của một máy chủ PostgreSQL.', 'Siết bộ lọc xuống 5–15%: phần lớn log không rule nào dùng tới. Đây là cách rẻ nhất để đạt mục tiêu công suất; xem mục “Mục tiêu công suất” trong phần giới thiệu.'],
   ],
   stack: 'Grafana Alloy (đã có trong cụm); thêm bộ lọc và otelcol.exporter.kafka; cấu hình qua Helm + ArgoCD',
   live: (r) => `Giữ ${P.keep}% log cho phát hiện tấn công: ${fmt(r.kept)}/giây sang Kafka, ${fmt(r.skip)}/giây chỉ vào Loki.${r.drop > 1 ? ` Đang bỏ ${fmt(r.drop)}/giây vì Kafka nghẽn.` : ''}`,

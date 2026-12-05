@@ -22,6 +22,8 @@ INFO.platform = {
     ['Thêm một hệ thống có trạng thái', 'Kafka là thứ duy nhất mới với Blocky; Redis và PostgreSQL thì hạ tầng đã quen.', 'Vẫn là chi phí vận hành lớn nhất của dự án và cần đội hạ tầng đồng ý trước, nhưng nhỏ hơn hẳn so với việc thêm cả một kho tìm kiếm riêng. Dùng operator để giảm việc tay.'],
     ['Auto scaling dao động', 'Thêm bớt worker liên tục gây rebalance.', 'Khoảng chờ giữa hai lần co giãn; giảm chậm hơn tăng.'],
     ['Pipeline chết mà không ai biết', 'CyberShield im lặng trông giống như không có tấn công.', 'Cảnh báo khi thông lượng về 0 trong giờ làm việc, khi lag vượt ngưỡng, khi Alloy bỏ log.'],
+    ['Trông chờ CyberShield chặn DDoS 60 GB/s', 'Hiểu nhầm về vai trò: 480 Gbps làm nghẽn đường truyền vào trung tâm dữ liệu trước khi gói tin chạm tới bất kỳ pod nào.', 'Chặn phải ở tầng mạng ngoài cụm: dịch vụ lọc của nhà cung cấp, CDN, hoặc dịch vụ chống DDoS. Việc của CyberShield là sống sót qua cơn bão log và nói được chuyện gì đang xảy ra. Xem mục “Tấn công DDoS 60 GB/s” trong phần giới thiệu.'],
+    ['Lưu lượng hợp lệ tụt đột ngột mà không ai để ý', 'Tấn công thể tích đang bị chặn ở phía trên, nên bên trong trông như một đêm yên tĩnh.', 'Cảnh báo khi lưu lượng giảm quá 50% so với cùng giờ hôm trước. Im lặng bất thường cũng là một tín hiệu.'],
   ],
   stack: 'Docker, Kubernetes, Helm, ArgoCD, Prometheus, Grafana, Infisical; đề xuất thêm KEDA cho co giãn theo lag',
   live: () => P.auto ? `Auto scaling đang bật: số worker tự chỉnh theo lag, tối đa ${P.parts} (bằng số partition).${S.scaling ? ' Vừa đổi: ' + S.scaling + '.' : ''}` : 'Auto scaling đang tắt; số worker do bạn đặt bằng thanh trượt.',

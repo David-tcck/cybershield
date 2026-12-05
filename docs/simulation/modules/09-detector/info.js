@@ -24,6 +24,7 @@ INFO.detector = {
     ['Rule lệch tenant không có dữ liệu', 'blocky chưa ghi ra tenant thực sự được chạm tới.', 'Cần blocky ghi thêm schema / database đã dùng trong mỗi request. Đây là thay đổi phía blocky, phải được đội đó đồng ý.'],
     ['Phát hiện trễ', 'Lag trên Kafka cao.', 'Xem module Kafka và Normalizer; alert ghi rõ thời điểm xảy ra và thời điểm phát hiện để thấy độ trễ.'],
     ['Đếm sai khi xử lý lại', 'Cùng một event được đếm hai lần sau khi worker khởi động lại.', 'Bộ đếm dùng tập có thứ tự với thành viên là <code>event_id</code>, nên thêm lần hai không làm tăng số đếm.'],
+    ['DDoS tạo bão alert', 'Hàng chục nghìn IP cùng vượt ngưỡng trong vài phút.', 'Gộp theo fingerprint vốn đã giới hạn một alert cho mỗi (rule, tenant, đối tượng), nhưng khi đối tượng là hàng chục nghìn IP thì vẫn ngập. Thêm một rule cấp trên: khi số alert cùng loại của một tenant vượt ngưỡng thì gộp thành một alert “đang bị tấn công diện rộng” và tạm dừng rule chi tiết.'],
   ],
   stack: 'Go; rule lưu trong PostgreSQL, nạp vào bộ nhớ và làm mới định kỳ; bộ đếm trên Redis',
   live: (r) => `Tồn ${fmt(r.lagD)} message chờ đánh giá. Độ trễ phát hiện ở partition chậm nhất: ${fmtWait(r.wait)}.`,

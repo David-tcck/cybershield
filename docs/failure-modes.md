@@ -162,6 +162,37 @@ Nguyên tắc xuyên suốt: **mọi khâu phải ồn ào khi hỏng**. Thà c�
 | Hai production lệch cấu hình | Lỗi chỉ xảy ra ở một môi trường | Khó tái hiện | So lại giá trị Helm | Cấu hình khác nhau tối thiểu, và được liệt kê rõ |
 | Một môi trường bị quên khi nâng cấp | Môi trường đó chạy bản cũ | Lỗi đã sửa vẫn còn | Nâng cấp nốt | Dashboard hiện phiên bản của cả bốn môi trường |
 
+## Mục tiêu công suất: 200.000 dòng log/giây
+
+Mục tiêu thiết kế, chưa đo. Giả định mỗi dòng 250–300 byte, bộ lọc Alloy giữ 30%.
+
+| Sự cố | Dấu hiệu | Tác động | Khắc phục ngay | Phòng ngừa |
+|---|---|---|---|---|
+| **PostgreSQL không ghi kịp** — nút thắt chính | Lag Kafka tăng đều dù đã thêm worker; số "đang ghi" chạm trần | Alert trễ dần, có thể hàng giờ | Siết bộ lọc Alloy xuống 5–15% | Đo trần ghi thật trước khi cam kết mục tiêu; theo dõi số dòng ghi mỗi giây so với trần |
+| Thêm worker mà lag không giảm | Số pod tăng, thông lượng đứng yên | Tốn tiền, không giải quyết gì | Dừng tăng worker, xem trần database | Dashboard hiện rõ hai trần: worker và database, cái nào đang chặn |
+| Khối lượng lưu trữ vượt dự tính | 30.000 dòng/giây ≈ 2,6 tỉ dòng và 0,8–1 TB mỗi ngày | Đĩa đầy sau vài tuần | Rút ngắn thời hạn giữ | Tính dung lượng cho cả thời hạn giữ **trước** khi chốt; 30 ngày ở mức này là 25–30 TB |
+| Kafka không theo kịp | Alloy bắt đầu bỏ log | Mù một phần | Thêm broker | Ở mục tiêu này Kafka là phần dễ: 60.000 message/giây ≈ 15 MB/giây, 3–4 broker là đủ |
+| Hiểu nhầm đơn vị của mục tiêu | Thiết kế kho dữ liệu sai cỡ mười lần | Làm lại từ đầu | — | **Chốt trước:** 200.000 là dòng log thô, hay event bảo mật sau lọc? Đây là câu hỏi quan trọng nhất còn bỏ ngỏ |
+| Đạt 200k ở phòng thí nghiệm nhưng không đạt ở production | Tải thử qua nhưng thực tế lag | Mất lòng tin vào số liệu | — | Tải thử phải dùng dữ liệu giống thật: nhiều tenant, phân bố lệch, có cả log rác |
+
+Bốn cách đạt mục tiêu, theo thứ tự nên thử: siết bộ lọc ở Alloy; giữ chi tiết 7 ngày và tổng hợp theo giờ 90 ngày; tách kho event sang máy chủ PostgreSQL riêng; cuối cùng mới đổi sang kho cột (ClickHouse) hoặc kho tìm kiếm (OpenSearch).
+
+## Chống DDoS 60 GB/s (≈480 Gbps)
+
+**Nói thẳng trước:** CyberShield không chặn được tấn công này, và không hệ thống nào chạy trong cụm Kubernetes chặn được. 480 Gbps làm nghẽn đường truyền vào trung tâm dữ liệu trước khi gói tin chạm tới bất kỳ pod nào. Chặn phải ở tầng mạng ngoài cụm. Việc của CyberShield là **không chết theo** và **nói được chuyện gì đang xảy ra**.
+
+| Sự cố | Dấu hiệu | Tác động | Khắc phục ngay | Phòng ngừa |
+|---|---|---|---|---|
+| **Tấn công thể tích bị chặn ở phía trên** | Lưu lượng hợp lệ tụt đột ngột, bên trong yên ắng lạ thường | Mù vì không còn log để đọc; dễ tưởng là đêm vắng khách | Xác nhận với nhà cung cấp rằng đang lọc | Cảnh báo khi lưu lượng giảm quá 50% so với cùng giờ hôm trước — **im lặng bất thường cũng là tín hiệu** |
+| **Tấn công tầng ứng dụng tạo bão log** | Access log của Tyk tăng hàng chục lần trong vài phút | Mù vì quá nhiều log để đọc, đúng lúc cần nhìn nhất | Để Alloy bỏ bớt ở nhánh bảo mật | Nhánh bảo mật **bỏ log chứ không chặn**; nhánh Loki không bao giờ bị ảnh hưởng |
+| Một tenant bị tấn công chiếm hết đường ống | Lag của mọi tenant tăng theo | 800 tenant khác mất khả năng giám sát | Giới hạn tốc độ cho tenant đó | Hạn mức theo tenant ngay tại Alloy, không chỉ hạn mức tổng |
+| Bão alert | Hàng chục nghìn IP cùng vượt ngưỡng | Đội vận hành ngập, bỏ sót việc khác | Tạm tắt rule chi tiết | Rule cấp trên: khi số alert cùng loại của một tenant vượt ngưỡng thì gộp thành một alert "đang bị tấn công diện rộng" |
+| Redis bùng nổ số khóa | Bộ nhớ tăng vọt, có thể đầy | Đếm sai hoặc mất bộ đếm | Giảm thời hạn khóa | TTL bằng cửa sổ; giới hạn số thành viên mỗi tập; `noeviction` |
+| Kafka và PostgreSQL đầy nhanh bất thường | Đĩa tụt nhanh trong vài giờ | Đầy đĩa, dừng ghi | Giảm thời hạn giữ tạm thời | Khi phát hiện bão, chuyển sang **đếm thay vì lưu**: một dòng tổng hợp theo IP và đường dẫn mỗi giây, thay cho một triệu dòng chi tiết |
+| Thêm broker giữa lúc đang bị tấn công | Cụm đang tái cân bằng khi tải cao nhất | Làm mọi thứ tệ hơn | Không thêm; chấp nhận bỏ log | Chuẩn bị dư công suất trước, hoặc chấp nhận bỏ log là hành vi đúng khi bị tấn công |
+
+**Con số để hình dung:** 480 Gbps với request cỡ 1 KB tương đương khoảng 60 triệu request mỗi giây. Không hệ thống ghi log nào ghi nổi từng dòng ở mức đó. Mọi thiết kế chịu DDoS đều phải dựa trên việc **không ghi** phần lớn lưu lượng tấn công.
+
 ## Rủi ro xuyên suốt
 
 | Sự cố | Tác động | Cách xử lý |
@@ -175,7 +206,7 @@ Nguyên tắc xuyên suốt: **mọi khâu phải ồn ào khi hỏng**. Thà c�
 
 ## Bảng cảnh báo tối thiểu
 
-Nếu chỉ dựng được sáu cảnh báo, dựng sáu cái này:
+Nếu chỉ dựng được tám cảnh báo, dựng tám cái này:
 
 | Cảnh báo | Điều kiện đề xuất | Bắt được |
 |---|---|---|
@@ -185,5 +216,7 @@ Nếu chỉ dựng được sáu cảnh báo, dựng sáu cái này:
 | Dead-letter có message mới | Khác 0 | Đổi định dạng log, lỗi ánh xạ |
 | Lỗi Redis hoặc PostgreSQL | Tỉ lệ lỗi > 0 | Mất khâu đếm hoặc khâu lưu |
 | Đĩa Kafka hoặc PostgreSQL | > 75% | Đầy đĩa, thời hạn giữ không chạy |
+| Lưu lượng tụt bất thường | Giảm > 50% so với cùng giờ hôm trước | Log bị tắt, dịch vụ chết, hoặc tấn công thể tích đang bị chặn ở phía trên |
+| PostgreSQL chạm trần ghi | Số dòng ghi mỗi giây ≥ 90% trần đo được | Mục tiêu công suất không đạt; lag sẽ tăng |
 
-Bốn cảnh báo đầu đều nhằm vào **mù âm thầm** — loại hỏng nguy hiểm nhất, vì nó không tự biểu hiện.
+Năm trong tám cảnh báo này nhằm vào **mù âm thầm** — loại hỏng nguy hiểm nhất, vì nó không tự biểu hiện.

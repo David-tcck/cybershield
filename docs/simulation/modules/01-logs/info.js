@@ -21,6 +21,7 @@ INFO.logs = {
     ['<code>user_email</code> nằm trong mọi dòng log', 'Formatter gắn email vào từng record; đó là dữ liệu cá nhân.', 'CyberShield bỏ email ngay ở bước chuẩn hóa và chỉ giữ <code>user_id</code>. Việc gỡ email khỏi log gốc là quyết định của đội Blocky.'],
     ['Định dạng log mỗi dịch vụ một kiểu', 'blocky là Python, các dịch vụ v2 là TypeScript, Zitadel và Tyk có định dạng riêng.', 'Mỗi nguồn một bộ ánh xạ riêng ở bước chuẩn hóa; nguồn chưa có ánh xạ thì không đưa vào Kafka.'],
     ['Thiếu sự kiện đăng nhập', 'Chỉ lấy log của blocky thì không thấy đăng nhập.', 'Bắt buộc lấy log của Zitadel; nếu log container không đủ chi tiết thì dùng API sự kiện của Zitadel.'],
+    ['Access log của Tyk bùng nổ khi bị DDoS', 'Một cuộc tấn công tầng ứng dụng sinh hàng trăm nghìn tới hàng triệu dòng mỗi giây, đúng lúc cần nhìn nhất.', 'Giới hạn tốc độ theo tenant ngay tại Alloy; khi vượt ngưỡng thì chuyển sang ghi số đếm theo IP và theo đường dẫn thay vì từng dòng. Xem mục “Tấn công DDoS 60 GB/s” trong phần giới thiệu.'],
     ['Tenant không đồng nhất giữa các nguồn', 'blocky ghi tên tenant, Zitadel ghi org id, Tyk có thể chỉ có domain.', 'Bảng tra domain_prefix ↔ org id ↔ tên tenant, nạp từ sổ đăng ký tenant của Blocky.'],
   ],
   stack: 'JSON trên stdout của container (json_log_formatter); Zitadel; Tyk; Cilium / Calico',
