@@ -1,0 +1,14 @@
+        <section id="i-users"><h2>Người dùng</h2>
+          <p>Chỉ có một nhóm người dùng: <b>đội vận hành và bảo mật của Blocky</b>. Họ xem được alert của mọi tenant. Vì vậy hệ thống không cần giao diện cho tenant, không cần phân quyền theo tenant, và không mở ra Internet.</p>
+          <table>
+            <thead><tr><th>Việc</th><th>Làm ở đâu</th></tr></thead>
+            <tbody>
+              <tr><td>Nhận tin khi có alert mức cao</td><td>Kênh chat của đội, qua webhook</td></tr>
+              <tr><td>Xem danh sách alert, lọc theo tenant và mức độ</td><td>Dashboard trên Grafana sẵn có</td></tr>
+              <tr><td>Điều tra: xem các event quanh thời điểm đó</td><td>Dashboard điều tra (nguồn Elasticsearch)</td></tr>
+              <tr><td>Đổi trạng thái, ghi chú, bật / tắt rule</td><td>API nhỏ của CyberShield, đăng nhập bằng Zitadel</td></tr>
+              <tr><td>Theo dõi sức khỏe đường ống</td><td>Dashboard Prometheus</td></tr>
+            </tbody>
+          </table>
+          <p>Hệ quả về quyền riêng tư: người vận hành nhìn thấy <code>user_id</code>, IP và hành động của người dùng thuộc mọi tenant. Quyền vào nên giới hạn theo nhóm trong Zitadel, và mỗi lần đổi trạng thái alert nên ghi lại ai đã làm.</p>
+        </section>

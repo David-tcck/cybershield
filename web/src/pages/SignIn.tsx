@@ -124,7 +124,8 @@ export function SignIn({ onSubmit, showDemoHint = import.meta.env.DEV }: SignInP
 
         {showDemoHint && (
           <p className="mt-6 rounded-md border border-border bg-elevated p-3 text-xs text-muted">
-            Local demo only: demo accounts are listed in the README. Never use them outside your machine.
+            Local demo only — admin@cybershield.local / admin-demo-local-1 (also analyst@ and viewer@, see README). Never
+            use these accounts outside your machine.
           </p>
         )}
       </div>

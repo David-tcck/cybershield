@@ -1,0 +1,25 @@
+<div id="controls" class="panel" role="region" aria-label="Điều khiển mô phỏng">
+  <h1>CyberShield cho Blocky — mô phỏng 3D</h1>
+  <p class="muted">Bản thiết kế gọn, chạy trong Kubernetes của Blocky: Alloy → Kafka → worker Go → Redis, Elasticsearch, PostgreSQL → Grafana. <b>Đây là thiết kế đề xuất, chưa triển khai; mọi con số là giả định, chưa đo.</b></p>
+
+  <h2>Kịch bản</h2>
+  <div id="scenarios"></div>
+
+  <h2>Tải vào</h2>
+  <label>Dòng log mỗi giây (mọi tenant) <b id="vEps"></b></label>
+  <input id="eps" type="range" min="0" max="1000" step="1" aria-label="Dòng log mỗi giây">
+  <label>Số tenant đang hoạt động <b data-val="sources"></b></label>
+  <input type="range" data-param="sources" min="1" max="2000" step="10" aria-label="Số tenant đang hoạt động">
+  <label>Tỉ lệ log của một tenant ồn ào <b data-val="hot" data-unit="%"></b></label>
+  <input type="range" data-param="hot" min="0" max="90" step="1" aria-label="Tỉ lệ log của một tenant ồn ào">
+
+<!-- @include-glob modules/*/controls.html -->
+
+  <button id="reset">Xóa hàng đợi và bộ đếm</button>
+
+  <h2>Giải thích từng phần</h2>
+  <p class="muted">Bấm vào một khối trong cảnh 3D, hoặc chọn ở đây:</p>
+  <div class="chips" id="chips"></div>
+  <p class="muted" style="margin-top:8px">Kéo chuột để xoay, cuộn để phóng to. Bấm vào tiêu đề từng mục để thu gọn. Phím tắt: I mở giới thiệu dự án, T đổi giao diện sáng/tối, 1–6 ẩn hiện, phím cách tạm dừng, H ẩn tất cả.</p>
+</div>
+

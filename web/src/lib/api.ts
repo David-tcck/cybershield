@@ -36,6 +36,13 @@ export function setCsrfToken(token: string | undefined) {
   csrfToken = token;
 }
 
+let onUnauthorized: (() => void) | undefined;
+
+/** Called when an authenticated request gets 401 (expired session). */
+export function setUnauthorizedHandler(fn: (() => void) | undefined) {
+  onUnauthorized = fn;
+}
+
 const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 export async function parseError(res: Response): Promise<ApiError> {
@@ -78,7 +85,10 @@ export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T
     if ((e as Error).name === 'AbortError') throw e;
     throw new ApiError(0, 'NETWORK_ERROR', 'Cannot reach the server. Check your connection and try again.');
   }
-  if (!res.ok) throw await parseError(res);
+  if (!res.ok) {
+    if (res.status === 401 && !path.startsWith('/api/v1/auth/')) onUnauthorized?.();
+    throw await parseError(res);
+  }
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
 }

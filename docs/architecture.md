@@ -4,6 +4,17 @@
 > figure in this repo is a claim until it appears in `docs/benchmark-report.md`
 > with the test conditions that produced it.
 
+## 0. What runs today
+
+The diagram and tables below describe the **target** distributed design. The
+code that runs today is the all-in-one binary `cmd/cybershield`: the same
+stages (ingestion → raw topic → processor → normalized topic → detection →
+alerts) in one process, with `bus.Memory`, `store.Memory` and
+`detection.MemoryWindows` standing in for Kafka, PostgreSQL/OpenSearch and
+Redis. See ADR-0005 for why and for the adapter roadmap. Topic names, keys,
+envelope, retry/DLQ policy and failure behaviour are implemented as written
+here, in memory.
+
 ## 1. Context
 
 ```mermaid

@@ -1,0 +1,23 @@
+<div id="stats" class="panel" role="region" aria-label="Chỉ số" aria-live="off">
+  <h2 style="margin-top:0">Toàn hệ thống (mỗi giây)</h2>
+  <div class="row"><span>Log sinh ra</span><b id="sIn"></b></div>
+  <div class="row"><span>Bị bỏ (Kafka nghẽn)</span><b id="sDrop"></b></div>
+  <div class="row"><span>Đánh giá rule xong</span><b id="sProc"></b></div>
+
+<!-- @include-glob modules/*/stats.html -->
+
+  <h2>Tổng từ lúc bắt đầu</h2>
+  <div class="row"><span>Event đã xử lý</span><b id="tProc"></b></div>
+  <div class="row"><span>Log bị bỏ</span><b id="tDrop"></b></div>
+
+  <h2>Chú giải</h2>
+  <p class="legend muted">
+    <span><i class="dot" style="background:#38bdf8"></i>log liên quan bảo mật</span>
+    <span><i class="dot" style="background:#f97316"></i>dấu hiệu tấn công</span>
+    <span><i class="dot" style="background:#ef4444"></i>bị bỏ hoặc vào dead-letter</span>
+    <span><i class="dot" style="background:#a78bfa"></i>chỉ vào Loki</span>
+    <span><i class="dot" style="background:#22c55e"></i>ghi Elasticsearch</span>
+  </p>
+  <p class="muted" id="scale"></p>
+</div>
+

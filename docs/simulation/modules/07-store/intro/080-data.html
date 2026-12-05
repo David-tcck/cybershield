@@ -1,0 +1,23 @@
+        <section id="i-data"><h2>Mô hình dữ liệu</h2>
+          <h3>Event (Elasticsearch và topic normalized)</h3>
+          <table>
+            <thead><tr><th>Trường</th><th>Ý nghĩa</th></tr></thead>
+            <tbody>
+              <tr><td><code>event_id</code></td><td>Sinh ổn định từ nội dung; xử lý lại không tạo bản trùng</td></tr>
+              <tr><td><code>tenant</code></td><td>Tên tenant; bắt buộc. Không xác định được thì vào dead-letter</td></tr>
+              <tr><td><code>env</code></td><td>Môi trường (prod, stackit…)</td></tr>
+              <tr><td><code>source</code></td><td>blocky, zitadel, tyk, network</td></tr>
+              <tr><td><code>event_type</code></td><td>authentication_failure, authorization_failure, api_request, network_connection…</td></tr>
+              <tr><td><code>occurred_at</code></td><td>Thời điểm xảy ra theo nguồn</td></tr>
+              <tr><td><code>user_id</code>, <code>src_ip</code>, <code>action</code>, <code>status</code></td><td>Có khi nguồn cung cấp</td></tr>
+              <tr><td><code>attributes</code></td><td>Phần còn lại, không đánh chỉ mục từng trường</td></tr>
+            </tbody>
+          </table>
+          <p><code>user_email</code> có trong log gốc nhưng <b>không</b> được đưa vào event.</p>
+          <h3>Alert và rule (PostgreSQL)</h3>
+          <ul>
+            <li><b>rules</b>: loại (ngưỡng, đếm giá trị khác nhau), điều kiện lọc, khóa gộp, cửa sổ, ngưỡng, phạm vi (theo tenant hoặc xuyên tenant), ngưỡng riêng theo tenant.</li>
+            <li><b>alerts</b>: fingerprint, rule, tenant (trống nếu xuyên tenant), mức nghiêm trọng, trạng thái, lần đầu và lần cuối thấy, số lần xuất hiện, giá trị đã khớp, danh sách event làm bằng chứng, ghi chú.</li>
+          </ul>
+          <p>Xem chi tiết ở <button data-goto="store">Elasticsearch</button> và <button data-goto="alerts">PostgreSQL</button>.</p>
+        </section>

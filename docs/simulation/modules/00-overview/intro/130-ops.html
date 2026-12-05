@@ -1,0 +1,21 @@
+        <section id="i-ops"><h2>Triển khai và giám sát</h2>
+          <h3>Tại máy lập trình</h3>
+          <p>Một file Docker Compose dựng Kafka, Redis, PostgreSQL, Elasticsearch, Prometheus và Grafana; một trình sinh log giả lập phát ra log theo đúng dạng của blocky, Zitadel và Tyk.</p>
+          <h3>Trên cụm của Blocky</h3>
+          <ul>
+            <li>Mỗi worker một image; Helm chart đặt trong repo workloads; ArgoCD đồng bộ từng môi trường.</li>
+            <li>Thứ tự bật: htz-dev → staging → prod → stackit, mỗi bước chạy song song một thời gian và so alert với thực tế.</li>
+            <li>Nhánh Kafka của Alloy bật / tắt bằng cấu hình, nên quay lui không cần triển khai lại dịch vụ nào.</li>
+          </ul>
+          <h3>Bốn chỉ số cần nhìn mỗi ngày</h3>
+          <table>
+            <thead><tr><th>Chỉ số</th><th>Ý nghĩa khi xấu</th></tr></thead>
+            <tbody>
+              <tr><td>Lag của Kafka theo nhóm</td><td>Alert đang đến trễ</td></tr>
+              <tr><td>Độ trễ từ lúc xảy ra tới lúc có alert</td><td>Mục tiêu đề xuất: dưới 30 giây ở mức bình thường</td></tr>
+              <tr><td>Số log Alloy bỏ, số message vào dead-letter</td><td>Đang mù một phần</td></tr>
+              <tr><td>Thông lượng của normalizer</td><td>Về 0 trong giờ làm việc nghĩa là đường ống chết</td></tr>
+            </tbody>
+          </table>
+          <p>Xem <button data-goto="platform">Vận hành</button>.</p>
+        </section>

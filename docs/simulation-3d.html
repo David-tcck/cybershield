@@ -1,0 +1,2154 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CyberShield trên AWS — Mô phỏng 3D luồng xử lý request</title>
+<style>
+  :root { --bg:#0b0f14; --panel:rgba(17,22,29,.92); --border:#243040; --text:#e6edf3; --muted:#8b98a8; --primary:#38bdf8; --ok:#22c55e; --warn:#f59e0b; --bad:#ef4444;
+          --elev:#18202a; --sunken:#0e141b; --accent-bg:#0f2a3a; --modal:#0f141b; --code:#93c5fd; --backdrop:rgba(4,7,10,.82); color-scheme:dark; }
+  body.light { --bg:#eef2f6; --panel:rgba(255,255,255,.95); --border:#cbd5e1; --text:#1b2430; --muted:#566373; --primary:#0b6bcb; --ok:#15803d; --warn:#b45309; --bad:#c62828;
+          --elev:#e8edf3; --sunken:#f5f7fa; --accent-bg:#dbeafb; --modal:#ffffff; --code:#0b4f9e; --backdrop:rgba(30,40,55,.5); color-scheme:light; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--text); font:13px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; overflow:hidden; }
+  canvas { display:block; }
+  .panel { position:fixed; background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:12px 14px; backdrop-filter: blur(6px); }
+  #controls { top:12px; left:12px; width:300px; max-height:calc(100% - 24px); overflow:auto; }
+  #stats { top:12px; right:12px; width:290px; }
+  #story { bottom:12px; left:324px; right:314px; min-height:64px; }
+  h1 { font-size:15px; margin:0 0 2px; }
+  h2 { font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:12px 0 6px; }
+  p { margin:4px 0; }
+  .muted { color:var(--muted); font-size:12px; }
+  label { display:block; margin:8px 0 2px; font-size:12px; color:var(--muted); }
+  label b { color:var(--text); float:right; font-variant-numeric:tabular-nums; }
+  label.check { display:flex; gap:8px; align-items:flex-start; color:var(--text); cursor:pointer; }
+  label.check input { margin-top:2px; accent-color:var(--primary); }
+  input[type=range] { width:100%; accent-color:var(--primary); }
+  button { background:var(--elev); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:6px 8px; font:inherit; cursor:pointer; text-align:left; width:100%; margin-top:5px; }
+  button:hover, button:focus-visible { border-color:var(--primary); outline:none; }
+  button.active { border-color:var(--primary); background:var(--accent-bg); }
+  .row { display:flex; justify-content:space-between; gap:8px; padding:2px 0; font-variant-numeric:tabular-nums; }
+  .row span:first-child { color:var(--muted); }
+  .ok { color:var(--ok); } .warn { color:var(--warn); } .bad { color:var(--bad); }
+  .bar { height:8px; background:var(--elev); border-radius:4px; overflow:hidden; margin:3px 0 6px; }
+  .bar i { display:block; height:100%; width:0; background:var(--ok); }
+  .legend span { display:inline-block; margin-right:10px; white-space:nowrap; }
+  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:4px; vertical-align:-1px; }
+  #detail { top:12px; right:12px; width:var(--dw, 410px); max-height:calc(100% - 24px); overflow:auto; z-index:5; display:none; }
+  #detail.open { display:block; }
+  body.detail-open #story { right:calc(var(--dw, 410px) + 24px); }
+  #detail h1 { font-size:17px; padding-right:34px; }
+  #detail h2 { color:var(--primary); margin-top:16px; }
+  #detail ul { margin:4px 0; padding-left:18px; }
+  #detail li { margin:4px 0; }
+  #detail .tag { display:inline-block; font-size:11px; color:var(--muted); border:1px solid var(--border); border-radius:999px; padding:1px 8px; margin-bottom:6px; }
+  #detail .issue { border:1px solid var(--border); border-radius:8px; padding:8px 10px; margin:6px 0; background:var(--sunken); }
+  #detail .issue b { display:block; color:var(--warn); margin-bottom:2px; }
+  #detail .issue span { color:var(--text); }
+  #detail .issue em { font-style:normal; color:var(--ok); font-weight:600; }
+  #detail code { font:12px ui-monospace,Menlo,monospace; color:var(--code); word-break:break-all; }
+  #detail .live { border-left:3px solid var(--primary); padding:6px 10px; background:var(--accent-bg); border-radius:0 6px 6px 0; margin:8px 0; }
+  #closeDetail { position:absolute; top:8px; right:8px; width:30px; text-align:center; margin:0; padding:4px 0; }
+  .chips { display:flex; flex-wrap:wrap; gap:5px; }
+  .chips button { width:auto; margin:0; padding:3px 8px; font-size:12px; border-radius:999px; }
+  #bar { top:12px; left:12px; right:12px; margin:0 auto; width:fit-content; padding:6px 8px; display:flex; flex-wrap:wrap; gap:5px; justify-content:center; z-index:6; max-width:calc(100% - 24px); }
+  #bar button { width:auto; margin:0; padding:4px 10px; font-size:12px; border-radius:999px; white-space:nowrap; }
+  #bar button[aria-pressed=true] { border-color:var(--primary); background:var(--accent-bg); }
+  #bar button[aria-pressed=false] { color:var(--muted); }
+  #bar .sep { width:1px; background:var(--border); margin:2px 3px; }
+  body.no-controls #controls, body.no-stats #stats, body.no-story #story, body.detail-open #stats { display:none; }
+  body.no-controls #story { left:12px; }
+  body.no-stats:not(.detail-open) #story { right:12px; }
+  #controls, #stats, #detail { top:var(--top, 58px); max-height:calc(100% - var(--top, 58px) - 12px); }
+  h2.sec { cursor:pointer; user-select:none; display:flex; justify-content:space-between; align-items:center; border-radius:4px; }
+  h2.sec:hover, h2.sec:focus-visible { color:var(--text); outline:none; }
+  h2.sec::after { content:'▾'; font-size:12px; }
+  h2.sec.closed::after { content:'▸'; }
+  .sec-hidden { display:none !important; }
+  #intro { position:fixed; inset:0; z-index:20; background:var(--backdrop); display:none; align-items:center; justify-content:center; padding:20px; }
+  #intro.open { display:flex; }
+  .intro-box { width:min(1180px,100%); height:min(900px,100%); background:var(--modal); border:1px solid var(--border); border-radius:14px; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 30px 80px rgba(0,0,0,.6); }
+  .intro-box header { display:flex; justify-content:space-between; gap:16px; align-items:flex-start; padding:18px 22px; border-bottom:1px solid var(--border); }
+  .intro-box header h1 { font-size:19px; line-height:1.3; }
+  #closeIntro { width:34px; text-align:center; margin:0; flex:none; }
+  .intro-body { display:flex; min-height:0; flex:1; }
+  #introToc { width:250px; flex:none; overflow:auto; padding:14px 10px; border-right:1px solid var(--border); }
+  #introToc a { display:block; padding:5px 10px; border-radius:6px; color:var(--muted); text-decoration:none; font-size:13px; }
+  #introToc a:hover, #introToc a:focus-visible, #introToc a.on { color:var(--text); background:var(--elev); outline:none; }
+  #introText { overflow:auto; padding:6px 30px 40px; flex:1; font-size:14px; line-height:1.65; scroll-behavior:smooth; }
+  #introText section { max-width:820px; padding-top:18px; }
+  #introText h2 { font-size:18px; text-transform:none; letter-spacing:0; color:var(--text); margin:14px 0 8px; padding-bottom:6px; border-bottom:1px solid var(--border); }
+  #introText h3 { font-size:14px; color:var(--primary); margin:16px 0 4px; }
+  #introText p { margin:8px 0; }
+  #introText ul, #introText ol { margin:6px 0; padding-left:22px; }
+  #introText li { margin:5px 0; }
+  #introText table { width:100%; border-collapse:collapse; margin:10px 0; font-size:13px; }
+  #introText th, #introText td { text-align:left; vertical-align:top; padding:7px 10px; border:1px solid var(--border); }
+  #introText th { background:var(--elev); color:var(--muted); font-weight:600; }
+  #introText code { font:12.5px ui-monospace,Menlo,monospace; color:var(--code); }
+  #introText button { width:auto; display:inline-block; margin:0 0 0 4px; padding:1px 9px; font-size:12px; border-radius:999px; color:var(--primary); }
+  .cards { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin:12px 0; }
+  .cards div { border:1px solid var(--border); border-radius:8px; padding:10px 12px; background:var(--sunken); }
+  .cards b { display:block; color:var(--primary); margin-bottom:3px; }
+  .cards span { font-size:13px; color:var(--muted); }
+  @media (max-width: 860px) { #introToc { display:none; } .cards { grid-template-columns:1fr; } #introText { padding:6px 16px 30px; } }
+  #err { position:fixed; inset:0; display:none; align-items:center; justify-content:center; text-align:center; padding:24px; }
+  @media (max-width: 980px) { #story, body.detail-open #story { left:12px; right:12px; } #stats { display:none; } #controls { width:250px; max-height:55%; } #detail { left:12px; width:auto; top:auto; bottom:12px; max-height:60%; } }
+
+  /* ---------- Review theo module ---------- */
+  .review { border-top:1px solid var(--border); margin-top:18px; padding-top:4px; }
+  .review textarea { width:100%; box-sizing:border-box; resize:vertical; min-height:84px; padding:8px 10px; border-radius:8px; border:1px solid var(--border); background:var(--sunken); color:var(--text); font:inherit; line-height:1.45; }
+  .review textarea:focus-visible { outline:2px solid var(--primary); outline-offset:1px; }
+  .review-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:8px; }
+  .review-actions button { width:auto; margin:0; }
+  #rvCopy, #rvOvCopy { border-color:var(--primary); color:var(--primary); }
+  #rvPath { font-size:11px; margin-top:6px; word-break:break-all; }
+  #chips button.has-review::after { content:""; display:inline-block; width:6px; height:6px; margin-left:6px; border-radius:50%; background:var(--warn); vertical-align:middle; }
+
+  /* ---------- Thu gọn trong bảng chi tiết, context của module ---------- */
+  #detail .fold { width:auto; margin:8px 0 0; padding:3px 10px; font-size:12px; }
+  #detail h2.sec { cursor:pointer; }
+  #ctxBody ul { margin:6px 0; padding-left:18px; }
+  #ctxBody code, #ctxMd { font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:11.5px; }
+  #ctxFull { margin-top:8px; }
+  #ctxFull summary { cursor:pointer; color:var(--primary); }
+  #ctxMd { white-space:pre-wrap; word-break:break-word; background:var(--sunken); border:1px solid var(--border); border-radius:8px; padding:10px; max-height:340px; overflow:auto; color:var(--text); }
+
+  /* ---------- Sửa trực tiếp bằng Claude (chỉ khi trang chạy trong Claude) ---------- */
+  #rvFix { border-color:var(--ok); color:var(--ok); font-weight:600; }
+  #rvProposal { border:1px solid var(--primary); border-radius:8px; padding:4px 12px 12px; margin-top:10px; background:var(--sunken); }
+  #rvProposal h3 { color:var(--primary); font-size:13px; margin:10px 0 2px; }
+  #rvPropBody h4 { margin:10px 0 2px; font-size:12px; color:var(--warn); text-transform:uppercase; letter-spacing:.04em; }
+  #rvPropBody ul { margin:4px 0; padding-left:18px; }
+  #rvPropBody p { margin:4px 0; }
+  #rvApply { border-color:var(--ok); color:var(--ok); font-weight:600; }
+  #rvCloud { margin-top:8px; }
+
+  /* ---------- Kéo dãn chiều rộng bảng chi tiết (và ô review bên trong) ---------- */
+  #dGrip { position:fixed; top:var(--top, 58px); bottom:12px; right:calc(var(--dw, 410px) + 8px); width:10px; z-index:6; cursor:ew-resize; display:none; touch-action:none; border-radius:5px; }
+  body.detail-open #dGrip { display:block; }
+  #dGrip::after { content:""; position:absolute; left:4px; top:50%; width:3px; height:44px; margin-top:-22px; border-radius:2px; background:var(--border); }
+  #dGrip:hover::after, #dGrip:focus-visible::after, #dGrip.drag::after { background:var(--primary); height:72px; margin-top:-36px; }
+  #dGrip:focus-visible { outline:2px solid var(--primary); }
+  body.resizing { user-select:none; cursor:ew-resize; }
+  @media (max-width: 980px) { #dGrip { display:none !important; } }
+
+  /* ---------- Đầu vào, đầu ra, ví dụ ---------- */
+  #detail dl.io { margin:6px 0; }
+  #detail dl.io dt { font-weight:600; color:var(--text); margin-top:8px; }
+  #detail dl.io dd { margin:2px 0 0 0; padding-left:10px; border-left:2px solid var(--border); color:var(--text); }
+  #detail .ex { border:1px solid var(--border); border-radius:8px; padding:8px 10px; margin:8px 0; background:var(--sunken); }
+  #detail .ex > b { display:block; margin-bottom:4px; }
+  #detail .exl { display:block; margin:8px 0 3px; font-size:11px; font-weight:600; letter-spacing:.05em; text-transform:uppercase; color:var(--primary); }
+  #detail .ex pre { margin:0; padding:8px 10px; border-radius:6px; border:1px solid var(--border); background:var(--bg, transparent); color:var(--code); font:12px/1.5 ui-monospace,Menlo,monospace; white-space:pre-wrap; overflow-wrap:anywhere; max-height:320px; overflow:auto; }
+  #introText .note { border-left:3px solid var(--warn); background:var(--sunken); padding:8px 12px; border-radius:0 6px 6px 0; margin:10px 0; }
+</style>
+</head>
+<body>
+<div id="err"><div><h1>Không tải được thư viện 3D</h1><p class="muted">File này cần kết nối Internet để tải three.js từ cdn.jsdelivr.net. Hãy kiểm tra mạng rồi mở lại.</p></div></div>
+
+<div id="bar" class="panel" role="toolbar" aria-label="Ẩn hiện các phần">
+  <button id="openIntro" title="Phím I" style="border-color:var(--primary);color:var(--primary)">Giới thiệu dự án</button>
+  <span class="sep"></span>
+  <button data-toggle="controls" aria-pressed="true" title="Phím 1">Điều khiển</button>
+  <button data-toggle="stats" aria-pressed="true" title="Phím 2">Chỉ số</button>
+  <button data-toggle="story" aria-pressed="true" title="Phím 3">Diễn giải</button>
+  <span class="sep"></span>
+  <button data-toggle="labels" aria-pressed="true" title="Phím 4">Nhãn</button>
+  <button data-toggle="particles" aria-pressed="true" title="Phím 5">Hạt log</button>
+  <button data-toggle="grid" aria-pressed="true" title="Phím 6">Lưới nền</button>
+  <span class="sep"></span>
+  <button data-toggle="running" aria-pressed="true" title="Phím cách">Đang chạy</button>
+  <button id="themeBtn" title="Phím T">Giao diện: Tối</button>
+  <span class="sep"></span>
+  <button id="rvAll" title="Sao chép prompt gồm mọi ghi chú review, chia theo module">Review: 0</button>
+  <button id="hideAll" title="Phím H">Ẩn tất cả bảng</button>
+</div>
+
+<div id="controls" class="panel" role="region" aria-label="Điều khiển mô phỏng">
+  <h1>CyberShield cho Blocky — mô phỏng 3D</h1>
+  <p class="muted">Bản thiết kế gọn, chạy trong Kubernetes của Blocky: Alloy → Kafka → worker Go → Redis, Elasticsearch, PostgreSQL → Grafana. <b>Đây là thiết kế đề xuất, chưa triển khai; mọi con số là giả định, chưa đo.</b></p>
+
+  <h2>Kịch bản</h2>
+  <div id="scenarios"></div>
+
+  <h2>Tải vào</h2>
+  <label>Dòng log mỗi giây (mọi tenant) <b id="vEps"></b></label>
+  <input id="eps" type="range" min="0" max="1000" step="1" aria-label="Dòng log mỗi giây">
+  <label>Số tenant đang hoạt động <b data-val="sources"></b></label>
+  <input type="range" data-param="sources" min="1" max="2000" step="10" aria-label="Số tenant đang hoạt động">
+  <label>Tỉ lệ log của một tenant ồn ào <b data-val="hot" data-unit="%"></b></label>
+  <input type="range" data-param="hot" min="0" max="90" step="1" aria-label="Tỉ lệ log của một tenant ồn ào">
+
+  <h2>Alloy</h2>
+  <label>Tỉ lệ log giữ lại cho bảo mật <b data-val="keep" data-unit="%"></b></label>
+  <input type="range" data-param="keep" min="5" max="100" step="5" aria-label="Tỉ lệ log giữ lại cho bảo mật">
+  <h2>Kafka</h2>
+  <label>Broker <b data-val="brokers"></b></label>
+  <input type="range" data-param="brokers" min="3" max="12" step="1" aria-label="Số broker Kafka">
+  <label>Partition mỗi topic <b data-val="parts"></b></label>
+  <input type="range" data-param="parts" data-rebuild min="3" max="96" step="1" aria-label="Số partition mỗi topic">
+  <label class="check"><input type="checkbox" data-param="subkey"> Khóa partition = tenant + IP (thay vì chỉ tenant)</label>
+  <h2>Worker (normalizer và detection-worker)</h2>
+  <label>Số bản worker mỗi nhóm <b data-val="cons"></b></label>
+  <input type="range" data-param="cons" min="1" max="96" step="1" aria-label="Số bản worker mỗi nhóm">
+  <label>Sức xử lý mỗi worker (event/giây) <b data-val="cap"></b></label>
+  <input type="range" data-param="cap" min="500" max="20000" step="500" aria-label="Sức xử lý mỗi worker">
+  <h2>Vận hành</h2>
+  <label class="check"><input type="checkbox" data-param="auto"> Tự co giãn số worker theo lag</label>
+
+  <button id="reset">Xóa hàng đợi và bộ đếm</button>
+
+  <h2>Giải thích từng phần</h2>
+  <p class="muted">Bấm vào một khối trong cảnh 3D, hoặc chọn ở đây:</p>
+  <div class="chips" id="chips"></div>
+  <p class="muted" style="margin-top:8px">Kéo chuột để xoay, cuộn để phóng to. Bấm vào tiêu đề từng mục để thu gọn. Phím tắt: I mở giới thiệu dự án, T đổi giao diện sáng/tối, 1–6 ẩn hiện, phím cách tạm dừng, H ẩn tất cả.</p>
+</div>
+
+<div id="stats" class="panel" role="region" aria-label="Chỉ số" aria-live="off">
+  <h2 style="margin-top:0">Toàn hệ thống (mỗi giây)</h2>
+  <div class="row"><span>Log sinh ra</span><b id="sIn"></b></div>
+  <div class="row"><span>Bị bỏ (Kafka nghẽn)</span><b id="sDrop"></b></div>
+  <div class="row"><span>Đánh giá rule xong</span><b id="sProc"></b></div>
+
+  <h2>Alloy</h2>
+  <div class="row"><span>Rẽ sang Kafka</span><b id="sKept"></b></div>
+  <div class="row"><span>Chỉ vào Loki (không cần cho rule)</span><b id="sSkip"></b></div>
+  <div class="row"><span>Bị bỏ vì Kafka nghẽn</span><b id="sDropA"></b></div>
+  <h2>Kafka</h2>
+  <div class="row"><span>Ghi vào Kafka</span><b id="sAcc"></b></div>
+  <div class="row"><span>Cụm</span><b id="cKafka"></b></div>
+  <h2>Normalizer</h2>
+  <div class="row"><span>Worker</span><b id="cCons"></b></div>
+  <div class="row"><span>Lag normalizer</span><b id="sLagP"></b></div>
+  <div class="bar"><i id="bLagP"></i></div>
+  <div class="row"><span>Dead-letter topic (tổng)</span><b id="tDlq"></b></div>
+  <h2>Detection</h2>
+  <div class="row"><span>Lag detection-worker</span><b id="sLagD"></b></div>
+  <div class="bar"><i id="bLagD"></i></div>
+  <div class="row"><span>Độ trễ phát hiện (partition chậm nhất)</span><b id="sWait"></b></div>
+  <div class="row"><span>Alert đang mở</span><b id="tAlert"></b></div>
+  <h2>Vận hành</h2>
+  <div class="row"><span>Auto scaling</span><b id="cAuto"></b></div>
+
+  <h2>Tổng từ lúc bắt đầu</h2>
+  <div class="row"><span>Event đã xử lý</span><b id="tProc"></b></div>
+  <div class="row"><span>Log bị bỏ</span><b id="tDrop"></b></div>
+
+  <h2>Chú giải</h2>
+  <p class="legend muted">
+    <span><i class="dot" style="background:#38bdf8"></i>log liên quan bảo mật</span>
+    <span><i class="dot" style="background:#f97316"></i>dấu hiệu tấn công</span>
+    <span><i class="dot" style="background:#ef4444"></i>bị bỏ hoặc vào dead-letter</span>
+    <span><i class="dot" style="background:#a78bfa"></i>chỉ vào Loki</span>
+    <span><i class="dot" style="background:#22c55e"></i>ghi Elasticsearch</span>
+  </p>
+  <p class="muted" id="scale"></p>
+</div>
+
+<aside id="detail" class="panel" role="dialog" aria-labelledby="dTitle" tabindex="-1">
+  <button id="closeDetail" aria-label="Đóng phần giải thích">✕</button>
+  <span class="tag" id="dTag"></span>
+  <h1 id="dTitle"></h1>
+  <button id="dFold" class="fold">Thu gọn tất cả</button>
+  <div id="dBody"></div>
+  <section class="review ctx" aria-label="Context của module">
+    <h2 data-sec="d:ctx">Context của module này</h2>
+    <div id="ctxBody"></div>
+    <details id="ctxFull"><summary>Xem toàn bộ CONTEXT.md</summary><pre id="ctxMd"></pre></details>
+  </section>
+  <section class="review" aria-labelledby="rvTitle">
+    <h2 id="rvTitle" data-sec="d:review">Review và prompt sửa module này</h2>
+    <p class="muted">Ghi điều cần sửa. Ghi chú tự lưu trong trình duyệt. Bấm “Sao chép prompt” rồi dán vào một phiên Claude đang mở thư mục dự án; phiên đó chỉ sửa đúng thư mục của module này.</p>
+    <textarea id="rvText" data-review rows="5" aria-labelledby="rvTitle" placeholder="Ví dụ: thêm vấn đề “consumer rebalance liên tục” và cách xử lý; sửa lại phần use case cho ngắn hơn…"></textarea>
+    <label class="check"><input type="checkbox" id="rvFull"> Kèm toàn bộ CONTEXT.md trong prompt (dùng khi phiên Claude không đọc được file dự án)</label>
+    <div class="review-actions">
+      <button id="rvFix" hidden>Sửa ngay bằng Claude</button>
+      <button id="rvStop" hidden>Dừng</button>
+      <button id="rvCopy" data-review-copy>Sao chép prompt</button>
+      <button id="rvClear">Xóa ghi chú</button>
+      <span id="rvStatus" class="muted" role="status"></span>
+    </div>
+    <p class="muted" id="rvCloud" role="status" hidden></p>
+    <div id="rvProposal" hidden>
+      <h3>Đề xuất của Claude</h3>
+      <p class="muted" id="rvPropNote"></p>
+      <div id="rvPropBody"></div>
+      <div class="review-actions">
+        <button id="rvApply">Áp dụng</button>
+        <button id="rvDiscard">Bỏ đề xuất</button>
+      </div>
+    </div>
+    <div class="review-actions"><button id="rvRestore" hidden>Khôi phục nội dung gốc của module</button></div>
+    <p class="muted" id="rvPath"></p>
+  </section>
+</aside>
+<div id="dGrip" role="separator" aria-orientation="vertical" aria-label="Kéo để đổi chiều rộng bảng chi tiết" tabindex="0" title="Kéo để đổi chiều rộng. Bấm đúp để về mặc định. Phím ← → cũng dùng được."></div>
+<div id="intro" role="dialog" aria-modal="true" aria-labelledby="introTitle" tabindex="-1">
+  <div class="intro-box">
+    <header>
+      <div>
+        <h1 id="introTitle">CyberShield cho Blocky — giám sát bảo mật và phát hiện tấn công theo thời gian thực</h1>
+        <p class="muted">Dự án nội bộ · thiết kế đề xuất cho mọi tenant của Blocky · Go, Kafka, Redis, PostgreSQL, Elasticsearch, Docker / Kubernetes</p>
+      </div>
+      <button id="closeIntro" aria-label="Đóng phần giới thiệu">✕</button>
+    </header>
+    <div class="intro-body">
+      <nav aria-label="Mục lục" id="introToc"></nav>
+      <article id="introText">
+
+        <section id="i-overview"><h2>Tổng quan</h2>
+          <p><b>CyberShield</b> là một dự án nội bộ của Blocky: một đường ống phát hiện tấn công theo thời gian thực, dùng chính log mà các dịch vụ của Blocky đang ghi ra, cho toàn bộ tenant cùng lúc. Người dùng duy nhất là đội vận hành và bảo mật của Blocky.</p>
+          <p>Ý tưởng trong một câu: log đã có sẵn và đã mang tên tenant; chỉ cần rẽ phần liên quan bảo mật sang một đường ống riêng, đếm theo từng tenant, và báo cho đội vận hành khi có dấu hiệu tấn công.</p>
+          <div class="note"><b>Trạng thái.</b> Tài liệu này mô tả <b>thiết kế đề xuất</b>, chưa triển khai trên hạ tầng của Blocky. Mọi con số về lưu lượng và sức xử lý là giả định để minh họa, chưa đo. Mã nguồn hiện có là một bản chạy trong bộ nhớ, chưa nối Kafka, Redis, PostgreSQL hay Elasticsearch (xem mục “Hiện trạng mã nguồn”).</div>
+          <table>
+            <thead><tr><th>Câu hỏi</th><th>Trả lời</th></tr></thead>
+            <tbody>
+              <tr><td>Bảo vệ cái gì</td><td>Blocky, backend của nền tảng chatbot doanh nghiệp gắn knowledge base: người dùng của các công ty khách hàng tạo bot, nạp tài liệu, hỏi đáp.</td></tr>
+              <tr><td>Tenant là ai</td><td>Công ty khách hàng. Khoảng 800 tenant trên hai production (ước lượng gián tiếp từ tài liệu nội bộ, chưa phải số chính thức).</td></tr>
+              <tr><td>Ai dùng</td><td>Chỉ đội vận hành của Blocky, xem được mọi tenant. Tenant không truy cập hệ thống này.</td></tr>
+              <tr><td>Chạy ở đâu</td><td>Trong các cụm Kubernetes của Blocky; mỗi môi trường một bản riêng.</td></tr>
+              <tr><td>Công nghệ</td><td>Go, Kafka, Redis, PostgreSQL, Elasticsearch, Docker; giám sát bằng Prometheus và Grafana.</td></tr>
+            </tbody>
+          </table>
+        </section>
+        <section id="i-problem"><h2>Bài toán của Blocky</h2>
+          <p>Log của Blocky hiện đi từ container qua Alloy vào Loki và được xem trên Grafana. Cách này tốt cho việc gỡ lỗi, nhưng có năm khoảng trống về bảo mật:</p>
+          <ul>
+            <li><b>Không ai được báo.</b> Loki lưu log; nó không tự nhận ra mười lần đăng nhập sai liên tiếp. Phải có người nghĩ ra câu truy vấn và ngồi xem.</li>
+            <li><b>Lọc theo tenant chậm.</b> <code>tenant</code> nằm trong thân JSON chứ không phải nhãn của Loki, nên mọi truy vấn theo tenant đều phải quét và phân tích từng dòng.</li>
+            <li><b>Không thấy tấn công xuyên tenant.</b> Một IP thử mật khẩu trên hai mươi tenant, mỗi nơi vài lần, trông bình thường nếu nhìn từng tenant một.</li>
+            <li><b>Cách ly tenant dựa vào quy ước.</b> Trên Postgres, blocky tách tenant bằng schema và đặt <code>search_path</code> ở từng request. Sai một đường code là đọc nhầm dữ liệu của tenant khác, và hiện không có gì canh việc đó.</li>
+            <li><b>Sự kiện bảo mật nằm rải rác.</b> Đăng nhập ở Zitadel, truy cập ở Tyk, lỗi quyền ở blocky, kết nối mạng ở Cilium / Calico.</li>
+          </ul>
+          <p>CyberShield trả lời từng điểm: rule chạy liên tục và tự báo; tenant là trường được đánh chỉ mục; có rule nhìn xuyên tenant; có rule canh lệch tenant; mọi nguồn về một schema chung.</p>
+        </section>
+        <section id="i-compare"><h2>Khác gì Grafana, Sentry và các công cụ log tập trung</h2>
+          <p>Câu trả lời ngắn: CyberShield <b>không phải</b> công cụ log tập trung và cũng không phải một module nhỏ của Grafana hay Sentry. Nó thuộc một nhóm sản phẩm khác, thường gọi là <b>SIEM</b> (Security Information and Event Management). Ba nhóm này cùng nhận log nên dễ nhầm, nhưng chúng trả lời ba câu hỏi khác nhau cho ba nhóm người dùng khác nhau.</p>
+          <table>
+            <thead><tr><th></th><th>Grafana (kèm Loki, Prometheus)</th><th>Sentry</th><th>CyberShield</th></tr></thead>
+            <tbody>
+              <tr><td><b>Câu hỏi chính</b></td><td>Hệ thống có khỏe không? Chậm ở đâu?</td><td>Code lỗi ở dòng nào, ảnh hưởng bao nhiêu người dùng?</td><td>Có ai đang tấn công không? Ai xử lý, xử lý tới đâu?</td></tr>
+              <tr><td><b>Người dùng</b></td><td>SRE, DevOps, kỹ sư vận hành</td><td>Lập trình viên</td><td>Đội bảo mật (SOC analyst, security engineer)</td></tr>
+              <tr><td><b>Dữ liệu vào</b></td><td>Metric, log, trace về hiệu năng</td><td>Exception, stack trace, dữ liệu hiệu năng do SDK trong ứng dụng gửi lên</td><td>Event bảo mật: đăng nhập, truy cập, firewall, thay đổi quyền, đã chuẩn hóa về một schema</td></tr>
+              <tr><td><b>Cách phát hiện</b></td><td>Ngưỡng trên metric hoặc truy vấn log</td><td>Gom các lỗi giống nhau thành một issue</td><td>Rule tương quan theo đối tượng và thời gian: ví dụ 10 lần đăng nhập sai từ một IP trong 5 phút</td></tr>
+              <tr><td><b>Kết quả</b></td><td>Dashboard và cảnh báo vận hành</td><td>Issue gán cho lập trình viên sửa code</td><td>Alert có bằng chứng, gắn tenant, có trạng thái và ghi chú xử lý</td></tr>
+              <tr><td><b>Giả định về dữ liệu</b></td><td>Hệ thống của mình tự báo cáo trung thực</td><td>Ứng dụng của mình tự báo lỗi</td><td>Có thể có kẻ cố ý che giấu; cần giữ bằng chứng và lịch sử ai đã làm gì</td></tr>
+            </tbody>
+          </table>
+          <h3>Vì sao không chỉ dùng Grafana hoặc Sentry</h3>
+          <ul>
+            <li><b>Thiếu ngữ cảnh bảo mật.</b> Hai công cụ đó không có khái niệm mức nghiêm trọng của mối đe dọa, đối tượng bị tấn công, hay ánh xạ kỹ thuật tấn công. Viết được cảnh báo "nhiều lần đăng nhập sai" trên Grafana, nhưng mỗi rule phải tự dựng và không có quy trình điều tra đi kèm.</li>
+            <li><b>Thiếu vòng đời xử lý sự cố.</b> Alert bảo mật cần được nhận, phân công, điều tra, đóng hoặc đánh dấu báo động giả, và mọi bước phải được ghi lại. Đây là thứ CyberShield có sẵn ở mức tối thiểu (trạng thái và ghi chú trên alert).</li>
+            <li><b>Thiếu chống bão alert theo đối tượng.</b> Một cuộc brute-force sinh hàng nghìn event; CyberShield gộp theo bộ (rule, tenant, đối tượng) và có thời gian chờ để chỉ ra một alert.</li>
+            <li><b>Thiếu giải thích.</b> Mỗi alert của CyberShield kèm rule đã khớp, giá trị đã vượt ngưỡng và các event bằng chứng.</li>
+          </ul>
+          <h3>Phần giống nhau</h3>
+          <p>Nửa đầu của đường ống thì giống: nhận log, đẩy qua hàng đợi, chuẩn hóa, lưu vào kho tìm kiếm được. Nếu dừng ở đó, CyberShield đúng là một hệ thống log tập trung. Phần khác biệt nằm ở nửa sau: detection-worker, bộ đếm theo tenant, và alert có bằng chứng.</p>
+          <h3>Vị trí thật của dự án</h3>
+          <p>Sản phẩm cùng nhóm là các SIEM như Splunk Enterprise Security, Elastic Security, Microsoft Sentinel hay Wazuh. So với chúng, CyberShield là một <b>công cụ nội bộ nhỏ</b>: vài rule viết riêng cho Blocky, không có agent, không có kho tích hợp, không tự động phản ứng. Lý do tự xây thay vì mua: nguồn log chỉ có bốn loại và đã có sẵn tenant, dữ liệu của STACKIT không được rời STACKIT, và các rule giá trị nhất (xuyên tenant, lệch tenant) là đặc thù của Blocky.</p>
+          <p>CyberShield không thay Loki và Grafana. Loki vẫn giữ toàn bộ log cho vận hành; CyberShield chỉ nhận phần liên quan bảo mật, và dùng chính Grafana đó để hiển thị (xem <button data-goto="console">API và Grafana</button>).</p>
+        </section>
+        <section id="i-users"><h2>Người dùng</h2>
+          <p>Chỉ có một nhóm người dùng: <b>đội vận hành và bảo mật của Blocky</b>. Họ xem được alert của mọi tenant. Vì vậy hệ thống không cần giao diện cho tenant, không cần phân quyền theo tenant, và không mở ra Internet.</p>
+          <table>
+            <thead><tr><th>Việc</th><th>Làm ở đâu</th></tr></thead>
+            <tbody>
+              <tr><td>Nhận tin khi có alert mức cao</td><td>Kênh chat của đội, qua webhook</td></tr>
+              <tr><td>Xem danh sách alert, lọc theo tenant và mức độ</td><td>Dashboard trên Grafana sẵn có</td></tr>
+              <tr><td>Điều tra: xem các event quanh thời điểm đó</td><td>Dashboard điều tra (nguồn Elasticsearch)</td></tr>
+              <tr><td>Đổi trạng thái, ghi chú, bật / tắt rule</td><td>API nhỏ của CyberShield, đăng nhập bằng Zitadel</td></tr>
+              <tr><td>Theo dõi sức khỏe đường ống</td><td>Dashboard Prometheus</td></tr>
+            </tbody>
+          </table>
+          <p>Hệ quả về quyền riêng tư: người vận hành nhìn thấy <code>user_id</code>, IP và hành động của người dùng thuộc mọi tenant. Quyền vào nên giới hạn theo nhóm trong Zitadel, và mỗi lần đổi trạng thái alert nên ghi lại ai đã làm.</p>
+        </section>
+        <section id="i-flow"><h2>Luồng dữ liệu từ đầu đến cuối</h2>
+          <ol>
+            <li><b>Dịch vụ của Blocky ghi log</b> ra stdout, đã có tenant. <button data-goto="logs">Xem trên mô phỏng</button></li>
+            <li><b>Alloy</b> vẫn đẩy toàn bộ vào Loki, và rẽ phần liên quan bảo mật sang Kafka. <button data-goto="alloy">Xem</button></li>
+            <li><b>Kafka</b> giữ log chờ xử lý, chia partition theo tenant. <button data-goto="bus">Xem</button></li>
+            <li><b>Normalizer</b> (Go) đổi log về schema chung, bỏ email, ghi Elasticsearch, chuyển tiếp. <button data-goto="processor">Xem</button></li>
+            <li><b>Detection worker</b> (Go) đếm trên Redis theo tenant và so với ngưỡng của rule. <button data-goto="detector">Xem</button></li>
+            <li><b>Alert</b> được gộp và lưu vào PostgreSQL. <button data-goto="alerts">Xem</button></li>
+            <li><b>Đội vận hành</b> nhận thông báo và điều tra trên Grafana. <button data-goto="console">Xem</button></li>
+          </ol>
+          <p>Log không xử lý được đi vào <button data-goto="dlq">dead-letter topic</button> thay vì làm kẹt đường ống.</p>
+          <p>Điểm đáng chú ý của thiết kế: không dịch vụ nào của Blocky phải sửa để bật CyberShield, và nếu CyberShield chết thì Blocky và Loki vẫn chạy bình thường.</p>
+        </section>
+        <section id="i-arch"><h2>Kiến trúc</h2>
+          <table>
+            <thead><tr><th>Thành phần</th><th>Có sẵn hay mới</th><th>Vai trò</th></tr></thead>
+            <tbody>
+              <tr><td>blocky, Zitadel, Tyk, Cilium / Calico</td><td>Có sẵn</td><td>Sinh log</td></tr>
+              <tr><td>Alloy</td><td>Có sẵn, thêm một nhánh cấu hình</td><td>Thu log, lọc, ghi thêm sang Kafka</td></tr>
+              <tr><td>Loki, Grafana, Prometheus</td><td>Có sẵn</td><td>Log vận hành; hiển thị; metric</td></tr>
+              <tr><td>Kafka</td><td><b>Mới</b></td><td>Hàng đợi bền giữa thu và xử lý</td></tr>
+              <tr><td>Normalizer, detection worker, API</td><td><b>Mới</b>, viết bằng Go</td><td>Chuẩn hóa; phát hiện; thao tác trên alert</td></tr>
+              <tr><td>Redis</td><td>Có sẵn loại này; nên dùng bản riêng</td><td>Bộ đếm cửa sổ trượt, chống trùng</td></tr>
+              <tr><td>PostgreSQL</td><td>Có sẵn loại này; database riêng</td><td>Alert, rule</td></tr>
+              <tr><td>Elasticsearch</td><td><b>Mới</b></td><td>Kho event để tìm kiếm theo tenant</td></tr>
+            </tbody>
+          </table>
+          <h3>Bốn môi trường, bốn bản độc lập</h3>
+          <p>Blocky chạy trên Kubernetes ở bốn môi trường: htz-dev (Hetzner), staging và prod (AWS), stackit (prod chủ quyền EU trên STACKIT). CyberShield triển khai một bản đầy đủ trong mỗi môi trường. Không có thành phần nào dùng chung giữa prod và stackit, vì log của STACKIT không được rời STACKIT.</p>
+          <h3>Ba quyết định thiết kế chính</h3>
+          <ul>
+            <li><b>Lấy log từ Alloy, không bắt dịch vụ gửi.</b> Không phải sửa blocky, và bật / tắt được bằng cấu hình.</li>
+            <li><b>Tenant là khóa của mọi thứ.</b> Khóa partition, khóa bộ đếm, cột của alert. Một tenant ồn ào chỉ làm chậm chính nó.</li>
+            <li><b>Tách thu khỏi xử lý bằng Kafka.</b> Worker chậm hay đang triển khai lại thì log nằm chờ, không mất.</li>
+          </ul>
+        </section>
+        <section id="i-stack"><h2>Công nghệ và lý do chọn</h2>
+          <table>
+            <thead><tr><th>Công nghệ</th><th>Dùng cho</th><th>Vì sao</th></tr></thead>
+            <tbody>
+              <tr><td>Go</td><td>Normalizer, detection worker, API</td><td>Goroutine và channel hợp với việc đọc theo lô và xử lý song song; một file chạy, image nhỏ. Lưu ý: Blocky chủ yếu dùng Python và TypeScript, nên đây là một ngôn ngữ thêm cho đội.</td></tr>
+              <tr><td>Kafka</td><td>Hàng đợi</td><td>Giữ được log khi worker chậm, phát lại được, chia tải theo partition.</td></tr>
+              <tr><td>Redis</td><td>Bộ đếm cửa sổ trượt, chống trùng</td><td>Nhanh, có thời hạn cho từng khóa, dùng chung được giữa nhiều worker.</td></tr>
+              <tr><td>PostgreSQL</td><td>Alert, rule</td><td>Ràng buộc duy nhất và upsert để gộp alert chắc chắn.</td></tr>
+              <tr><td>Elasticsearch</td><td>Kho event</td><td>Tìm theo trường (tenant, user, IP) nhanh hơn lọc trong thân JSON của Loki.</td></tr>
+              <tr><td>Docker, Kubernetes, Helm, ArgoCD</td><td>Đóng gói và triển khai</td><td>Đúng cách Blocky đang triển khai mọi dịch vụ.</td></tr>
+              <tr><td>Prometheus, Grafana</td><td>Giám sát và hiển thị</td><td>Đã có sẵn; không phải xây giao diện riêng.</td></tr>
+            </tbody>
+          </table>
+          <h3>Câu hỏi chắc chắn sẽ bị hỏi: sao không dùng luôn Loki?</h3>
+          <p>Dùng được, với ruler của Loki để viết cảnh báo theo LogQL, và đó là phương án ít tốn công nhất. CyberShield chọn đường riêng vì ba lý do: rule có trạng thái theo cửa sổ và đếm giá trị khác nhau xuyên tenant khó viết bằng LogQL; alert cần được gộp, có trạng thái và có bằng chứng chứ không chỉ là một lần bắn cảnh báo; và tìm theo tenant trên Loki phải quét thân JSON. Đổi lại là ba hệ thống có trạng thái phải vận hành thêm. Nếu đội hạ tầng không chấp nhận chi phí đó thì phương án Loki là lựa chọn hợp lý.</p>
+        </section>
+        <section id="i-data"><h2>Mô hình dữ liệu</h2>
+          <h3>Event (Elasticsearch và topic normalized)</h3>
+          <table>
+            <thead><tr><th>Trường</th><th>Ý nghĩa</th></tr></thead>
+            <tbody>
+              <tr><td><code>event_id</code></td><td>Sinh ổn định từ nội dung; xử lý lại không tạo bản trùng</td></tr>
+              <tr><td><code>tenant</code></td><td>Tên tenant; bắt buộc. Không xác định được thì vào dead-letter</td></tr>
+              <tr><td><code>env</code></td><td>Môi trường (prod, stackit…)</td></tr>
+              <tr><td><code>source</code></td><td>blocky, zitadel, tyk, network</td></tr>
+              <tr><td><code>event_type</code></td><td>authentication_failure, authorization_failure, api_request, network_connection…</td></tr>
+              <tr><td><code>occurred_at</code></td><td>Thời điểm xảy ra theo nguồn</td></tr>
+              <tr><td><code>user_id</code>, <code>src_ip</code>, <code>action</code>, <code>status</code></td><td>Có khi nguồn cung cấp</td></tr>
+              <tr><td><code>attributes</code></td><td>Phần còn lại, không đánh chỉ mục từng trường</td></tr>
+            </tbody>
+          </table>
+          <p><code>user_email</code> có trong log gốc nhưng <b>không</b> được đưa vào event.</p>
+          <h3>Alert và rule (PostgreSQL)</h3>
+          <ul>
+            <li><b>rules</b>: loại (ngưỡng, đếm giá trị khác nhau), điều kiện lọc, khóa gộp, cửa sổ, ngưỡng, phạm vi (theo tenant hoặc xuyên tenant), ngưỡng riêng theo tenant.</li>
+            <li><b>alerts</b>: fingerprint, rule, tenant (trống nếu xuyên tenant), mức nghiêm trọng, trạng thái, lần đầu và lần cuối thấy, số lần xuất hiện, giá trị đã khớp, danh sách event làm bằng chứng, ghi chú.</li>
+          </ul>
+          <p>Xem chi tiết ở <button data-goto="store">Elasticsearch</button> và <button data-goto="alerts">PostgreSQL</button>.</p>
+        </section>
+        <section id="i-rules"><h2>Các rule phát hiện</h2>
+          <table>
+            <thead><tr><th>Rule</th><th>Điều kiện (ngưỡng là đề xuất ban đầu)</th><th>Nguồn log</th></tr></thead>
+            <tbody>
+              <tr><td>Brute-force đăng nhập</td><td>Từ 10 lần đăng nhập sai của cùng (tenant, IP) trong 5 phút</td><td>Zitadel</td></tr>
+              <tr><td>Dò mật khẩu trên nhiều tenant</td><td>Một IP đăng nhập sai trên từ 5 tenant khác nhau trong 10 phút</td><td>Zitadel</td></tr>
+              <tr><td>Quét đường dẫn API</td><td>Một IP nhận 404 / 403 trên từ 30 đường dẫn khác nhau trong 1 phút</td><td>Tyk</td></tr>
+              <tr><td>Quét cổng</td><td>Một nguồn bị chặn trên từ 20 cổng khác nhau trong 1 phút</td><td>Cilium / Calico (nếu bật log luồng mạng)</td></tr>
+              <tr><td>Lưu lượng bất thường</td><td>Một (tenant, user) hoặc một IP vượt ngưỡng request trong 1 phút</td><td>Tyk, blocky</td></tr>
+              <tr><td>Export hàng loạt</td><td>Từ 50 lần export của cùng (tenant, user) trong 5 phút</td><td>blocky</td></tr>
+              <tr><td>Lệch tenant</td><td>Tenant trong token khác tenant mà request chạm tới, dù chỉ một lần</td><td>blocky (cần ghi thêm trường)</td></tr>
+            </tbody>
+          </table>
+          <p>Ba rule đầu và rule lưu lượng bất thường đủ để bắt đầu. Rule lệch tenant có giá trị cao nhất với Blocky nhưng cần blocky ghi thêm schema / database thực sự được dùng trong mỗi request; đó là thay đổi phía blocky và cần đội đó đồng ý.</p>
+          <p>Mỗi rule tự mô tả bằng lời thường, và mỗi alert kèm giá trị đã khớp cùng các event bằng chứng. Xem <button data-goto="detector">Detection worker</button> và <button data-goto="windows">Redis</button>.</p>
+        </section>
+        <section id="i-security"><h2>Dữ liệu cá nhân và bảo mật của chính CyberShield</h2>
+          <p>CyberShield đọc log của mọi tenant, nên bản thân nó là một mục tiêu và là một nơi chứa dữ liệu cá nhân. Sáu nguyên tắc:</p>
+          <ul>
+            <li><b>Không lưu email.</b> Log của blocky gắn <code>user_email</code> vào mọi dòng. Normalizer bỏ trường này; event chỉ có <code>user_id</code>.</li>
+            <li><b>Thời hạn giữ rõ ràng.</b> Event trong Elasticsearch và message trên Kafka tự hết hạn (đề xuất 30 ngày và vài ngày; cần đội Blocky chốt).</li>
+            <li><b>Dữ liệu ở đâu thì nằm ở đó.</b> Mỗi môi trường một bản riêng; log của STACKIT không rời STACKIT.</li>
+            <li><b>Chỉ đội vận hành truy cập.</b> Đăng nhập bằng Zitadel, giới hạn theo nhóm; API không khai báo trên gateway.</li>
+            <li><b>Quyền tối thiểu.</b> Tài khoản database riêng chỉ có quyền trên database của CyberShield; network policy chỉ cho worker nói chuyện với đúng dịch vụ nó cần; bí mật lấy từ Infisical.</li>
+            <li><b>Ghi lại thao tác.</b> Ai đổi trạng thái alert, ai sửa rule.</li>
+          </ul>
+          <div class="note">Việc <code>user_email</code> nằm trong mọi dòng log gốc ở Loki là một vấn đề riêng của Blocky về GDPR. CyberShield không sửa được vấn đề đó; nó chỉ tránh nhân bản thêm.</div>
+        </section>
+        <section id="i-scale"><h2>Khả năng mở rộng và chịu lỗi</h2>
+          <p>Lưu lượng log thật của Blocky chưa được đo cho thiết kế này. Các con số trong mô phỏng là giả định để thấy hệ thống phản ứng thế nào, không phải cam kết.</p>
+          <ul>
+            <li><b>Mở rộng ngang.</b> Thêm bản worker để tăng sức xử lý, tối đa bằng số partition. Muốn hơn nữa thì tăng partition.</li>
+            <li><b>Tenant ồn ào.</b> Khóa partition là tenant nên một tenant bị tấn công chỉ làm trễ partition của nó. Thử kịch bản 3 trong mô phỏng.</li>
+            <li><b>Quá tải.</b> Worker chậm thì lag tăng và alert trễ, không mất dữ liệu. Chỉ khi vượt trần ghi của Kafka thì Alloy mới bỏ log ở nhánh bảo mật; Loki không bị ảnh hưởng.</li>
+            <li><b>Xử lý lại an toàn.</b> <code>event_id</code> ổn định, ghi Elasticsearch theo id, bộ đếm dùng tập, alert dùng upsert: chạy lại không tạo bản trùng.</li>
+            <li><b>Message hỏng.</b> Thử lại có giới hạn rồi vào dead-letter topic.</li>
+            <li><b>CyberShield chết.</b> Blocky và Loki không bị ảnh hưởng. Cần cảnh báo khi đường ống im lặng, vì im lặng trông giống như không có tấn công.</li>
+          </ul>
+          <p>Xem <button data-goto="bus">Kafka</button>, <button data-goto="processor">Normalizer</button> và <button data-goto="platform">Vận hành</button>.</p>
+        </section>
+        <section id="i-ops"><h2>Triển khai và giám sát</h2>
+          <h3>Tại máy lập trình</h3>
+          <p>Một file Docker Compose dựng Kafka, Redis, PostgreSQL, Elasticsearch, Prometheus và Grafana; một trình sinh log giả lập phát ra log theo đúng dạng của blocky, Zitadel và Tyk.</p>
+          <h3>Trên cụm của Blocky</h3>
+          <ul>
+            <li>Mỗi worker một image; Helm chart đặt trong repo workloads; ArgoCD đồng bộ từng môi trường.</li>
+            <li>Thứ tự bật: htz-dev → staging → prod → stackit, mỗi bước chạy song song một thời gian và so alert với thực tế.</li>
+            <li>Nhánh Kafka của Alloy bật / tắt bằng cấu hình, nên quay lui không cần triển khai lại dịch vụ nào.</li>
+          </ul>
+          <h3>Bốn chỉ số cần nhìn mỗi ngày</h3>
+          <table>
+            <thead><tr><th>Chỉ số</th><th>Ý nghĩa khi xấu</th></tr></thead>
+            <tbody>
+              <tr><td>Lag của Kafka theo nhóm</td><td>Alert đang đến trễ</td></tr>
+              <tr><td>Độ trễ từ lúc xảy ra tới lúc có alert</td><td>Mục tiêu đề xuất: dưới 30 giây ở mức bình thường</td></tr>
+              <tr><td>Số log Alloy bỏ, số message vào dead-letter</td><td>Đang mù một phần</td></tr>
+              <tr><td>Thông lượng của normalizer</td><td>Về 0 trong giờ làm việc nghĩa là đường ống chết</td></tr>
+            </tbody>
+          </table>
+          <p>Xem <button data-goto="platform">Vận hành</button>.</p>
+        </section>
+        <section id="i-code"><h2>Hiện trạng mã nguồn</h2>
+          <p>Nói rõ để không ai hiểu nhầm giữa thiết kế và thứ đang chạy được:</p>
+          <table>
+            <thead><tr><th>Phần</th><th>Trạng thái</th></tr></thead>
+            <tbody>
+              <tr><td>Backend Go trong thư mục <code>backend/</code></td><td>Chạy được, có kiểm thử, nhưng mọi thứ nằm trong bộ nhớ: hàng đợi, bộ đếm, kho event, kho alert. Chỉ dùng thư viện chuẩn của Go.</td></tr>
+              <tr><td>Rule ngưỡng và rule đếm giá trị khác nhau, gộp alert, dead-letter</td><td>Đã có trong bản chạy trong bộ nhớ.</td></tr>
+              <tr><td>Kafka, Redis, PostgreSQL, Elasticsearch thật</td><td>Chưa nối.</td></tr>
+              <tr><td>Tenant trong event, rule xuyên tenant, rule lệch tenant</td><td>Chưa có; bản hiện tại không có khái niệm tenant.</td></tr>
+              <tr><td>Nhận log từ Alloy qua Kafka, bộ ánh xạ cho blocky / Zitadel / Tyk</td><td>Chưa có; bản hiện tại nhận event qua HTTP.</td></tr>
+              <tr><td>Prometheus, Grafana, Helm chart</td><td>Chưa có.</td></tr>
+              <tr><td>Giao diện web và AI Copilot của bản trước</td><td>Có trong repo nhưng không thuộc bản gọn này.</td></tr>
+            </tbody>
+          </table>
+          <p>Số đo thật duy nhất là benchmark của bản chạy trong bộ nhớ (1.000, 5.000 và 10.000 event/giây trên 2 vCPU), nằm trong thư mục <code>docs/</code>. Nó không nói gì về hiệu năng khi có Kafka và Elasticsearch.</p>
+        </section>
+        <section id="i-roadmap"><h2>Lộ trình đề xuất</h2>
+          <ol>
+            <li><b>Chạy được tại máy.</b> Docker Compose với Kafka, Redis, PostgreSQL, Elasticsearch; nối các adapter thật vào backend Go; thêm tenant vào event, bộ đếm và alert; trình sinh log giả lập theo dạng log của Blocky.</li>
+            <li><b>Đo.</b> Prometheus và Grafana; đo thông lượng và độ trễ thật tại máy trước khi nói bất kỳ con số nào.</li>
+            <li><b>Bốn rule đầu.</b> Brute-force, dò mật khẩu xuyên tenant, quét đường dẫn, lưu lượng bất thường.</li>
+            <li><b>Xin ý kiến đội hạ tầng.</b> Trình bày chi phí vận hành Kafka và Elasticsearch trên hai production; chốt phương án, kể cả phương án chỉ dùng Loki.</li>
+            <li><b>htz-dev và staging.</b> Bật nhánh Kafka của Alloy, chạy song song, chỉnh ngưỡng theo tenant.</li>
+            <li><b>Prod và stackit.</b> Hai bản tách biệt; rà soát dữ liệu cá nhân trước khi bật.</li>
+            <li><b>Rule lệch tenant.</b> Sau khi blocky ghi thêm trường cần thiết.</li>
+          </ol>
+          <h3>Những điều còn chưa biết</h3>
+          <ul>
+            <li>Lưu lượng log thật mỗi giây và tỉ lệ log liên quan bảo mật.</li>
+            <li>Log của blocky có IP client hay không; log của Zitadel và Tyk có đủ chi tiết hay không.</li>
+            <li>Chính sách giữ log hiện tại của Loki, để đặt thời hạn giữ của CyberShield cho nhất quán.</li>
+            <li>Đội hạ tầng có chấp nhận vận hành Kafka và Elasticsearch hay không.</li>
+          </ul>
+        </section>
+        <section class="review" id="rvOverview" aria-labelledby="rvOvTitle">
+          <h2 id="rvOvTitle" data-nonumber>Review phần giới thiệu chung</h2>
+          <p class="muted">Ghi điều cần sửa trong phần giới thiệu (thư mục <code>modules/00-overview/</code>), rồi sao chép prompt và dán vào một phiên Claude.</p>
+          <textarea id="rvOvText" rows="4" aria-labelledby="rvOvTitle" placeholder="Ví dụ: mục Lộ trình cần thêm giai đoạn tải thử; mục Bảo mật viết ngắn lại…"></textarea>
+          <div class="review-actions">
+            <button id="rvOvCopy">Sao chép prompt</button>
+            <span id="rvOvStatus" class="muted" role="status"></span>
+          </div>
+          <p class="muted" id="rvOvCloud" hidden></p>
+        </section>
+      </article>
+    </div>
+  </div>
+</div>
+
+<div id="story" class="panel" role="status" aria-live="polite">
+  <h2 style="margin-top:0">Chuyện gì đang xảy ra</h2>
+  <div id="storyText"></div>
+</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script>window.addEventListener('error', function (e) { if (e.target && e.target.tagName === 'SCRIPT') document.getElementById('err').style.display = 'flex'; }, true);</script>
+<script type="module">
+// ── core/js/0-imports.js ──
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ── core/js/1-state.js ──
+/* ======================================================================
+   TRẠNG THÁI DÙNG CHUNG VÀ CÁC ĐIỂM ĐĂNG KÝ (lõi)
+   Mỗi module trong modules/ tự đăng ký phần của mình vào các mảng dưới đây;
+   lõi chỉ gọi lần lượt. Nhờ vậy mỗi khối sửa file của mình mà không đụng lõi.
+
+   Mọi con số sức xử lý trong mô phỏng là GIẢ ĐỊNH THIẾT KẾ, không phải kết quả đo.
+   ====================================================================== */
+const P = { eps: 2000, sources: 800, hot: 0 };         // eps: dòng log/giây; sources: số tenant đang hoạt động; hot: % lưu lượng của một tenant ồn ào
+const RATE = { poison: 0.0005, attack: 0.03 };            // tỉ lệ log không xử lý được; tỉ lệ event là dấu hiệu tấn công (giả định)
+const S = { r: {}, tot: { proc: 0, drop: 0, dlq: 0, attack: 0 } };
+
+const STAGES = [];       // (f) => void   — một tầng của mô hình; chạy theo thứ tự thư mục modules/01-…, 02-…, …
+const RESETS = [];       // () => void    — xóa trạng thái riêng của khối khi đổi kịch bản
+const HUDS = [];         // (r) => void   — cập nhật các ô số liệu của khối
+const STORIES = [];      // (r) => [{ level: 'main' | 'note', html }]  — câu diễn giải của khối
+const THEME_HOOKS = [];  // (t) => void   — đổi màu vật thể 3D của khối khi đổi giao diện
+const SCENARIOS = [];
+const LANE_NODES = [];   // { key, title, sub, color, x: () => số, dx? } — khối consumer đặt trên mỗi làn partition (module bus dựng)    // { key, label, values } — thêm bằng addScenario()
+
+const INFO = {}, SHORT = {};      // nội dung giải thích; mỗi khối gán INFO.<khóa> và SHORT.<khóa>
+const MODULE_DIRS = {"overview":"00-overview","logs":"01-logs","alloy":"02-alloy","bus":"04-bus","processor":"05-processor","dlq":"06-dlq","store":"07-store","detector":"09-detector","windows":"10-windows","alerts":"11-alerts","console":"12-console","platform":"13-platform"};
+const MODULE_FILES = {"overview":["intro/010-overview.html","intro/020-problem.html","intro/025-compare.html","intro/030-users.html","intro/040-features.html","intro/050-flow.html","intro/060-arch.html","intro/070-stack.html","intro/100-ai.html","intro/110-security.html","intro/130-ops.html","intro/140-deploy.html","intro/150-api.html","intro/160-code.html","intro/170-howto.html","intro/180-roadmap.html"],"logs":["info.js","io.js","scene.js"],"alloy":["controls.html","info.js","io.js","model.js","scene.js","stats.html","ui.js"],"bus":["controls.html","info.js","intro/120-scale.html","io.js","model.js","scene.js","stats.html","ui.js"],"processor":["controls.html","info.js","io.js","model.js","scene.js","stats.html","ui.js"],"dlq":["info.js","io.js","scene.js","stats.html","ui.js"],"store":["info.js","intro/080-data.html","io.js","scene.js"],"detector":["info.js","intro/090-rules.html","io.js","model.js","scene.js","stats.html","ui.js"],"windows":["info.js","io.js","scene.js"],"alerts":["info.js","io.js","scene.js","stats.html","ui.js"],"console":["info.js","io.js","scene.js"],"platform":["controls.html","info.js","io.js","model.js","scene.js","stats.html","ui.js"]};
+const MODULE_PARAMS = {"overview":[],"logs":[],"alloy":["keep"],"bus":["brokers","parts","subkey"],"processor":["cons","cap"],"dlq":[],"store":[],"detector":[],"windows":[],"alerts":[],"console":[],"platform":["auto"]};
+const CONTEXT_MD = "# CONTEXT — Mô phỏng 3D CyberShield cho Blocky (đọc file này trước khi sửa bất cứ thứ gì)\n\nCyberShield ở đây là **dự án nội bộ của Blocky**: phát hiện tấn công theo thời gian thực cho mọi tenant, dùng log sẵn có. Người dùng duy nhất là đội vận hành của Blocky. Đây là **bản gọn, là thiết kế đề xuất, chưa triển khai**.\n\nFile người dùng mở là `docs/simulation-3d.html`. Đó là **file sinh ra**; không sửa trực tiếp.\nNguồn nằm trong `docs/simulation/`, chia thành **module độc lập**: mỗi thành phần của hệ thống là một thư mục riêng.\n\n## 1. Cách làm việc: review trong trình duyệt → prompt → sửa đúng một module\n\n1. Mở `docs/simulation-3d.html`, bấm vào một khối (hoặc chọn ở mục \"Giải thích từng phần\").\n2. Cuối bảng chi tiết có ô **\"Review và prompt sửa module này\"**. Ghi điều cần sửa; ghi chú tự lưu trong trình duyệt (localStorage, khóa `cybershield-sim-review`).\n3. Bấm **\"Sao chép prompt\"** rồi dán vào một phiên Claude đang mở thư mục dự án. Prompt đã ghi sẵn thư mục module được phép sửa.\n4. Nút **\"Review: N\"** trên thanh công cụ sao chép một prompt gồm mọi ghi chú, chia theo module.\n5. Mọi mục trong bảng chi tiết đều thu gọn được (bấm tiêu đề, hoặc nút \"Thu gọn tất cả\"); trạng thái được nhớ và dùng chung cho mọi module.\n6. Mục **\"Context của module này\"** hiện thư mục, danh sách file, tham số và quy tắc của module; phần này được kèm sẵn vào prompt. Có thể tick \"Kèm toàn bộ CONTEXT.md\" để prompt tự đủ. Nội dung file này được nhúng vào file 3D lúc build, nên sửa file này xong phải build lại.\n7. Phần giới thiệu chung có ô review riêng ở cuối bảng \"Giới thiệu dự án\" (module `00-overview`).\n\nMở file HTML trên máy thì trang không tự gọi được Claude; nó chỉ soạn prompt.\n\n**Bản chạy trong Claude (artifact)** của cùng file này có thêm, không cần dán:\n- Ghi chú review tự lưu vào kho dữ liệu của trang: `reviews/\u003ckhóa>` `{key, module, dir, text, status, updatedAt}`.\n- Nút **\"Sửa ngay bằng Claude\"**: Claude soạn lại phần chữ của module (tên ngắn, tiêu đề, nhãn, vai trò, hoạt động, use case, vấn đề, công nghệ); người dùng xem đề xuất rồi bấm \"Áp dụng\". Bản đã áp dụng lưu ở `content/\u003ckhóa>` và đè lên nội dung gốc khi trang mở. \"Khôi phục nội dung gốc\" xóa bản đó.\n- Yêu cầu vượt ngoài phần chữ (khối 3D, mô hình, thanh điều khiển, phần giới thiệu) không sửa tại trang được; ghi chú nằm lại trong `reviews/`.\n\n**Việc của phiên Claude khi người dùng nhắn \"xử lý review\" hoặc \"đồng bộ nội dung về file nguồn\":**\n1. Đọc `reviews/` và `content/` của artifact (db_list / db_get).\n2. Với mỗi `content/\u003ckhóa>`: chép nội dung vào `modules/\u003cNN-khóa>/info.js` (chữ giữa hai dấu \\` đổi thành `\u003ccode>…\u003c/code>`), rồi xóa tài liệu `content/\u003ckhóa>`.\n3. Với mỗi `reviews/\u003ckhóa>`: sửa trong thư mục module tương ứng, rồi xóa tài liệu `reviews/\u003ckhóa>`.\n4. Build, ghi lại file vào máy người dùng, xuất bản lại artifact.\n\nMã của phần này nằm ở `core/js/11-cloud.js`. Dữ liệu từ Claude và từ kho dữ liệu luôn được coi là chữ thường và escape trước khi hiển thị.\n\nVì mỗi module là một thư mục riêng, có thể chạy nhiều phiên cùng lúc, **mỗi phiên một module**, không đụng nhau.\nChỉ một phiên chạy `node docs/simulation/build.mjs` ở cuối (hoặc mỗi phiên tự chạy; lệnh build luôn ghép lại từ đầu nên chạy nhiều lần không sao).\n\n## 2. Quy tắc cho phiên sửa một module\n\n- Chỉ sửa trong `docs/simulation/modules/\u003cNN-khóa>/` được giao.\n- Cần sửa `core/`, `index.html`, `build.mjs` hoặc module khác → **dừng lại**, nói rõ cần gì và vì sao, chờ người dùng đồng ý.\n- Sửa xong chạy `node docs/simulation/build.mjs` (không cần cài gì ngoài Node). Lệnh này kiểm tra cú pháp JS và hợp đồng ở mục 5; lỗi thì sửa cho tới khi qua.\n- Giao diện và nội dung viết bằng tiếng Việt.\n\n## 3. Bản đồ module\n\n| Thư mục | Khóa | Thành phần | File có trong module |\n|---|---|---|---|\n| `00-overview` | overview | Phần giới thiệu chung | intro/ |\n| `01-logs` | logs | Nguồn log của Blocky (blocky, Zitadel, Tyk, Cilium / Calico) | info, io, scene |\n| `02-alloy` | alloy | Alloy: thu log, lọc, rẽ nhánh sang Kafka; Loki sẵn có | info, io, scene, model, ui, controls, stats |\n| `04-bus` | bus | Kafka, các làn partition (khóa: tenant) | info, io, scene, model, ui, controls, stats, intro/120-scale |\n| `05-processor` | processor | Normalizer (worker Go) | info, io, scene, model, ui, controls, stats |\n| `06-dlq` | dlq | Dead-letter topic | info, io, scene, ui, stats |\n| `07-store` | store | Elasticsearch | info, io, scene, intro/080-data |\n| `09-detector` | detector | Detection worker (Go) | info, io, scene, model, ui, stats, intro/090-rules |\n| `10-windows` | windows | Redis | info, io, scene |\n| `11-alerts` | alerts | PostgreSQL (alert, rule) | info, io, scene, ui, stats |\n| `12-console` | console | API (Go Gin) + Grafana + thông báo | info, io, scene |\n| `13-platform` | platform | Vận hành: Kubernetes, Helm, ArgoCD, Prometheus, auto scaling | info, io, scene, model, ui, controls, stats |\n\nSố đầu thư mục quyết định thứ tự ghép, tức là thứ tự các tầng của mô hình. Không đổi tên thư mục.\n\nThư mục module có file `REMOVED.md` (01-sources, 01a-push, 01b-forward, 01c-pull, 02-edge, 03-ingestion, 08-archive) và file giới thiệu bắt đầu bằng `\u003c!-- removed` thuộc các phiên bản trước; build bỏ qua chúng, có thể xóa.\n\n## 4. Mỗi file trong một module làm gì (file nào không cần thì không tạo)\n\n| File | Nội dung |\n|---|---|\n| `info.js` | `SHORT.\u003ckhóa> = '…'` và `INFO.\u003ckhóa> = { title, tag, role, how[], use[], issues[[tên, nguyên nhân, cách xử lý]], stack, live(r) }` — nội dung bảng chi tiết khi bấm vào khối |\n| `io.js` | `INFO.\u003ckhóa>.io = { in: [[tên, mô tả]], out: [[tên, mô tả]], examples: [{ title, in, out }] }` — định nghĩa đầu vào, đầu ra và ví dụ; **module nào cũng phải có**. `in`/`out` của ví dụ là chữ thường hiển thị nguyên văn; dữ liệu ví dụ phải là dữ liệu giả lập (IP trong dải 203.0.113.x / 198.51.100.x) |\n| `scene.js` | Khối 3D: `box(khóa, tên, phụ đề, x, y, z, rộng, cao, sâu, màu)`, `link(a, b)`, `label()`, `pick()` |\n| `model.js` | Tham số `Object.assign(P, {…})`, hằng số, `STAGES.push((f) => …)`, `RESETS.push(() => …)` |\n| `ui.js` | `HUDS.push((r) => …)` cập nhật ô số liệu và màu khối; `STORIES.push((r) => [{ level: 'main' \\| 'note', html }])` |\n| `controls.html` | Thanh trượt/công tắc. Không cần JS: `\u003cinput data-param=\"tên\">`, `\u003cb data-val=\"tên\">`; thêm `data-rebuild` nếu phải dựng lại làn |\n| `stats.html` | Các dòng số liệu của module (`\u003cb id=\"…\">`), `ui.js` của module điền giá trị |\n| `intro/NNN-id.html` | Một `\u003csection id=\"…\">\u003ch2>Tiêu đề\u003c/h2>…\u003c/section>` trong bảng giới thiệu. Số mục tự đánh; thứ tự theo `NNN` của tên file trên toàn bộ module |\n\n## 5. Hợp đồng với lõi (`core/`) — module chỉ được dựa vào những thứ này\n\n1. **11 khóa thành phần** (`ORDER` trong `core/js/1-state.js`): logs, alloy, bus, processor, store, detector, windows, alerts, console, dlq, platform.\n2. **Điểm đăng ký:** `STAGES, RESETS, HUDS, STORIES, THEME_HOOKS, LANE_NODES`, hàm `addScenario(key, nhãn, {tham số khác mặc định})`.\n3. **Tham số lõi:** `P.eps` (dòng log/giây trên mọi tenant), `P.sources` (số tenant đang hoạt động), `P.hot` (% lưu lượng của một tenant ồn ào).\n4. **Dòng chảy `f`** đi qua các tầng theo thứ tự thư mục; sau khung hình nó là `S.r` (tham số `r` của `HUDS`, `STORIES`, `live`):\n   - lõi: `dt, inn, rest` (lưu lượng còn đi tiếp), `drop` (bị bỏ vì Kafka nghẽn; cộng dồn)\n   - alloy: `kept, skip, hotShare` (lõi cũng đọc `P.keep` để vẽ hạt) · bus: `capKafka, kafkaFull, acc, hotPart` (lõi đọc `P.subkey`)\n   - processor: `pc, capProc, lagP` · detector: `proc, lagD, wait`\n   - Trạng thái tích lũy: `S.rawQ[]` (bus), `S.normQ[]` (processor), `S.tot.{proc, drop, dlq, attack}`.\n   - Đổi tên hoặc bỏ một trường mà module khác đang đọc là thay đổi hợp đồng → phải hỏi trước.\n5. **Hàm dùng chung:** `$`, `fmt`, `nf`, `fmtWait`, `cls`, `setBar`, `escHtml`, `box`, `link`, `label`, `pick`, `X` (tọa độ các cột), `THEME`, `cGreen`, `cRed`, `syncInputs`.\n6. **Màu chữ và nền** dùng biến CSS (`var(--text)`, `--ok`, `--warn`, `--bad`, `--primary`, `--border`, `--sunken`) để chạy đúng ở cả giao diện sáng và tối.\n7. **Phím tắt đã dùng:** I, T, H, 1–6, phím cách, Esc.\n\n`build.mjs` tự kiểm tra: cú pháp JS, id trùng, id mà JS dùng phải có trong HTML, mỗi khóa có đủ `INFO`/`SHORT`/`io` và đủ trường, module không gán `INFO`/`SHORT` cho khóa khác, `data-param` phải là tham số đã khai báo, `data-goto` phải là khóa hợp lệ.\n\n## 6. Quy tắc nội dung (bắt buộc)\n\n- Đây là **thiết kế đề xuất** cho hạ tầng của Blocky: Kubernetes (htz-dev, staging, prod trên AWS, stackit), Alloy → Kafka → worker Go → Redis, Elasticsearch, PostgreSQL → Grafana. **Chưa triển khai.** Code hiện tại trong `backend/` chạy in-memory, chỉ dùng thư viện chuẩn của Go, chưa có khái niệm tenant.\n- Không viết như thể hệ thống đang chạy production hay đã đo được. Mọi con số lưu lượng và sức xử lý là **giả định**; lưu lượng log thật của Blocky chưa được đo. Số đo thật duy nhất là benchmark chế độ in-memory (1K/5K/10K EPS trên 2 vCPU) trong `docs/`.\n- Số tenant (khoảng 800) là ước lượng gián tiếp, luôn ghi kèm chú thích đó.\n- **Tenant ở mọi nơi:** event, khóa partition, bộ đếm, alert. **Không lưu `user_email`.** Dữ liệu của STACKIT không rời STACKIT; mỗi môi trường một bản riêng.\n- Chỉ đội vận hành của Blocky dùng; không có giao diện hay phân quyền cho tenant.\n- Không bịa benchmark, sự cố thật. Dữ liệu ví dụ là dữ liệu giả lập (IP 203.0.113.x / 198.51.100.x, tenant \"acme\"…). Không đưa secret, tên miền nội bộ hay dữ liệu thật của tenant vào file.\n- Những điều cần đội khác của Blocky đồng ý (thêm Kafka và Elasticsearch, sửa cấu hình Alloy, blocky ghi thêm trường) phải được viết là đề xuất, không phải việc đã quyết.\n- **Chưa cập nhật `docs/` khác và code** theo thiết kế này cho tới khi người dùng chốt file 3D.\n\n## 7. Đã chốt và còn mở\n\nĐã chốt với người dùng: bản gọn; chỉ đội vận hành Blocky dùng; lấy log bằng cách cho Alloy ghi thêm sang Kafka; kho event là Elasticsearch.\n\nCòn mở: log của blocky có IP client hay không; định dạng message Alloy ghi sang Kafka (OTLP hay thô); thời hạn giữ dữ liệu; Redis dùng chung hay riêng; đội hạ tầng có chấp nhận vận hành Kafka và Elasticsearch hay không.\n\nBản trước (kiến trúc AWS đầy đủ, có Console và AI Copilot) không còn là mục tiêu.\n\n## 8. Cấu trúc thư mục\n\n```\ndocs/simulation-3d.html      file sinh ra — mở file này để xem và review\ndocs/simulation/\n  CONTEXT.md                 file này\n  build.mjs                  ghép + kiểm tra\n  index.html                 khung trang, thứ tự ghép\n  core/                      lõi: cảnh 3D, vòng lặp, bảng điều khiển, review, giao diện sáng/tối\n  modules/NN-khóa/           mỗi thành phần một thư mục (mục 3)\n```\n\nCác thư mục `docs/simulation/src/` và `docs/simulation/notes/` là của cách chia cũ, không còn được dùng; có thể xóa.";
+const ORDER = ['logs', 'alloy', 'bus', 'processor', 'store', 'detector', 'windows', 'alerts', 'console', 'dlq', 'platform'];
+
+function addScenario(key, label, values) { SCENARIOS.push({ key, label, values }); }
+
+function resetState() {
+  S.tot = { proc: 0, drop: 0, dlq: 0, attack: 0 };
+  for (const fn of RESETS) fn();
+}
+
+// Một khung hình của mô hình. `f` là dòng chảy đi qua các tầng:
+//   f.inn   dòng log sinh ra mỗi giây trên toàn bộ tenant
+//   f.rest  lưu lượng còn đi tiếp sau tầng trước đó
+//   f.skip  phần Alloy không rẽ sang Kafka (vẫn vào Loki, không phải mất mát)
+//   f.drop  phần bị bỏ vì Kafka không nhận kịp (mất mát thật của nhánh bảo mật)
+// Mỗi tầng được phép thêm trường riêng vào f (ghi rõ trong CONTEXT.md mục 5).
+function step(dt) {
+  const f = { dt, inn: P.eps, rest: P.eps, kept: P.eps, skip: 0, drop: 0, acc: 0, proc: 0, lagP: 0, lagD: 0, wait: 0 };
+  for (const stage of STAGES) stage(f);
+  S.tot.drop += f.drop * dt;
+  S.r = f;
+}
+// ── core/js/2-helpers.js ──
+/* ---------- Hàm tiện ích dùng chung (lõi) ---------- */
+const $ = (id) => document.getElementById(id);
+const nf = new Intl.NumberFormat('vi-VN');
+const fmt = (n) => n >= 1e6 ? nf.format(+(n / 1e6).toFixed(2)) + ' triệu' : nf.format(Math.round(n));
+const fmtWait = (w) => w < 0.01 ? 'dưới 10 ms' : w < 1 ? Math.round(w * 1000) + ' ms' : w < 120 ? w.toFixed(1) + ' giây' : Math.round(w / 60) + ' phút';
+const escHtml = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const cls = (el, level) => { el.className = level; };
+// Thanh mức đầy: f từ 0 đến 1, tự đổi màu xanh → vàng → đỏ
+function setBar(id, f) {
+  const el = $(id); el.style.width = Math.min(100, f * 100) + '%';
+  el.style.background = f > 0.8 ? 'var(--bad)' : f > 0.3 ? 'var(--warn)' : 'var(--ok)';
+}
+// ── core/js/3-scene-core.js ──
+/* ======================================================================
+   CẢNH 3D — LÕI: renderer, camera, nhãn, box(), vị trí X, hạt request
+   ====================================================================== */
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ antialias: true }); }
+catch (e) { document.getElementById('err').style.display = 'flex'; document.querySelector('#err h1').textContent = 'Trình duyệt không hỗ trợ WebGL'; throw e; }
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b0f14);
+scene.fog = new THREE.Fog(0x0b0f14, 200, 420);
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 500);
+camera.position.set(-8, 92, 166);
+const orbit = new OrbitControls(camera, renderer.domElement);
+orbit.target.set(-8, 2, 0); orbit.enableDamping = true; orbit.maxDistance = 320; orbit.minDistance = 25;
+scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+const sun = new THREE.DirectionalLight(0xffffff, 1.1); sun.position.set(20, 60, 40); scene.add(sun);
+let grid = new THREE.GridHelper(220, 44, 0x1c2633, 0x141b24); grid.position.y = -6; scene.add(grid);
+
+// Màu của cảnh 3D theo giao diện. Khối nào cần màu riêng thì thêm trường vào đây qua THEME.dark.x / THEME.light.x trong scene.js của mình.
+const THEME = { dark: { bg: 0x0b0f14, grid1: 0x1c2633, grid2: 0x141b24, text: '#e6edf3', sub: '#8b98a8' },
+                light: { bg: 0xeef2f6, grid1: 0xb6c2d0, grid2: 0xd5dde6, text: '#0f1720', sub: '#3d4856' } };
+let theme = 'dark';
+function drawLabel(sp) {
+  const { text, sub } = sp.userData, c = sp.material.map.image, g = c.getContext('2d');
+  g.clearRect(0, 0, c.width, c.height);
+  const fit = (t, size, weight) => { do { g.font = `${weight} ${size}px system-ui,sans-serif`; size -= 2; } while (g.measureText(t).width > 496 && size > 14); };
+  g.textAlign = 'center';
+  fit(text, 40, 600); g.fillStyle = THEME[theme].text; g.fillText(text, 256, 50);
+  if (sub) { fit(sub, 26, 400); g.fillStyle = THEME[theme].sub; g.fillText(sub, 256, 92); }
+  sp.material.map.needsUpdate = true;
+}
+function label(text, sub) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 128;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, fog: false }));
+  sp.userData.text = text; sp.userData.sub = sub; drawLabel(sp);
+  sp.scale.set(26, 6.5, 1); return sp;
+}
+const clickable = [];
+const cGreen = new THREE.Color(0x22c55e), cRed = new THREE.Color(0xef4444);
+const pick = (obj, key) => { obj.userData.key = key; clickable.push(obj); return obj; };
+function box(key, name, sub, x, y, z, w, h, d, color) {
+  const m = pick(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color, transparent: true, opacity: 0.55, roughness: 0.5 })), key);
+  m.position.set(x, y, z); scene.add(m);
+  m.add(new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), new THREE.LineBasicMaterial({ color })));
+  const l = pick(label(name, sub), key); l.position.set(x, y + h / 2 + 4, z); scene.add(l);
+  return m;
+}
+// Vị trí các thành phần theo trục X (trái → phải là chiều dữ liệu đi)
+const X = { src: -76, edge: -58, rawA: -46, rawB: -14, proc: -10, normA: -6, normB: 16, det: 20, alerts: 40, ui: 62 };
+const link = (a, b) => { const g = new THREE.BufferGeometry().setFromPoints([a, b]); scene.add(new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0x334155 }))); };
+
+/* ---------- Hạt = một nhóm event đi qua hệ thống ---------- */
+const MAXP = 3500, COLORS = { ok: 0x38bdf8, attack: 0xf97316, rej: 0xef4444, bad: 0xa78bfa, store: 0x22c55e };
+const pMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.42, 8, 6), new THREE.MeshBasicMaterial(), MAXP);
+pMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); pMesh.frustumCulled = false; scene.add(pMesh);
+const parts = Array.from({ length: MAXP }, () => ({ alive: false, pts: null, seg: 0, pos: new THREE.Vector3(), lane: 0 }));
+const dummy = new THREE.Object3D(), col = new THREE.Color();
+let cursor = 0;
+function spawn(pts, kind, lane, queued) {
+  for (let n = 0; n < MAXP; n++) {
+    const p = parts[cursor = (cursor + 1) % MAXP];
+    if (p.alive) continue;
+    p.alive = true; p.pts = pts; p.seg = 0; p.pos.copy(pts[0]); p.lane = lane; p.queued = queued || [];
+    pMesh.setColorAt(cursor, col.set(COLORS[kind])); pMesh.instanceColor.needsUpdate = true;
+    return;
+  }
+}
+const v = (x, y, z) => new THREE.Vector3(x, y, z);
+function spawnRequest() {
+  const s = S.r, hot = !P.subkey && Math.random() < P.hot / 100;
+  const lane = hot ? 0 : Math.floor(Math.random() * V), z = laneZ[lane];
+  const from = v(X.src + 3, (Math.random() - .5) * 4, (Math.random() - .5) * 32), al = v(X.edge, 0, z * 0.9);
+  if (Math.random() >= P.keep / 100) return spawn([from, al, v(X.edge, 18, -18 + (Math.random() - .5) * 5)], 'bad', lane);            // chỉ vào Loki
+  if (Math.random() < s.drop / Math.max(1, s.kept)) return spawn([from, al, v(X.edge + 5, -11 - Math.random() * 4, z)], 'rej', lane);    // Kafka nghẽn, Alloy bỏ
+  const attack = Math.random() < RATE.attack * 4;      // phóng đại x4 để dễ nhìn
+  const path = [from, al, v(X.rawA, 0, z), v(X.rawB, 0, z), v(X.proc, 0, z), v(X.normA, 0, z), v(X.normB, 0, z), v(X.det, 0, z)];
+  if (attack) path.push(v(X.alerts - 3, 0, (Math.random() - .5) * 6));
+  spawn(path, attack ? 'attack' : 'ok', lane, [2, 5]);      // đoạn 2 và 5 là nằm trên Kafka
+  if (Math.random() < 0.25) setTimeout(() => spawn([v(X.proc, 1, z), v(X.proc, 18, (Math.random() - .5) * 8)], 'store', lane), 900);
+  if (Math.random() < 0.006) spawn([v(X.proc, 0, z), v(X.proc - 16, -3, 30)], 'rej', lane);                                            // không xử lý được → dead-letter
+}
+function moveParticles(dt) {
+  const base = 26;
+  for (let i = 0; i < MAXP; i++) {
+    const p = parts[i];
+    if (!p.alive) { dummy.position.set(0, -999, 0); dummy.updateMatrix(); pMesh.setMatrixAt(i, dummy.matrix); continue; }
+    let speed = base;
+    if (p.queued.includes(p.seg)) {            // trong hàng đợi: càng đầy càng chậm
+      const q = Math.min(1, (p.seg === 2 ? S.rawQ : S.normQ)[p.lane] / Math.max(1, S.r.pc * 30));
+      speed = base * Math.max(0.07, 1 - q * 0.95);
+    }
+    const target = p.pts[p.seg + 1], d = p.pos.distanceTo(target), stepLen = speed * dt;
+    if (stepLen >= d) { p.pos.copy(target); if (++p.seg >= p.pts.length - 1) p.alive = false; }
+    else p.pos.lerp(target, stepLen / d);
+    dummy.position.copy(p.pos); dummy.updateMatrix(); pMesh.setMatrixAt(i, dummy.matrix);
+  }
+  pMesh.instanceMatrix.needsUpdate = true;
+}
+
+// ── modules/02-alloy/model.js ──
+// Tầng mô hình: Alloy lọc log, chỉ phần liên quan bảo mật đi tiếp sang Kafka. Phần còn lại vẫn vào Loki như cũ (không phải mất mát).
+Object.assign(P, { keep: 30 });
+
+STAGES.push(function stageAlloy(f) {
+  f.kept = f.inn * P.keep / 100;
+  f.skip = f.inn - f.kept;
+  f.rest = f.kept;
+  f.hotShare = P.hot / 100;        // phần lưu lượng thuộc một tenant ồn ào (module bus cần biết)
+});
+// ── modules/04-bus/model.js ──
+// Tầng mô hình: trần ghi của cụm Kafka → chia vào partition theo khóa.
+// Kafka giữ message trên đĩa: worker chậm thì LAG tăng (alert trễ), không mất dữ liệu. Chỉ khi vượt trần ghi của cụm thì Alloy mới phải bỏ log.
+Object.assign(P, { brokers: 3, parts: 12, subkey: false });
+const BROKER_CAP = 50000;     // dòng log/giây mỗi broker (giả định thiết kế, chưa đo)
+
+RESETS.push(() => { S.rawQ = new Float64Array(P.parts); });
+
+STAGES.push(function stageBus(f) {
+  f.capKafka = P.brokers * BROKER_CAP;
+  f.kafkaFull = f.rest > f.capKafka;
+  const valid = Math.min(f.rest, f.capKafka);
+  f.drop += f.rest - valid;                                      // Alloy bỏ phần Kafka không nhận kịp
+  f.rest = f.acc = valid;
+  const hot = P.subkey ? 0 : f.hotShare;                         // khóa tenant + IP trải tenant ồn ào ra nhiều partition
+  const each = valid * (1 - hot) / P.parts;
+  f.hotPart = each + valid * hot;                                // lưu lượng vào partition nóng nhất
+  for (let i = 0; i < P.parts; i++) S.rawQ[i] += (each + (i === 0 ? valid * hot : 0)) * f.dt;
+});
+// ── modules/05-processor/model.js ──
+// Tầng mô hình: normalizer đọc topic raw, chuẩn hóa, ghi Elasticsearch, đẩy sang topic normalized.
+Object.assign(P, { cons: 3, cap: 4000 });
+const partCap = () => P.cap * Math.min(1, P.cons / P.parts);     // sức xử lý trên mỗi partition; worker hữu ích tối đa = số partition
+
+RESETS.push(() => { S.normQ = new Float64Array(P.parts); });
+
+STAGES.push(function stageProcessor(f) {
+  f.pc = partCap(); f.capProc = P.cap * Math.min(P.cons, P.parts);
+  let lagP = 0;
+  for (let i = 0; i < P.parts; i++) {
+    const moved = Math.min(S.rawQ[i], f.pc * f.dt);
+    S.rawQ[i] -= moved;
+    S.tot.dlq += moved * RATE.poison;                            // log không xử lý được → dead-letter topic
+    S.normQ[i] += moved * (1 - RATE.poison);
+    lagP += S.rawQ[i];
+  }
+  f.lagP = lagP;
+});
+// ── modules/09-detector/model.js ──
+// Tầng mô hình: detection-worker đọc topic normalized, đếm trên Redis theo tenant, gộp alert vào PostgreSQL.
+const ATTACKERS = 40, THRESHOLD = 10;      // giả định: 40 đối tượng tấn công, rule ngưỡng 10
+
+STAGES.push(function stageDetect(f) {
+  let processed = 0, lagD = 0, worst = 0;
+  for (let i = 0; i < P.parts; i++) {
+    const done = Math.min(S.normQ[i], f.pc * f.dt);              // detection-worker: đánh giá rule
+    S.normQ[i] -= done; processed += done;
+    lagD += S.normQ[i];
+    worst = Math.max(worst, (S.rawQ[i] + S.normQ[i]) / f.pc);    // thời gian chờ ở partition chậm nhất
+  }
+  f.proc = processed / f.dt; f.lagD = lagD; f.wait = worst;
+  S.tot.proc += processed; S.tot.attack += processed * RATE.attack;
+});
+
+// Nhiều event tấn công chỉ ra một alert cho mỗi cặp (rule, IP): gộp theo fingerprint + cooldown.
+const alertsOpen = () => Math.min(ATTACKERS, Math.floor(S.tot.attack / (THRESHOLD * 3)));
+// ── modules/13-platform/model.js ──
+// Tầng mô hình: tự co giãn số worker theo lag của Kafka (đề xuất: KEDA).
+// Hướng tới 70% công suất, mỗi nhịp thêm tối đa 25% số bản; giảm chậm và thận trọng.
+// Thời gian được nén lại để dễ quan sát; trên cụm thật mỗi nhịp thường mất khoảng một đến vài phút.
+Object.assign(P, { auto: false });
+S.scaleTimer = 0; S.scaling = '';
+RESETS.push(() => { S.scaleTimer = 0; S.scaling = ''; });
+
+STAGES.push(function stageAutoscale(f) {
+  if (!P.auto || (S.scaleTimer += f.dt) < 1.5) return;
+  S.scaleTimer = 0;
+  const move = (cur, want, max) => {
+    want = Math.max(2, Math.min(max, want));
+    if (want > cur) return Math.min(want, cur + Math.max(1, Math.ceil(cur * 0.25)));
+    if (want < cur * 0.6) return Math.max(want, cur - Math.max(1, Math.floor(cur * 0.1)));
+    return cur;
+  };
+  const backlog = f.lagP + f.lagD > f.capProc * 5 ? 1.25 : 1;       // có tồn đọng thì xin thêm để xử lý bù
+  const cons = move(P.cons, Math.ceil(f.acc * backlog / (P.cap * 0.7)), P.parts);
+  S.scaling = cons !== P.cons ? `worker ${P.cons} → ${cons} bản` : '';
+  if (S.scaling) { P.cons = cons; syncInputs(); }
+});
+// ── modules/01-logs/scene.js ──
+// Khối 3D của module.
+box('logs', 'Dịch vụ của Blocky', 'blocky · Zitadel · Tyk · Cilium', X.src, 0, 0, 5, 6, 34, 0x64748b);
+// ── modules/02-alloy/scene.js ──
+// Khối 3D của module: Alloy ở đầu dòng chảy, và Loki (đường log sẵn có) phía trên.
+const alloyBox = box('alloy', 'Alloy', 'thu log · lọc · rẽ nhánh', X.edge, 0, 0, 3, 9, 38, 0xfbbf24);
+box('alloy', 'Loki (sẵn có)', 'toàn bộ log, như cũ', X.edge, 20, -18, 8, 4, 7, 0x94a3b8);
+link(new THREE.Vector3(X.edge, 5, -10), new THREE.Vector3(X.edge, 18, -18));
+// ── modules/04-bus/scene.js ──
+// Khối 3D của module: nhãn topic và các làn partition.
+// Module nào có một consumer trên mỗi làn (processor, detector) thì tự đăng ký vào LANE_NODES trong scene.js của nó.
+THEME.dark.lane = 0x1e293b; THEME.light.lane = 0xc3cedb;
+const LANE_GAP = 3.2, MAX_LANES = 12;
+const topicRaw = pick(label('Kafka', 'topic raw · partition theo tenant'), 'bus'); topicRaw.position.set((X.rawA + X.rawB) / 2, 9, -24); scene.add(topicRaw);
+const topicNorm = pick(label('topic normalized', ''), 'bus'); topicNorm.position.set((X.normA + X.normB) / 2, 9, -24); scene.add(topicNorm);
+
+// Các làn partition (vẽ tối đa 12 làn; nhiều hơn thì mỗi làn đại diện cho một nhóm partition)
+const lanes = new THREE.Group(); scene.add(lanes);
+let V = 6, laneZ = [], fillRaw = [], fillNorm = [];
+const laneMat = new THREE.MeshBasicMaterial({ color: 0x1e293b });
+let laneClickable = [];
+function buildLanes() {
+  lanes.clear(); laneZ = []; fillRaw = []; fillNorm = []; laneClickable = [];
+  const lpick = (o, key) => { o.userData.key = key; laneClickable.push(o); return o; };
+  V = Math.min(P.parts, MAX_LANES);
+  for (let i = 0; i < V; i++) {
+    const z = (i - (V - 1) / 2) * LANE_GAP; laneZ.push(z);
+    for (const [a, b, arr] of [[X.rawA, X.rawB, fillRaw], [X.normA, X.normB, fillNorm]]) {
+      const rail = lpick(new THREE.Mesh(new THREE.BoxGeometry(b - a, 0.15, 2.6), laneMat), 'bus'); rail.position.set((a + b) / 2, -0.6, z); lanes.add(rail);
+      const fill = new THREE.Mesh(new THREE.BoxGeometry(1, 0.9, 1.5), new THREE.MeshStandardMaterial({ color: 0x22c55e, transparent: true, opacity: 0.55 }));
+      fill.userData = { a, b }; lanes.add(fill); arr.push(fill);
+    }
+    const mk = (x, c, key) => { const m = lpick(new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.4, 2.4), new THREE.MeshStandardMaterial({ color: c, roughness: 0.4 })), key); m.position.set(x, 0, z); lanes.add(m); };
+    for (const n of LANE_NODES) mk(n.x(), n.color, n.key);
+  }
+  for (const n of LANE_NODES) { const l = lpick(label(n.title, n.sub), n.key); l.position.set(n.x() - (n.dx || 0), 6, laneZ[V - 1] + 5); lanes.add(l); }
+}
+function paintLanes() {
+  const full = Math.max(1, S.r.pc * 30);       // 30 giây tồn đọng = làn đầy màu đỏ
+  for (let i = 0; i < V; i++) for (const [arr, q] of [[fillRaw, S.rawQ], [fillNorm, S.normQ]]) {
+    const f = Math.min(1, q[i] / full), m = arr[i], { a, b } = m.userData, len = Math.max(0.001, (b - a) * f);
+    m.scale.x = len; m.position.set(b - len / 2, 0, laneZ[i]);      // hàng đợi dồn về phía consumer
+    m.visible = f > 0.002; m.material.color.copy(cGreen).lerp(cRed, f);
+  }
+}
+
+THEME_HOOKS.push((t) => laneMat.color.setHex(t.lane));
+// ── modules/05-processor/scene.js ──
+// Khối 3D của module: một khối worker trên mỗi làn partition (bus dựng làn và gọi danh sách này).
+LANE_NODES.push({ key: 'processor', title: 'normalizer', sub: 'Go · worker pool', color: 0x0ea5e9, x: () => X.proc });
+// ── modules/06-dlq/scene.js ──
+// Khối 3D của module.
+const dlqBox = box('dlq', 'Dead-letter topic', 'message lỗi, chờ phát lại', X.proc - 16, -4, 32, 8, 3, 5, 0xef4444);
+// ── modules/07-store/scene.js ──
+// Khối 3D của module.
+box('store', 'Elasticsearch', 'kho event, tìm theo tenant', X.proc, 20, 0, 12, 5, 12, 0x22c55e);
+// ── modules/09-detector/scene.js ──
+// Khối 3D của module: một khối worker trên mỗi làn partition (bus dựng làn và gọi danh sách này).
+LANE_NODES.push({ key: 'detector', title: 'detection-worker', sub: 'Go · đánh giá rule', color: 0x8b5cf6, x: () => X.det + 0.5, dx: 0.5 });
+// ── modules/10-windows/scene.js ──
+// Khối 3D của module.
+box('windows', 'Redis', 'bộ đếm theo tenant, chống trùng', X.det, -4, 30, 9, 4, 6, 0xa78bfa);
+// ── modules/11-alerts/scene.js ──
+// Khối 3D của module và đường nối từ detection-worker.
+const alertBox = box('alerts', 'PostgreSQL', 'alert, rule', X.alerts, 0, 0, 7, 8, 12, 0xf97316);
+link(new THREE.Vector3(X.det + 2, 0, 0), new THREE.Vector3(X.alerts - 4, 0, 0));
+// ── modules/12-console/scene.js ──
+// Khối 3D của module, đường nối từ PostgreSQL và màu theo giao diện.
+THEME.dark.console = 0xe6edf3; THEME.light.console = 0x475569;
+const consoleBox = box('console', 'API + Grafana', 'Gin · dashboard · thông báo', X.ui, 0, 0, 5, 7, 12, 0xe6edf3);
+link(new THREE.Vector3(X.alerts + 4, 0, 0), new THREE.Vector3(X.ui - 3, 0, 0));
+THEME_HOOKS.push((t) => { consoleBox.material.color.setHex(t.console); consoleBox.children[0].material.color.setHex(t.console); });
+// ── modules/13-platform/scene.js ──
+// Khối 3D của module.
+box('platform', 'Vận hành', 'Kubernetes · ArgoCD · Prometheus', X.alerts + 6, 18, -30, 14, 4, 6, 0x94a3b8);
+// ── modules/01-logs/info.js ──
+// Nội dung giải thích khi bấm vào module "logs": tên ngắn (SHORT) và bảng chi tiết (INFO).
+SHORT.logs = 'Nguồn log';
+INFO.logs = {
+  title: 'Nguồn log của Blocky', tag: 'Có sẵn · không cần sửa phía tenant',
+  role: 'Mọi thứ CyberShield cần đã được các dịch vụ của Blocky ghi ra. Container ghi JSON ra stdout; <code>logging_conf.py</code> của blocky tự gắn <code>tenant</code>, <code>user_id</code> và <code>user_email</code> vào từng dòng. Tenant không phải cài hay gửi gì. Bốn nguồn đáng lấy: blocky (API), Zitadel (đăng nhập), Tyk (gateway) và network policy (Cilium / Calico).',
+  how: [
+    'blocky (FastAPI): mỗi request, lỗi quyền, thao tác export, truy vấn bot đều thành một dòng JSON có sẵn <code>tenant</code> và <code>user_id</code>.',
+    'Zitadel: sự kiện đăng nhập thành công và thất bại. Log đăng nhập không nằm ở blocky mà nằm ở đây.',
+    'Tyk: access log của gateway, có IP client, đường dẫn, mã trả về (401, 403, 429).',
+    'Cilium (AWS, Hetzner) và Calico (STACKIT): kết nối mạng bị chặn, dùng cho phát hiện port scan. Chỉ có khi bật ghi log luồng mạng.',
+    'Tất cả đều đi ra stdout của container, nên một cơ chế thu duy nhất (Alloy) lấy được hết.',
+  ],
+  use: [
+    'Một IP thử mật khẩu liên tục trên trang đăng nhập của một tenant.',
+    'Một tài khoản gọi export tài liệu hàng loạt trong vài phút.',
+    'Một IP quét hàng trăm đường dẫn API và nhận toàn 404 / 403.',
+    'Request mang token của tenant A nhưng chạm vào dữ liệu của tenant B.',
+  ],
+  issues: [
+    ['Log của blocky có thể thiếu IP client', 'Ba trường tự gắn là tenant, user_id, user_email; IP không nằm trong đó.', 'Lấy IP từ access log của Tyk và ghép theo mã request, hoặc bổ sung IP vào log của blocky. Đây là việc cần xác nhận trước khi viết rule theo IP.'],
+    ['<code>user_email</code> nằm trong mọi dòng log', 'Formatter gắn email vào từng record; đó là dữ liệu cá nhân.', 'CyberShield bỏ email ngay ở bước chuẩn hóa và chỉ giữ <code>user_id</code>. Việc gỡ email khỏi log gốc là quyết định của đội Blocky.'],
+    ['Định dạng log mỗi dịch vụ một kiểu', 'blocky là Python, các dịch vụ v2 là TypeScript, Zitadel và Tyk có định dạng riêng.', 'Mỗi nguồn một bộ ánh xạ riêng ở bước chuẩn hóa; nguồn chưa có ánh xạ thì không đưa vào Kafka.'],
+    ['Thiếu sự kiện đăng nhập', 'Chỉ lấy log của blocky thì không thấy đăng nhập.', 'Bắt buộc lấy log của Zitadel; nếu log container không đủ chi tiết thì dùng API sự kiện của Zitadel.'],
+    ['Tenant không đồng nhất giữa các nguồn', 'blocky ghi tên tenant, Zitadel ghi org id, Tyk có thể chỉ có domain.', 'Bảng tra domain_prefix ↔ org id ↔ tên tenant, nạp từ sổ đăng ký tenant của Blocky.'],
+  ],
+  stack: 'JSON trên stdout của container (json_log_formatter); Zitadel; Tyk; Cilium / Calico',
+  live: (r) => `Đang sinh ${fmt(r.inn)} dòng log/giây từ ${nf.format(P.sources)} tenant đang hoạt động (trung bình ${fmt(r.inn / P.sources)}/giây mỗi tenant).${P.hot ? ` Một tenant chiếm ${P.hot}% lưu lượng.` : ''}`,
+};
+// ── modules/02-alloy/info.js ──
+// Nội dung giải thích khi bấm vào module "alloy": tên ngắn (SHORT) và bảng chi tiết (INFO).
+SHORT.alloy = 'Alloy';
+INFO.alloy = {
+  title: 'Alloy — thu log và rẽ nhánh sang Kafka', tag: 'Có sẵn · thêm một nhánh cấu hình',
+  role: 'Alloy đang thu stdout của mọi container và đẩy vào Loki. CyberShield không thay đường đó; nó thêm một nhánh thứ hai: những dòng log liên quan bảo mật được ghi thêm vào Kafka. Loki vẫn nhận đủ như cũ, nên việc vận hành hiện tại không đổi.',
+  how: [
+    'Nhánh cũ giữ nguyên: container → Alloy → Loki → Grafana.',
+    'Nhánh mới: một bộ lọc chỉ cho qua log của các nguồn và loại sự kiện có rule dùng tới, rồi xuất sang Kafka bằng thành phần <code>otelcol.exporter.kafka</code> của Alloy.',
+    'Lọc ngay tại Alloy để phần lớn log vận hành (debug, health check) không tốn Kafka và Elasticsearch.',
+    'Gom lô trước khi ghi Kafka; có bộ đệm để chịu được lúc Kafka chậm.',
+    'Khi Kafka nghẽn quá lâu và bộ đệm đầy, nhánh bảo mật bỏ bớt log và tăng một bộ đếm; nhánh Loki không bị ảnh hưởng.',
+    'Mỗi môi trường có Alloy riêng, ghi vào Kafka của chính môi trường đó. Log của STACKIT không rời STACKIT.',
+  ],
+  use: [
+    'Bật CyberShield cho một môi trường bằng một thay đổi cấu hình Alloy qua ArgoCD, không sửa dịch vụ nào.',
+    'Thêm một nguồn log mới vào phát hiện tấn công bằng cách nới bộ lọc.',
+    'Tắt nhanh nhánh bảo mật khi có sự cố mà không ảnh hưởng tới Loki.',
+  ],
+  issues: [
+    ['Nhánh mới làm chậm nhánh Loki', 'Hai nhánh dùng chung một hàng đợi hoặc nhánh Kafka chặn khi nghẽn.', 'Tách hàng đợi cho từng nhánh; nhánh Kafka được phép bỏ log khi đầy, không được chặn.'],
+    ['Lọc quá tay làm mất dữ liệu cần cho rule', 'Bộ lọc viết theo tên logger hoặc mức log, rule mới cần loại log chưa cho qua.', 'Coi bộ lọc là một phần của rule: thêm rule thì rà lại bộ lọc; có bài thử gửi log mẫu và kiểm tra nó tới Kafka.'],
+    ['Lọc quá lỏng làm đầy Kafka và Elasticsearch', 'Cho qua cả log debug.', 'Theo dõi tỉ lệ log được giữ; đặt cảnh báo khi tỉ lệ này tăng đột ngột.'],
+    ['Định dạng message trên Kafka', 'Thành phần xuất của Alloy ghi theo định dạng OTLP hoặc dạng thô, tùy cấu hình.', 'Chốt một định dạng và viết bộ giải mã tương ứng trong worker; ghi rõ trong tài liệu để hai bên không lệch.'],
+    ['Mất log khi pod Alloy khởi động lại', 'Bộ đệm nằm trong bộ nhớ.', 'Chấp nhận với nhánh bảo mật, hoặc bật bộ đệm trên đĩa; ghi nhận số log bị bỏ bằng metric.'],
+  ],
+  stack: 'Grafana Alloy (đã có trong cụm); thêm bộ lọc và otelcol.exporter.kafka; cấu hình qua Helm + ArgoCD',
+  live: (r) => `Giữ ${P.keep}% log cho phát hiện tấn công: ${fmt(r.kept)}/giây sang Kafka, ${fmt(r.skip)}/giây chỉ vào Loki.${r.drop > 1 ? ` Đang bỏ ${fmt(r.drop)}/giây vì Kafka nghẽn.` : ''}`,
+};
+// ── modules/04-bus/info.js ──
+// Nội dung giải thích khi bấm vào module "bus": tên ngắn (SHORT) và bảng chi tiết (INFO).
+SHORT.bus = 'Kafka';
+INFO.bus = {
+  title: 'Kafka — hàng đợi giữa thu log và xử lý', tag: 'Mới · chạy trên Kubernetes của Blocky',
+  role: 'Kafka tách việc thu log khỏi việc xử lý. Alloy ghi nhanh rồi đi tiếp; worker đọc theo tốc độ của mình. Khi worker chậm hoặc đang triển khai lại, log nằm chờ trên đĩa của Kafka thay vì mất. Khóa partition là <code>tenant</code>, nên log của một tenant luôn đúng thứ tự và một tenant ồn ào chỉ làm chậm partition của chính nó.',
+  how: [
+    'Ba topic: <code>blocky-logs-raw</code> (log thô từ Alloy), <code>security-events-normalized</code> (event đã chuẩn hóa), <code>security-events-dlq</code> (message lỗi).',
+    'Khóa partition là tenant: mọi event của một tenant vào cùng một partition, giữ đúng thứ tự.',
+    'Mỗi nhóm worker là một consumer group; Kafka chia partition cho các bản đang chạy và chia lại khi một bản chết.',
+    'Worker chỉ commit offset sau khi xử lý xong, nên chết giữa chừng thì đọc lại, không mất (at-least-once).',
+    'Lag (số message chưa đọc) là tín hiệu sức khỏe chính: lag tăng nghĩa là alert đang đến trễ.',
+    'Thời hạn giữ message vài ngày, đủ để phát lại khi sửa lỗi ở worker.',
+  ],
+  use: [
+    'Triển khai lại worker giữa giờ cao điểm mà không mất log.',
+    'Chịu một đợt log tăng vọt: Kafka giữ phần dư, worker xử lý bù dần.',
+    'Sửa một lỗi chuẩn hóa rồi phát lại vài giờ log từ topic raw.',
+  ],
+  issues: [
+    ['Tenant ồn ào làm nghẽn một partition', 'Một tenant bị tấn công hoặc lỗi lặp sinh log gấp nhiều lần bình thường; tất cả vào một partition.', 'Các tenant khác không bị ảnh hưởng, đó là điều mong muốn. Với tenant đó: đổi khóa thành tenant + IP để trải ra nhiều partition (đổi lại mất thứ tự trong tenant), hoặc giới hạn tốc độ theo tenant ở worker.'],
+    ['Lag tăng dần', 'Worker xử lý chậm hơn tốc độ log vào.', 'Thêm bản worker (tối đa bằng số partition), ghi Elasticsearch theo lô lớn hơn, tìm bước chậm nhất.'],
+    ['Thêm worker không giúp gì', 'Số worker đã bằng số partition.', 'Tăng số partition. Lưu ý: tăng partition làm tenant đổi sang partition khác, nên làm lúc lag bằng 0.'],
+    ['Đĩa broker đầy', 'Lưu lượng cao hơn dự tính so với thời hạn giữ.', 'Đặt giới hạn giữ theo cả thời gian lẫn dung lượng; cảnh báo khi đĩa vượt 70%.'],
+    ['Thêm một hệ thống phải vận hành', 'Blocky chưa có Kafka; phải chạy trên cả prod AWS lẫn STACKIT.', 'Dùng operator trên Kubernetes (ví dụ Strimzi), 3 broker mỗi môi trường, triển khai bằng Helm + ArgoCD như các dịch vụ khác. Đây là chi phí thật cần đội hạ tầng đồng ý.'],
+  ],
+  stack: 'Apache Kafka trên Kubernetes (đề xuất: operator Strimzi), 3 broker, replication factor 3; client Go: franz-go hoặc kafka-go',
+  live: (r) => `${P.brokers} broker ≈ ${fmt(r.capKafka)}/giây, ${P.parts} partition, khóa: ${P.subkey ? 'tenant + IP' : 'tenant'}. Đang tồn ${fmt(r.lagP)} (raw) + ${fmt(r.lagD)} (normalized) message.`,
+};
+// ── modules/05-processor/info.js ──
+// Nội dung giải thích khi bấm vào module "processor": tên ngắn (SHORT) và bảng chi tiết (INFO).
+SHORT.processor = 'Normalizer';
+INFO.processor = {
+  title: 'Normalizer — worker chuẩn hóa (Go)', tag: 'Mới · consumer group của topic raw',
+  role: 'Đọc log thô từ Kafka, đổi mỗi dòng thành một event theo schema chung có <code>tenant</code>, bỏ dữ liệu cá nhân không cần, ghi vào Elasticsearch rồi chuyển tiếp cho detection-worker. Đây là nơi dùng goroutine, worker pool và xử lý theo lô.',
+  how: [
+    'Một goroutine đọc Kafka theo lô và đưa vào channel có giới hạn; một nhóm worker cố định lấy việc từ channel. Channel đầy thì việc đọc tự chậm lại (backpressure).',
+    'Mỗi nguồn (blocky, Zitadel, Tyk, luồng mạng) có một bộ ánh xạ riêng sang schema chung.',
+    'Xác định tenant: lấy trường <code>tenant</code> của blocky, hoặc tra org id / domain sang tên tenant với các nguồn khác.',
+    'Bỏ <code>user_email</code>, chỉ giữ <code>user_id</code>. Sinh <code>event_id</code> ổn định từ nội dung để xử lý lại không tạo bản trùng.',
+    'Ghi Elasticsearch bằng Bulk API theo lô; ghi topic normalized với khóa là tenant.',
+    'Chỉ commit offset khi cả hai lần ghi thành công. Lỗi tạm thời thì thử lại có giới hạn; lỗi vĩnh viễn thì đưa vào dead-letter topic.',
+  ],
+  use: [
+    'Đưa log từ bốn nguồn có định dạng khác nhau về một dạng để viết rule một lần.',
+    'Xử lý bù hàng triệu dòng log sau khi Elasticsearch bảo trì xong.',
+    'Thêm một nguồn log mới bằng cách viết thêm một bộ ánh xạ.',
+  ],
+  issues: [
+    ['Không xác định được tenant', 'Log của nguồn ngoài blocky không có tên tenant, hoặc bảng tra chưa có tenant mới tạo.', 'Làm mới bảng tra định kỳ từ sổ đăng ký tenant; event không có tenant vào dead-letter topic, không gán bừa.'],
+    ['Elasticsearch chậm kéo cả pipeline chậm', 'Ghi từng event một, hoặc cụm đang quá tải.', 'Ghi theo lô vài trăm tới vài nghìn event; khi Elasticsearch lỗi thì dừng đọc và chờ, không đẩy vào dead-letter.'],
+    ['Xử lý trùng sau khi worker khởi động lại', 'Đã ghi xong nhưng chưa kịp commit offset.', 'An toàn nhờ <code>event_id</code> ổn định: Elasticsearch ghi đè đúng document đó, bộ đếm chống trùng trên Redis bỏ qua lần hai.'],
+    ['Một message hỏng làm kẹt cả partition', 'Worker thử lại mãi một message không bao giờ xử lý được.', 'Giới hạn số lần thử, sau đó chuyển sang dead-letter topic và đi tiếp.'],
+    ['Rebalance liên tục', 'Một lô xử lý quá lâu nên Kafka coi worker đã chết.', 'Giảm kích thước lô hoặc tăng thời gian cho phép giữa hai lần poll; dùng static membership.'],
+  ],
+  stack: 'Go: goroutine + worker pool + channel có giới hạn; client Kafka (franz-go hoặc kafka-go); client Elasticsearch chính thức, Bulk API',
+  live: (r) => `${Math.min(P.cons, P.parts)} worker hữu ích × ${nf.format(P.cap)} = trần ${fmt(r.capProc)}/giây. Đang nhận ${fmt(r.acc)}/giây, tồn ${fmt(r.lagP)} message.`,
+};
+// ── modules/06-dlq/info.js ──
+// Nội dung giải thích khi bấm vào module "dlq": tên ngắn (SHORT) và bảng chi tiết (INFO).
+SHORT.dlq = 'Dead-letter';
+INFO.dlq = {
+  title: 'Dead-letter topic', tag: 'Lưới an toàn của pipeline',
+  role: 'Topic <code>security-events-dlq</code> chứa những message không xử lý được: không giải mã nổi, không xác định được tenant, hoặc đã thử lại hết số lần cho phép. Nhờ vậy worker đi tiếp thay vì kẹt mãi ở một message.',
+  how: [
+    'Lỗi tạm thời (Elasticsearch, Redis, PostgreSQL chậm) được thử lại với khoảng chờ tăng dần.',
+    'Lỗi vĩnh viễn (JSON hỏng, thiếu trường bắt buộc, không có tenant) vào thẳng dead-letter topic.',
+    'Mỗi message kèm header: lý do lỗi, số lần đã thử, topic / partition / offset gốc.',
+    'Một công cụ dòng lệnh nhỏ đọc dead-letter topic, thống kê theo lý do, và phát lại về topic gốc sau khi lỗi được sửa.',
+  ],
+  use: [
+    'Phát hiện một dịch vụ của Blocky vừa đổi định dạng log.',
+    'Sửa bộ ánh xạ rồi phát lại các message đã lỗi.',
+    'Dùng số message vào dead-letter làm tín hiệu sức khỏe trên Grafana.',
+  ],
+  issues: [
+    ['Dead-letter tăng đều đặn', 'Một bản phát hành mới của blocky đổi tên trường hoặc định dạng thời gian.', 'Thống kê theo lý do lỗi và theo dịch vụ nguồn; sửa bộ ánh xạ; thêm bài kiểm tra với log mẫu của bản mới.'],
+    ['Dead-letter tăng đột biến', 'Một phụ thuộc phía sau chết khiến hàng loạt message hết lượt thử.', 'Lỗi do phụ thuộc là lỗi tạm thời: nên dừng đọc và chờ, không đẩy vào dead-letter.'],
+    ['Không ai để ý', 'Message lỗi nằm im, dữ liệu âm thầm thiếu.', 'Cảnh báo trên Grafana khi có message mới; hiển thị con số trên dashboard của CyberShield.'],
+    ['Dead-letter chứa dữ liệu cá nhân', 'Message thô chưa qua bước bỏ email.', 'Thời hạn giữ ngắn; quyền đọc topic chỉ cho đội vận hành.'],
+  ],
+  stack: 'Một topic Kafka riêng, thời hạn giữ ngắn; công cụ phát lại viết bằng Go',
+  live: () => `Đã có ${fmt(S.tot.dlq)} message vào dead-letter trong mô phỏng (giả định ${RATE.poison * 10000} trên 10.000 dòng log không xử lý được).`,
+};
+// ── modules/07-store/info.js ──
+// Nội dung giải thích khi bấm vào module "store": tên ngắn (SHORT) và bảng chi tiết (INFO).
+SHORT.store = 'Elasticsearch';
+INFO.store = {
+  title: 'Elasticsearch — kho event để tìm kiếm', tag: 'Mới · chạy trên Kubernetes của Blocky',
+  role: 'Lưu mọi event đã chuẩn hóa để đội vận hành tìm lại khi điều tra một alert. Khác với Loki, <code>tenant</code>, <code>user_id</code>, <code>src_ip</code> ở đây là trường được đánh chỉ mục, nên lọc theo tenant không phải quét thân JSON.',
+  how: [
+    'Mỗi ngày một index (ví dụ <code>cybershield-events-2026.12.05</code>), có mapping cố định cho các trường chung.',
+    'Normalizer ghi theo lô bằng Bulk API; id document là <code>event_id</code> nên ghi lại không tạo bản trùng.',
+    'Chính sách vòng đời tự xóa index cũ sau thời hạn giữ (đề xuất 30 ngày, cần đội Blocky chốt).',
+    'API của CyberShield và Grafana truy vấn trực tiếp; mọi truy vấn điều tra đều lọc theo tenant và khoảng thời gian.',
+    'Mỗi môi trường một cụm riêng; dữ liệu của STACKIT nằm trong STACKIT.',
+  ],
+  use: [
+    'Mở một alert brute-force và xem toàn bộ event của IP đó trong 15 phút quanh thời điểm phát hiện.',
+    'Tìm mọi hành động của một user_id trên một tenant trong ngày.',
+    'Đếm số lần bị từ chối quyền theo tenant để vẽ biểu đồ trên Grafana.',
+  ],
+  issues: [
+    ['Trùng vai trò với Loki', 'Log đã nằm ở Loki; thêm Elasticsearch là lưu hai lần phần log bảo mật.', 'Chỉ lưu event đã lọc và chuẩn hóa (một phần nhỏ của log), thời hạn giữ ngắn. Nếu đội hạ tầng không chấp nhận thêm một cụm, phương án thay thế là chỉ lưu alert và trỏ ngược về Loki.'],
+    ['Mapping bùng nổ', 'Mỗi nguồn thêm trường tùy ý, số trường tăng không kiểm soát.', 'Mapping chặt cho trường chung; phần còn lại vào một trường <code>attributes</code> kiểu flattened.'],
+    ['Ghi chậm lúc cao điểm', 'Lô quá nhỏ, hoặc refresh quá dày.', 'Tăng kích thước lô, giãn refresh interval cho index đang ghi.'],
+    ['Lưu dữ liệu cá nhân quá lâu', 'Event có user_id và IP.', 'Thời hạn giữ rõ ràng và tự động; không lưu email; ghi lại quyết định này cho việc rà soát GDPR.'],
+    ['Đĩa đầy', 'Không có chính sách vòng đời hoặc lưu lượng tăng.', 'Bật chính sách vòng đời từ ngày đầu; cảnh báo khi đĩa vượt 75%.'],
+  ],
+  stack: 'Elasticsearch trên Kubernetes (đề xuất: operator ECK); index theo ngày + chính sách vòng đời; client Go chính thức',
+  live: () => `Đã ghi ${fmt(S.tot.proc)} event kể từ lúc bắt đầu mô phỏng.`,
+};
+// ── modules/09-detector/info.js ──
+// Nội dung giải thích khi bấm vào module "detector": tên ngắn (SHORT) và bảng chi tiết (INFO).
+SHORT.detector = 'Detection';
+INFO.detector = {
+  title: 'Detection worker — phát hiện tấn công (Go)', tag: 'Mới · consumer group của topic normalized',
+  role: 'Với mỗi event, kiểm tra các rule đang bật. Khi số lần khớp trong cửa sổ thời gian đạt ngưỡng thì sinh một alert kèm bằng chứng. Mọi bộ đếm đều tính riêng theo tenant; riêng một loại rule cố ý nhìn xuyên tenant.',
+  how: [
+    'Rule ngưỡng: đếm event khớp điều kiện theo một khóa trong cửa sổ trượt. Ví dụ: 10 lần đăng nhập sai của cùng (tenant, IP) trong 5 phút.',
+    'Rule đếm giá trị khác nhau: ví dụ một IP chạm 30 đường dẫn hoặc 20 cổng khác nhau trong 1 phút (quét).',
+    'Rule xuyên tenant: một IP đăng nhập sai trên 5 tenant khác nhau trong 10 phút. Hệ thống một tenant không thấy được kiểu tấn công này.',
+    'Rule lệch tenant: tenant trong token khác tenant mà request chạm tới. Blocky cách ly Postgres bằng <code>search_path</code> đặt đúng ở từng request, nên đây là sai lệch nguy hiểm nhất.',
+    'Bộ đếm nằm trên Redis nên mọi bản worker dùng chung và không mất khi worker khởi động lại.',
+    'Chống bão alert: mỗi (rule, tenant, đối tượng) chỉ có một alert đang mở; các lần khớp sau chỉ tăng số lần xuất hiện.',
+  ],
+  use: [
+    'Brute-force đăng nhập vào một tenant.',
+    'Dò mật khẩu rải trên nhiều tenant từ một IP.',
+    'Một tài khoản export tài liệu hàng loạt (dấu hiệu lấy cắp dữ liệu).',
+    'Quét đường dẫn API hoặc quét cổng trong cụm.',
+    'Lưu lượng bất thường của một tenant so với ngưỡng của chính nó.',
+  ],
+  issues: [
+    ['Báo động giả với tenant lớn', 'Ngưỡng chung cho mọi tenant; tenant nghìn người dùng tự nhiên có nhiều lần đăng nhập sai hơn.', 'Cho phép ngưỡng riêng theo tenant; đếm theo (tenant, IP) hoặc (tenant, user) thay vì theo tenant.'],
+    ['Văn phòng dùng chung một IP', 'Nhiều người sau một NAT cùng đăng nhập sai.', 'Kết hợp IP với user_id; danh sách IP tin cậy theo tenant.'],
+    ['Rule lệch tenant không có dữ liệu', 'blocky chưa ghi ra tenant thực sự được chạm tới.', 'Cần blocky ghi thêm schema / database đã dùng trong mỗi request. Đây là thay đổi phía blocky, phải được đội đó đồng ý.'],
+    ['Phát hiện trễ', 'Lag trên Kafka cao.', 'Xem module Kafka và Normalizer; alert ghi rõ thời điểm xảy ra và thời điểm phát hiện để thấy độ trễ.'],
+    ['Đếm sai khi xử lý lại', 'Cùng một event được đếm hai lần sau khi worker khởi động lại.', 'Bộ đếm dùng tập có thứ tự với thành viên là <code>event_id</code>, nên thêm lần hai không làm tăng số đếm.'],
+  ],
+  stack: 'Go; rule lưu trong PostgreSQL, nạp vào bộ nhớ và làm mới định kỳ; bộ đếm trên Redis',
+  live: (r) => `Tồn ${fmt(r.lagD)} message chờ đánh giá. Độ trễ phát hiện ở partition chậm nhất: ${fmtWait(r.wait)}.`,
+};
+// ── modules/10-windows/info.js ──
+// Nội dung giải thích khi bấm vào module "windows": tên ngắn (SHORT) và bảng chi tiết (INFO).
+SHORT.windows = 'Redis';
+INFO.windows = {
+  title: 'Redis — bộ đếm theo cửa sổ thời gian', tag: 'Có sẵn ở Blocky · dùng riêng một không gian khóa',
+  role: 'Giữ trạng thái ngắn hạn mà mọi bản worker cùng cần: bộ đếm cửa sổ trượt cho từng (rule, tenant, đối tượng), khóa chống xử lý trùng, và khóa cooldown để một alert không bị tạo lại liên tục. Mọi khóa đều có thời hạn nên bộ nhớ không tăng mãi.',
+  how: [
+    'Cửa sổ trượt bằng tập có thứ tự: thêm <code>event_id</code> với điểm số là thời gian, xóa phần cũ hơn cửa sổ, đếm phần còn lại.',
+    'Các bước đó chạy trong một script Lua để không bị xen giữa bởi worker khác.',
+    'Đếm giá trị khác nhau (số tenant, số cổng) bằng một tập cho mỗi khóa.',
+    'Tên khóa luôn có tenant: <code>cs:win:&lt;rule&gt;:&lt;tenant&gt;:&lt;đối tượng&gt;</code>. Rule xuyên tenant dùng tiền tố riêng.',
+    'Chống trùng: <code>SET … NX EX</code> với <code>event_id</code>; thấy rồi thì bỏ qua.',
+  ],
+  use: [
+    'Đếm số lần đăng nhập sai của một IP trên một tenant trong 5 phút.',
+    'Đếm số tenant khác nhau mà một IP đã thử trong 10 phút.',
+    'Chặn việc tạo lại cùng một alert trong thời gian cooldown.',
+  ],
+  issues: [
+    ['Dùng chung Redis với blocky', 'Bộ đếm của CyberShield tranh bộ nhớ với cache của ứng dụng; một bên đầy thì bên kia bị đẩy khóa.', 'Dùng một Redis riêng cho CyberShield, hoặc ít nhất một database và giới hạn bộ nhớ riêng. Không đặt chính sách xóa khóa tùy ý cho bộ đếm.'],
+    ['Bộ nhớ tăng khi bị tấn công diện rộng', 'Mỗi IP mới là một khóa mới.', 'Mọi khóa có thời hạn bằng cửa sổ; giới hạn số thành viên của một tập; theo dõi số khóa trên Grafana.'],
+    ['Mất bộ đếm khi Redis khởi động lại', 'Không bật lưu xuống đĩa.', 'Chấp nhận được: cửa sổ chỉ vài phút, bộ đếm tự dựng lại. Ghi rõ rằng trong lúc đó có thể sót một alert.'],
+    ['Lệch đồng hồ giữa các worker', 'Điểm số lấy theo giờ của worker.', 'Dùng thời điểm xảy ra của event, không dùng giờ của worker.'],
+  ],
+  stack: 'Redis; tập có thứ tự + script Lua; client Go: go-redis',
+  live: () => `Mô phỏng giả định ${ATTACKERS} đối tượng tấn công, ngưỡng ${THRESHOLD} lần. Mỗi (rule, tenant, đối tượng) một bộ đếm riêng.`,
+};
+// ── modules/11-alerts/info.js ──
+// Nội dung giải thích khi bấm vào module "alerts": tên ngắn (SHORT) và bảng chi tiết (INFO).
+SHORT.alerts = 'PostgreSQL';
+INFO.alerts = {
+  title: 'PostgreSQL — alert và rule', tag: 'Database riêng của CyberShield',
+  role: 'Lưu những thứ cần bền và cần quan hệ: rule, alert, ghi chú xử lý, bảng tra tenant. Alert được gộp theo fingerprint bằng ràng buộc duy nhất, nên hai worker cùng phát hiện một việc vẫn chỉ ra một alert.',
+  how: [
+    'Bảng <code>rules</code>: định nghĩa rule, trạng thái bật / tắt, ngưỡng riêng theo tenant.',
+    'Bảng <code>alerts</code>: có cột <code>tenant</code> (để trống với alert xuyên tenant), mức nghiêm trọng, trạng thái, lần đầu và lần cuối thấy, số lần xuất hiện, giá trị đã khớp, danh sách <code>event_id</code> làm bằng chứng.',
+    'Ghi alert bằng một câu <code>INSERT … ON CONFLICT (fingerprint) WHERE trạng thái đang mở DO UPDATE</code>.',
+    'Chỉ mục theo (trạng thái, mức nghiêm trọng, thời gian) và theo tenant cho các truy vấn của dashboard.',
+    'CyberShield dùng một database riêng, không đặt vào database <code>blockbrain</code> nơi mỗi tenant một schema.',
+  ],
+  use: [
+    'Liệt kê alert đang mở, mức cao trước.',
+    'Xem mọi alert của một tenant trong tuần.',
+    'Đánh dấu một alert là báo động giả kèm ghi chú.',
+  ],
+  issues: [
+    ['Truy vấn danh sách chậm dần', 'Bảng alert lớn lên, truy vấn lọc theo trạng thái và sắp theo thời gian không có chỉ mục phù hợp.', 'Chỉ mục kết hợp đúng với điều kiện lọc và thứ tự sắp; phân trang theo con trỏ thay vì OFFSET; xem kế hoạch thực thi bằng EXPLAIN ANALYZE.'],
+    ['Hai worker tạo hai alert cho cùng một việc', 'Kiểm tra rồi mới chèn, không có ràng buộc.', 'Ràng buộc duy nhất một phần trên fingerprint của alert đang mở, và dùng upsert.'],
+    ['Đặt chung database với blocky', 'Tiện, nhưng một lỗi ở CyberShield có thể chạm vào dữ liệu tenant.', 'Database và tài khoản riêng, chỉ có quyền trên database đó.'],
+    ['Cạn kết nối', 'Mỗi worker mở nhiều kết nối.', 'Giới hạn pool trong từng worker; tổng không vượt giới hạn của máy chủ.'],
+  ],
+  stack: 'PostgreSQL (database riêng trên hạ tầng sẵn có); client Go: pgx; migration bằng công cụ như golang-migrate',
+  live: () => `${fmt(S.tot.attack)} event tấn công đã xử lý → ${alertsOpen()} alert đang mở.`,
+};
+// ── modules/12-console/info.js ──
+// Nội dung giải thích khi bấm vào module "console": tên ngắn (SHORT) và bảng chi tiết (INFO).
+SHORT.console = 'API + Grafana';
+INFO.console = {
+  title: 'API và Grafana — nơi đội vận hành làm việc', tag: 'Chỉ đội vận hành của Blocky dùng',
+  role: 'Không có giao diện riêng. Đội vận hành xem alert trên Grafana mà họ đã dùng hằng ngày, nhận thông báo ở kênh chat, và thao tác qua một API nhỏ viết bằng Go (Gin). Tenant không truy cập hệ thống này, nên không cần phân quyền theo tenant.',
+  how: [
+    'API (Go + Gin): liệt kê và xem alert, đổi trạng thái, ghi chú, quản lý rule, tìm event trong Elasticsearch.',
+    'Đăng nhập bằng Zitadel của Blocky (OIDC); chỉ nhóm vận hành / bảo mật được vào. API không mở ra Internet.',
+    'Grafana: một dashboard alert (nguồn PostgreSQL), một dashboard điều tra (nguồn Elasticsearch), một dashboard sức khỏe pipeline (nguồn Prometheus).',
+    'Thông báo: alert mới mức cao được đẩy qua webhook tới kênh của đội vận hành, kèm đường dẫn tới dashboard điều tra đã lọc sẵn theo tenant và thời gian.',
+    'Mỗi alert hiển thị rule đã khớp, giá trị vượt ngưỡng và các event bằng chứng.',
+  ],
+  use: [
+    'Nhận thông báo, mở dashboard, xem event quanh thời điểm đó, quyết định là tấn công thật hay báo động giả.',
+    'Tạm tắt một rule đang báo quá nhiều trong lúc chỉnh ngưỡng.',
+    'Xem tuần này tenant nào có nhiều alert nhất.',
+  ],
+  issues: [
+    ['Quá nhiều thông báo', 'Mọi alert đều đẩy vào kênh chat.', 'Chỉ đẩy mức cao; mức thấp xem trên dashboard; gộp thông báo cùng fingerprint.'],
+    ['Lộ dữ liệu của tenant cho người không phận sự', 'Dashboard hiển thị user_id, IP, hành động của mọi tenant.', 'Giới hạn theo nhóm trong Zitadel và theo thư mục trong Grafana; ghi lại ai đã đổi trạng thái alert.'],
+    ['API bị gọi từ ngoài cụm', 'Lộ qua gateway.', 'Không khai báo route trên Tyk; chỉ truy cập nội bộ hoặc qua VPN.'],
+    ['Không có incident, phân công nhiều bước', 'Bản gọn chỉ có trạng thái và ghi chú trên alert.', 'Đủ cho một đội nhỏ. Nếu cần quy trình đầy đủ thì tích hợp với công cụ ticket đang dùng thay vì tự xây.'],
+  ],
+  stack: 'Go + Gin; OIDC qua Zitadel; Grafana sẵn có (nguồn PostgreSQL, Elasticsearch, Prometheus); webhook thông báo',
+  live: () => `${alertsOpen()} alert đang mở sẽ hiện trên dashboard của đội vận hành.`,
+};
+// ── modules/13-platform/info.js ──
+// Nội dung giải thích khi bấm vào module "platform": tên ngắn (SHORT) và bảng chi tiết (INFO).
+SHORT.platform = 'Vận hành';
+INFO.platform = {
+  title: 'Vận hành trên hạ tầng của Blocky', tag: 'Kubernetes · Helm · ArgoCD · Prometheus',
+  role: 'CyberShield không có hạ tầng riêng. Nó chạy trong các cụm Kubernetes của Blocky, triển khai và giám sát bằng đúng công cụ Blocky đang dùng. Mỗi môi trường một bản độc lập; dữ liệu không đi từ môi trường này sang môi trường khác.',
+  how: [
+    'Đóng gói: mỗi worker một image Docker; chạy thử tại máy bằng Docker Compose (Kafka, Redis, PostgreSQL, Elasticsearch, Prometheus, Grafana).',
+    'Triển khai: Helm chart trong repo workloads, ArgoCD đồng bộ, như mọi dịch vụ khác của Blocky.',
+    'Bốn môi trường: htz-dev, staging, prod (AWS) và stackit (prod chủ quyền EU). Prod và stackit là hai bản tách biệt hoàn toàn.',
+    'Giám sát: mỗi worker mở <code>/metrics</code>; Prometheus thu; Grafana vẽ thông lượng, độ trễ xử lý, lag, số message vào dead-letter, số alert.',
+    'Tự co giãn: số bản worker tăng giảm theo lag của Kafka (đề xuất dùng KEDA), tối đa bằng số partition.',
+    'Bí mật (mật khẩu database, khóa Kafka) lấy từ Infisical; network policy chỉ cho worker nói chuyện với đúng các dịch vụ nó cần.',
+  ],
+  use: [
+    'Bật CyberShield ở staging trước, chạy song song một thời gian rồi mới lên prod.',
+    'Xem một dashboard để biết pipeline có đang trễ không.',
+    'Chịu giờ cao điểm bằng cách tự thêm worker.',
+  ],
+  issues: [
+    ['Hai production, hai nhà cung cấp', 'Prod trên AWS dùng Cilium, STACKIT dùng Calico; khác nhau về network policy và dịch vụ quản lý sẵn có.', 'Helm chart không phụ thuộc nhà cung cấp; network policy viết theo chuẩn Kubernetes; kiểm thử trên cả hai trước khi phát hành.'],
+    ['Dữ liệu EU rời khỏi STACKIT', 'Dùng chung một Kafka hoặc Elasticsearch cho cả hai production cho tiện.', 'Không dùng chung. Mỗi môi trường có đủ Kafka, Redis, PostgreSQL, Elasticsearch của riêng nó.'],
+    ['Thêm ba hệ thống có trạng thái', 'Kafka và Elasticsearch là mới với Blocky; cộng thêm database riêng.', 'Đây là chi phí vận hành lớn nhất của dự án. Cần đội hạ tầng đồng ý trước; dùng operator để giảm việc tay.'],
+    ['Auto scaling dao động', 'Thêm bớt worker liên tục gây rebalance.', 'Khoảng chờ giữa hai lần co giãn; giảm chậm hơn tăng.'],
+    ['Pipeline chết mà không ai biết', 'CyberShield im lặng trông giống như không có tấn công.', 'Cảnh báo khi thông lượng về 0 trong giờ làm việc, khi lag vượt ngưỡng, khi Alloy bỏ log.'],
+  ],
+  stack: 'Docker, Kubernetes, Helm, ArgoCD, Prometheus, Grafana, Infisical; đề xuất thêm KEDA cho co giãn theo lag',
+  live: () => P.auto ? `Auto scaling đang bật: số worker tự chỉnh theo lag, tối đa ${P.parts} (bằng số partition).${S.scaling ? ' Vừa đổi: ' + S.scaling + '.' : ''}` : 'Auto scaling đang tắt; số worker do bạn đặt bằng thanh trượt.',
+};
+// ── modules/01-logs/io.js ──
+// Đầu vào, đầu ra và ví dụ của module "logs". Mọi dữ liệu ví dụ là dữ liệu giả lập.
+// in / out: [[tên, mô tả]] (mô tả được phép dùng <code>…</code>). examples: [{ title, in, out }] — in/out là chữ thường, hiển thị nguyên văn.
+INFO.logs.io = {
+  in: [
+    ['Hoạt động của người dùng và hệ thống', 'Đăng nhập, gọi API, hỏi bot, tải tài liệu, export, thay đổi quyền — trên khoảng 800 tenant (ước lượng gián tiếp, chưa phải số chính thức).'],
+    ['Ngữ cảnh của request', 'Tenant, người dùng, mã request; với Tyk và Zitadel có thêm IP client.'],
+  ],
+  out: [
+    ['Dòng log JSON trên stdout', 'Mỗi dòng một sự kiện; blocky luôn có <code>tenant</code>, <code>user_id</code>, <code>user_email</code>.'],
+    ['Access log của Tyk', 'IP, phương thức, đường dẫn, mã trả về, thời gian xử lý.'],
+    ['Sự kiện của Zitadel', 'Loại sự kiện (đăng nhập thành công / thất bại), org, người dùng, IP.'],
+    ['Log luồng mạng', 'Nguồn, đích, cổng, quyết định cho qua hay chặn — nếu được bật.'],
+  ],
+  examples: [
+    { title: 'Một dòng log của blocky khi export bị từ chối (minh họa; tên trường thật cần đối chiếu với log đang chạy)',
+      in: `Người dùng u-4821 của tenant "acme" gọi export một knowledge base mà họ không có quyền`,
+      out: `{"time": "2026-12-05T08:15:02.114Z", "levelname": "WARNING",
+ "name": "blocky.export", "message": "export denied: missing permission kb:export",
+ "tenant": "acme", "user_id": "u-4821", "user_email": "anna.schmidt@acme.example",
+ "request_id": "b7f3c0de", "path": "/api/v1/kb/kb-77/export", "status": 403}` },
+    { title: 'Một lần đăng nhập sai ở Zitadel (minh họa)',
+      in: `Ai đó nhập sai mật khẩu của anna.schmidt từ IP 203.0.113.45`,
+      out: `{"time": "2026-12-05T08:15:02Z", "event": "user.password.check.failed",
+ "org_id": "org-acme-281", "user_id": "u-4821", "remote_ip": "203.0.113.45"}` },
+  ],
+};
+// ── modules/02-alloy/io.js ──
+// Đầu vào, đầu ra và ví dụ của module "alloy". Mọi dữ liệu ví dụ là dữ liệu giả lập.
+// in / out: [[tên, mô tả]] (mô tả được phép dùng <code>…</code>). examples: [{ title, in, out }] — in/out là chữ thường, hiển thị nguyên văn.
+INFO.alloy.io = {
+  in: [
+    ['stdout của mọi container', 'Alloy đọc qua API của Kubernetes; nhãn sẵn có: <code>env</code>, <code>deploy</code>, <code>namespace</code>, <code>pod</code>, <code>container</code>.'],
+    ['Bộ lọc của nhánh bảo mật', 'Danh sách dịch vụ và loại sự kiện được cho sang Kafka.'],
+    ['Địa chỉ Kafka của môi trường', 'Mỗi môi trường một cụm riêng.'],
+  ],
+  out: [
+    ['Loki (như cũ)', 'Toàn bộ log, không đổi.'],
+    ['Message vào topic <code>blocky-logs-raw</code>', 'Chỉ log đã qua bộ lọc, kèm nhãn nguồn (dịch vụ, namespace, pod).'],
+    ['Metric của nhánh bảo mật', 'Số dòng đã gửi, số dòng bị bỏ khi bộ đệm đầy.'],
+  ],
+  examples: [
+    { title: 'Hai dòng log, một dòng được rẽ sang Kafka',
+      in: `1) {"levelname": "DEBUG", "name": "blocky.retriever", "message": "retrieved 12 chunks", "tenant": "acme", ...}
+2) {"levelname": "WARNING", "name": "blocky.export", "message": "export denied: missing permission kb:export", "tenant": "acme", "status": 403, ...}
+
+Bộ lọc: giữ log có status 401/403/429, log của blocky.auth, blocky.export, toàn bộ Zitadel và Tyk`,
+      out: `Loki:  nhận cả hai dòng
+Kafka: chỉ nhận dòng 2
+  topic = blocky-logs-raw
+  nhãn  = { deploy: "blocky", namespace: "blockbrain", container: "blocky" }` },
+  ],
+};
+// ── modules/04-bus/io.js ──
+// Đầu vào, đầu ra và ví dụ của module "bus". Mọi dữ liệu ví dụ là dữ liệu giả lập.
+// in / out: [[tên, mô tả]] (mô tả được phép dùng <code>…</code>). examples: [{ title, in, out }] — in/out là chữ thường, hiển thị nguyên văn.
+INFO.bus.io = {
+  in: [
+    ['Message từ Alloy', 'Log đã lọc, ghi vào <code>blocky-logs-raw</code>.'],
+    ['Message từ normalizer', 'Event đã chuẩn hóa vào <code>security-events-normalized</code>; message hỏng vào <code>security-events-dlq</code>.'],
+    ['Offset commit', 'Mỗi consumer group tự ghi nhớ đã đọc tới đâu.'],
+  ],
+  out: [
+    ['Message cho consumer group', 'Giao theo thứ tự trong từng partition, ít nhất một lần.'],
+    ['Xác nhận ghi cho producer', 'Sau khi đủ số bản sao đồng bộ.'],
+    ['Chỉ số lag', 'Theo từng nhóm và từng partition; Prometheus thu qua exporter.'],
+  ],
+  examples: [
+    { title: 'Một event đã chuẩn hóa trên topic (số partition và offset là ví dụ)',
+      in: `Producer: normalizer
+topic = security-events-normalized
+key   = "acme"
+value = { "event_id": "blocky-b7f3c0de", "tenant": "acme", "event_type": "authorization_failure", ... }`,
+      out: `partition = hash("acme") mod 12 = 4
+offset    = 91277
+→ nhóm "detection-worker" đọc message này ở partition 4
+→ mọi event khác của tenant "acme" cũng nằm ở partition 4, đúng thứ tự` },
+  ],
+};
+// ── modules/05-processor/io.js ──
+// Đầu vào, đầu ra và ví dụ của module "processor". Mọi dữ liệu ví dụ là dữ liệu giả lập.
+// in / out: [[tên, mô tả]] (mô tả được phép dùng <code>…</code>). examples: [{ title, in, out }] — in/out là chữ thường, hiển thị nguyên văn.
+INFO.processor.io = {
+  in: [
+    ['Message từ <code>blocky-logs-raw</code>', 'Log thô kèm nhãn nguồn do Alloy gắn; đọc theo lô.'],
+    ['Bộ ánh xạ theo nguồn', 'Trường nào thành <code>event_type</code>, <code>occurred_at</code>, <code>src_ip</code>, <code>user_id</code>.'],
+    ['Bảng tra tenant', 'domain_prefix ↔ org id của Zitadel ↔ tên tenant.'],
+  ],
+  out: [
+    ['Document trong Elasticsearch', 'Event theo schema chung; id là <code>event_id</code>.'],
+    ['Message vào <code>security-events-normalized</code>', 'Cùng event, khóa là tenant.'],
+    ['Message vào <code>security-events-dlq</code>', 'Log không xử lý được, kèm lý do.'],
+    ['Offset commit', 'Sau khi các lần ghi trên thành công.'],
+  ],
+  examples: [
+    { title: 'Chuẩn hóa dòng log export bị từ chối của blocky (dữ liệu giả lập)',
+      in: `{"time": "2026-12-05T08:15:02.114Z", "levelname": "WARNING", "name": "blocky.export",
+ "message": "export denied: missing permission kb:export",
+ "tenant": "acme", "user_id": "u-4821", "user_email": "anna.schmidt@acme.example",
+ "request_id": "b7f3c0de", "path": "/api/v1/kb/kb-77/export", "status": 403}
+nhãn: { deploy: "blocky", env: "prod" }`,
+      out: `{ "schema_version": 1,
+  "event_id": "blocky-b7f3c0de",
+  "tenant": "acme",
+  "env": "prod",
+  "source": "blocky",
+  "event_type": "authorization_failure",
+  "occurred_at": "2026-12-05T08:15:02.114Z",
+  "user_id": "u-4821",
+  "action": "kb.export",
+  "status": 403,
+  "message": "export denied: missing permission kb:export" }
+
+(user_email đã bị bỏ)` },
+  ],
+};
+// ── modules/06-dlq/io.js ──
+// Đầu vào, đầu ra và ví dụ của module "dlq". Mọi dữ liệu ví dụ là dữ liệu giả lập.
+// in / out: [[tên, mô tả]] (mô tả được phép dùng <code>…</code>). examples: [{ title, in, out }] — in/out là chữ thường, hiển thị nguyên văn.
+INFO.dlq.io = {
+  in: [
+    ['Message hỏng từ normalizer hoặc detection-worker', 'Không giải mã được, thiếu trường, không có tenant, hoặc hết lượt thử.'],
+    ['Header kèm theo', 'Lý do lỗi, số lần đã thử, vị trí gốc, thời điểm lỗi.'],
+  ],
+  out: [
+    ['Message nằm chờ trên <code>security-events-dlq</code>', 'Giữ nguyên payload gốc để điều tra.'],
+    ['Metric', 'Số message mới theo lý do lỗi; cảnh báo khi khác 0.'],
+    ['Phát lại (thủ công)', 'Sau khi sửa lỗi, công cụ đưa message về topic gốc.'],
+  ],
+  examples: [
+    { title: 'Log của Tyk không tra được tenant',
+      in: `topic gốc: blocky-logs-raw, partition 4, offset 91390
+value: {"time": "2026-12-05T08:15:07Z", "host": "newco.blocky.example", "path": "/api/v1/login", "status": 401, "client_ip": "203.0.113.45"}
+(tenant "newco" vừa được tạo, bảng tra chưa có)`,
+      out: `topic = security-events-dlq
+headers:
+  x-error-reason    = "tenant lookup: unknown host newco.blocky.example"
+  x-attempts        = 3
+  x-original-topic  = blocky-logs-raw
+  x-original-offset = 4/91390
+value = nguyên văn payload gốc
+
+→ sau khi bảng tra được làm mới, phát lại message này` },
+  ],
+};
+// ── modules/07-store/io.js ──
+// Đầu vào, đầu ra và ví dụ của module "store". Mọi dữ liệu ví dụ là dữ liệu giả lập.
+// in / out: [[tên, mô tả]] (mô tả được phép dùng <code>…</code>). examples: [{ title, in, out }] — in/out là chữ thường, hiển thị nguyên văn.
+INFO.store.io = {
+  in: [
+    ['Lô event đã chuẩn hóa', 'Từ normalizer qua Bulk API.'],
+    ['Truy vấn', 'Từ API của CyberShield và từ Grafana: lọc theo tenant, thời gian, user_id, IP, loại event.'],
+  ],
+  out: [
+    ['Kết quả tìm kiếm có phân trang', 'Event khớp, sắp theo thời gian.'],
+    ['Kết quả tổng hợp', 'Đếm theo thời gian, theo tenant, top IP — cho dashboard.'],
+  ],
+  examples: [
+    { title: 'Tìm các lần bị từ chối quyền của một tenant trong 15 phút',
+      in: `GET cybershield-events-2026.12.05/_search
+{ "query": { "bool": { "filter": [
+    { "term":  { "tenant": "acme" } },
+    { "term":  { "event_type": "authorization_failure" } },
+    { "range": { "occurred_at": { "gte": "2026-12-05T08:00:00Z", "lte": "2026-12-05T08:15:00Z" } } } ] } },
+  "sort": [ { "occurred_at": "desc" } ], "size": 2 }`,
+      out: `{ "hits": { "total": { "value": 37 }, "hits": [
+  { "_id": "blocky-b7f3c0de", "_source": { "tenant": "acme", "user_id": "u-4821", "action": "kb.export", "occurred_at": "2026-12-05T08:15:02.114Z" } },
+  { "_id": "blocky-a91e44b2", "_source": { "tenant": "acme", "user_id": "u-4821", "action": "kb.export", "occurred_at": "2026-12-05T08:14:58.870Z" } }
+] } }` },
+  ],
+};
+// ── modules/09-detector/io.js ──
+// Đầu vào, đầu ra và ví dụ của module "detector". Mọi dữ liệu ví dụ là dữ liệu giả lập.
+// in / out: [[tên, mô tả]] (mô tả được phép dùng <code>…</code>). examples: [{ title, in, out }] — in/out là chữ thường, hiển thị nguyên văn.
+INFO.detector.io = {
+  in: [
+    ['Message từ <code>security-events-normalized</code>', 'Event theo schema chung, có tenant.'],
+    ['Danh sách rule đang bật', 'Từ PostgreSQL: loại rule, điều kiện lọc, khóa gộp, cửa sổ, ngưỡng, ngưỡng riêng theo tenant nếu có.'],
+    ['Bộ đếm cửa sổ trượt', 'Đọc và ghi trên Redis theo khóa (rule, tenant, đối tượng).'],
+  ],
+  out: [
+    ['Alert trong PostgreSQL', 'Tạo mới, hoặc tăng số lần xuất hiện của alert đang mở có cùng fingerprint.'],
+    ['Thông báo', 'Alert mới được đẩy tới kênh của đội vận hành (qua module API + Grafana).'],
+    ['Không có gì', 'Phần lớn event không làm rule nào vượt ngưỡng; chỉ bộ đếm được cập nhật.'],
+  ],
+  examples: [
+    { title: 'Rule xuyên tenant: một IP đăng nhập sai trên từ 5 tenant trong 10 phút',
+      in: `Rule: { "rule_type": "distinct_count",
+        "filter": { "event_type": "authentication_failure" },
+        "aggregation_key": "src_ip", "distinct_field": "tenant",
+        "window_seconds": 600, "threshold": 5, "severity": "high", "scope": "cross_tenant" }
+
+Event: 203.0.113.45 đăng nhập sai ở tenant "delta" (trước đó trong 10 phút: acme, beta, cedar, corex)`,
+      out: `{ "rule_name": "Dò mật khẩu trên nhiều tenant",
+  "severity": "high",
+  "tenant": null,
+  "source_entities": { "src_ip": "203.0.113.45" },
+  "matched_values": { "distinct_tenants": 5, "threshold": 5, "window_seconds": 600,
+                      "tenants": ["acme", "beta", "cedar", "corex", "delta"] },
+  "evidence_event_ids": ["zitadel-1f0a…", "…"],
+  "fingerprint": "cross-tenant-login|203.0.113.45" }` },
+    { title: 'Rule theo tenant: export hàng loạt',
+      in: `Rule: từ 50 lần gọi action "kb.export" của cùng (tenant, user_id) trong 5 phút
+Event thứ 50 của (acme, u-4821)`,
+      out: `Alert "Export hàng loạt" · tenant = "acme" · user_id = "u-4821" · count = 50
+Lần thứ 51, 52… trong lúc alert còn mở → không tạo alert mới, chỉ tăng số lần xuất hiện` },
+  ],
+};
+// ── modules/10-windows/io.js ──
+// Đầu vào, đầu ra và ví dụ của module "windows". Mọi dữ liệu ví dụ là dữ liệu giả lập.
+// in / out: [[tên, mô tả]] (mô tả được phép dùng <code>…</code>). examples: [{ title, in, out }] — in/out là chữ thường, hiển thị nguyên văn.
+INFO.windows.io = {
+  in: [
+    ['Lệnh tăng bộ đếm từ detection-worker', 'Thêm một event vào cửa sổ của khóa (rule, tenant, đối tượng).'],
+    ['Lệnh chống trùng từ normalizer', 'Đặt khóa <code>event_id</code> nếu chưa có.'],
+    ['Khóa cooldown', 'Đặt khi một alert vừa được tạo.'],
+  ],
+  out: [
+    ['Số đếm hiện tại trong cửa sổ', 'Trả ngay trong cùng lệnh.'],
+    ['Đã thấy / chưa thấy', 'Cho bước chống trùng.'],
+    ['Tự hết hạn', 'Mọi khóa có TTL.'],
+  ],
+  examples: [
+    { title: 'Lần đăng nhập sai thứ 10 của một IP trên tenant acme (tên khóa là ví dụ)',
+      in: `ZADD   cs:win:brute-force:acme:203.0.113.45  1796458502  "zitadel-1f0a9c"
+ZREMRANGEBYSCORE cs:win:brute-force:acme:203.0.113.45  -inf  1796458202     ← bỏ phần cũ hơn 5 phút
+ZCARD  cs:win:brute-force:acme:203.0.113.45
+EXPIRE cs:win:brute-force:acme:203.0.113.45  300`,
+      out: `(integer) 10        ← bằng ngưỡng → detection-worker tạo alert cho tenant acme
+(bộ đếm của cùng IP trên tenant beta là một khóa khác, không bị cộng vào)` },
+    { title: 'Đếm số tenant khác nhau cho rule xuyên tenant',
+      in: `SADD   cs:x:login-fail:203.0.113.45  "delta"
+SCARD  cs:x:login-fail:203.0.113.45
+EXPIRE cs:x:login-fail:203.0.113.45  600`,
+      out: `(integer) 5         ← bằng ngưỡng → alert "Dò mật khẩu trên nhiều tenant"` },
+  ],
+};
+// ── modules/11-alerts/io.js ──
+// Đầu vào, đầu ra và ví dụ của module "alerts". Mọi dữ liệu ví dụ là dữ liệu giả lập.
+// in / out: [[tên, mô tả]] (mô tả được phép dùng <code>…</code>). examples: [{ title, in, out }] — in/out là chữ thường, hiển thị nguyên văn.
+INFO.alerts.io = {
+  in: [
+    ['Upsert alert từ detection-worker', 'Tạo mới hoặc cập nhật lần cuối thấy, số lần xuất hiện, bằng chứng.'],
+    ['Thao tác của đội vận hành qua API', 'Nhận xử lý, đóng, đánh dấu báo động giả, ghi chú; bật / tắt và sửa rule.'],
+    ['Bảng tra tenant', 'Làm mới định kỳ từ sổ đăng ký tenant của Blocky.'],
+  ],
+  out: [
+    ['Danh sách và chi tiết alert', 'Cho API và cho Grafana (nguồn dữ liệu PostgreSQL).'],
+    ['Danh sách rule đang bật', 'Cho detection-worker.'],
+  ],
+  examples: [
+    { title: 'Upsert một alert brute-force (rút gọn)',
+      in: `INSERT INTO alerts (fingerprint, rule_id, tenant, severity, status, first_seen, last_seen, occurrence_count, matched_values, evidence_event_ids)
+VALUES ('brute-force|acme|203.0.113.45', 'r-01', 'acme', 'high', 'new', $1, $1, 1, $2, $3)
+ON CONFLICT (fingerprint) WHERE status IN ('new', 'in_progress')
+DO UPDATE SET last_seen = EXCLUDED.last_seen, occurrence_count = alerts.occurrence_count + 1;`,
+      out: `Lần đầu:      thêm 1 dòng, status = "new", occurrence_count = 1
+Các lần sau:  vẫn 1 dòng, occurrence_count = 2, 3, … và last_seen được cập nhật` },
+    { title: 'Truy vấn của dashboard',
+      in: `SELECT id, tenant, severity, last_seen FROM alerts
+WHERE status IN ('new', 'in_progress')
+ORDER BY severity_rank DESC, last_seen DESC LIMIT 50;`,
+      out: `Dùng chỉ mục (status, severity_rank, last_seen); không quét cả bảng` },
+  ],
+};
+// ── modules/12-console/io.js ──
+// Đầu vào, đầu ra và ví dụ của module "console". Mọi dữ liệu ví dụ là dữ liệu giả lập.
+// in / out: [[tên, mô tả]] (mô tả được phép dùng <code>…</code>). examples: [{ title, in, out }] — in/out là chữ thường, hiển thị nguyên văn.
+INFO.console.io = {
+  in: [
+    ['Yêu cầu của người vận hành', 'Qua API (đã đăng nhập bằng Zitadel) hoặc qua Grafana.'],
+    ['Dữ liệu', 'Alert và rule từ PostgreSQL; event từ Elasticsearch; metric từ Prometheus.'],
+    ['Alert mới', 'Từ detection-worker, để gửi thông báo.'],
+  ],
+  out: [
+    ['Phản hồi JSON của API', 'Dưới <code>/api/v1/…</code>; lỗi theo một định dạng chung.'],
+    ['Dashboard trên Grafana', 'Alert, điều tra, sức khỏe pipeline.'],
+    ['Thông báo qua webhook', 'Tóm tắt alert kèm đường dẫn điều tra.'],
+  ],
+  examples: [
+    { title: 'Xem một alert qua API (phản hồi rút gọn)',
+      in: `GET /api/v1/alerts/alr-0192
+Authorization: Bearer <token OIDC của người vận hành>`,
+      out: `HTTP/1.1 200 OK
+{ "id": "alr-0192",
+  "title": "Brute-force đăng nhập từ 203.0.113.45",
+  "tenant": "acme", "severity": "high", "status": "new",
+  "explanation": "Từ 10 lần đăng nhập sai của cùng một IP trên một tenant trong 5 phút",
+  "matched_values": { "count": 10, "threshold": 10, "window_seconds": 300 },
+  "evidence_event_ids": ["zitadel-1f0a9c", "…"] }` },
+    { title: 'Thông báo gửi tới kênh của đội vận hành',
+      in: `Alert mới mức cao: alr-0192`,
+      out: `[CAO] Brute-force đăng nhập · tenant acme · IP 203.0.113.45
+10 lần sai trong 5 phút · phát hiện 08:15:03 UTC (trễ 1 giây)
+Điều tra: <đường dẫn dashboard đã lọc tenant=acme, 08:00–08:20>` },
+  ],
+};
+// ── modules/13-platform/io.js ──
+// Đầu vào, đầu ra và ví dụ của module "platform". Mọi dữ liệu ví dụ là dữ liệu giả lập.
+// in / out: [[tên, mô tả]] (mô tả được phép dùng <code>…</code>). examples: [{ title, in, out }] — in/out là chữ thường, hiển thị nguyên văn.
+INFO.platform.io = {
+  in: [
+    ['Metric của mọi thành phần', 'Thông lượng, độ trễ, lỗi, lag của Kafka, số message vào dead-letter, số log Alloy bỏ.'],
+    ['Helm chart và image', 'Từ repo; mỗi thay đổi đi qua pull request.'],
+    ['Chính sách co giãn', 'Ngưỡng lag và giới hạn số bản cho từng nhóm worker.'],
+  ],
+  out: [
+    ['Dashboard và cảnh báo vận hành', 'Trên Grafana sẵn có.'],
+    ['Quyết định co giãn', 'Tăng hoặc giảm số bản worker.'],
+    ['Bản triển khai', 'ArgoCD đồng bộ từng môi trường riêng.'],
+  ],
+  examples: [
+    { title: 'Co giãn khi lag tăng (ngưỡng là giả định thiết kế)',
+      in: `Metric: lag của nhóm normalizer = 180.000 message, tăng liên tục 3 phút
+Chính sách: mục tiêu 5.000 message tồn mỗi bản; tối đa 12 bản (bằng số partition)`,
+      out: `Deployment normalizer: 3 → 6 → 12 bản
+Cảnh báo tới kênh vận hành nếu sau 10 phút lag vẫn chưa giảm` },
+    { title: 'Một lần triển khai',
+      in: `Merge pull request đổi phiên bản image trong Helm values của staging`,
+      out: `ArgoCD đồng bộ staging: rolling update, chỉ chuyển sang pod mới khi qua readiness probe
+Prod và stackit không đổi cho tới khi có pull request riêng cho từng môi trường` },
+  ],
+};
+// ── modules/02-alloy/ui.js ──
+// Số liệu, màu khối và lời diễn giải của module.
+HUDS.push((r) => {
+  $('sKept').textContent = fmt(r.kept);
+  $('sSkip').textContent = fmt(r.skip);
+  $('sDropA').textContent = fmt(r.drop); cls($('sDropA'), r.drop > 1 ? 'bad' : '');
+  alloyBox.material.color.set(0xfbbf24).lerp(cRed, Math.min(1, r.drop / Math.max(1, r.kept)));
+});
+STORIES.push((r) => (r.drop > 1) ? [{ level: 'main', html: `<p><b class="bad">Alloy đang bỏ ${fmt(r.drop)} dòng log/giây ở nhánh bảo mật</b> vì Kafka không nhận kịp (${P.brokers} broker ≈ ${fmt(r.capKafka)}/giây). Loki vẫn nhận đủ, nên vận hành không bị ảnh hưởng, nhưng CyberShield đang mù một phần. Cần thêm broker, hoặc siết bộ lọc để giữ ít log hơn.</p>` }] : []);
+// ── modules/04-bus/ui.js ──
+// Số liệu và lời diễn giải của module.
+HUDS.push((r) => {
+  $('sAcc').textContent = fmt(r.acc);
+  $('cKafka').textContent = `${P.brokers} broker · ${P.parts} partition`; cls($('cKafka'), r.kafkaFull ? 'bad' : '');
+});
+STORIES.push((r) => (P.hot >= 20 && !P.subkey && r.hotPart > r.pc * 1.1) ? [{ level: 'main', html: `<p><b class="warn">Tenant ồn ào:</b> một tenant chiếm ${P.hot}% lưu lượng và toàn bộ dồn vào một partition (${fmt(r.hotPart)}/giây, trong khi một worker chỉ xử lý ${fmt(r.pc)}/giây). Các tenant khác vẫn được xử lý bình thường; chỉ alert của tenant này đến trễ. Thêm worker không cứu được làn này. <b>Thử bật “Khóa partition = tenant + IP”</b> ở bảng bên trái.</p>` }] : []);
+STORIES.push((r) => (P.hot >= 20 && P.subkey) ? [{ level: 'note', html: `<p class="muted">Khóa partition đang là tenant + IP: tenant ồn ào được trải ra nhiều partition nên không nghẽn một làn. Đổi lại, event của cùng một tenant không còn đúng thứ tự tuyệt đối; bộ đếm trên Redis vẫn đúng vì không phụ thuộc thứ tự.</p>` }] : []);
+// ── modules/05-processor/ui.js ──
+// Số liệu và lời diễn giải của module.
+HUDS.push((r) => {
+  $('cCons').textContent = `${P.cons} bản ≈ ${fmt(r.capProc)}/giây`; cls($('cCons'), r.acc > r.capProc ? 'warn' : '');
+  $('sLagP').textContent = fmt(r.lagP); setBar('bLagP', r.lagP / Math.max(1, r.capProc * 30));
+});
+STORIES.push((r) => (r.lagP + r.lagD > r.capProc * 2) ? [{ level: 'main', html: `<p><b class="warn">Kafka đang tồn ${fmt(r.lagP + r.lagD)} message.</b> Kafka giữ chúng trên đĩa nên không mất dữ liệu, nhưng cái giá là alert đến trễ khoảng ${fmtWait(r.wait)} ở partition chậm nhất. Worker hiện xử lý tối đa ${fmt(r.capProc)}/giây (${Math.min(P.cons, P.parts)} bản hữu ích × ${nf.format(P.cap)}).${P.auto ? ' Auto scaling đang thêm worker.' : ' Hãy bật auto scaling hoặc tăng số worker.'}</p>` }] : []);
+STORIES.push(() => (P.cons > P.parts) ? [{ level: 'note', html: `<p class="muted">Có ${P.cons} worker nhưng chỉ ${P.parts} partition: ${P.cons - P.parts} worker ngồi không. Muốn song song hơn phải tăng partition.</p>` }] : []);
+// ── modules/06-dlq/ui.js ──
+// Số liệu và độ đậm của khối theo số message hỏng (số này do module processor cộng vào S.tot.dlq).
+HUDS.push(() => {
+  $('tDlq').textContent = fmt(S.tot.dlq);
+  dlqBox.material.opacity = 0.35 + Math.min(0.5, S.tot.dlq / 2000);
+});
+// ── modules/09-detector/ui.js ──
+// Số liệu của module.
+HUDS.push((r) => {
+  $('sLagD').textContent = fmt(r.lagD); setBar('bLagD', r.lagD / Math.max(1, r.capProc * 30));
+  $('sWait').textContent = fmtWait(r.wait); cls($('sWait'), r.wait > 30 ? 'bad' : r.wait > 2 ? 'warn' : 'ok');
+});
+// ── modules/11-alerts/ui.js ──
+// Số liệu, kích thước khối và lời diễn giải của module. alertsOpen() do module detector cung cấp.
+HUDS.push(() => {
+  $('tAlert').textContent = alertsOpen();
+  alertBox.scale.setScalar(1 + Math.min(0.5, alertsOpen() / ATTACKERS * 0.5));
+});
+STORIES.push(() => [{ level: 'note', html: `<p class="muted">Chống bão alert: ${fmt(S.tot.attack)} event tấn công đã xử lý chỉ tạo ra <b style="color:#f97316">${alertsOpen()} alert</b> trong PostgreSQL, vì mỗi bộ (rule, tenant, đối tượng) gộp theo fingerprint và có cooldown trên Redis.</p>` }]);
+// ── modules/13-platform/ui.js ──
+// Số liệu và lời diễn giải của module.
+HUDS.push(() => {
+  $('cAuto').textContent = P.auto ? (S.scaling ? 'đang co giãn' : 'bật, ổn định') : 'tắt'; cls($('cAuto'), P.auto ? 'ok' : '');
+});
+STORIES.push(() => (S.scaling ? [{ level: 'main', html: `<p><b class="ok">Auto scaling:</b> ${S.scaling}. Thời gian trong mô phỏng được nén lại; trên cụm thật mỗi nhịp thường mất khoảng một đến vài phút.</p>` }] : []));
+// ── core/js/4-scenarios.js ──
+/* ======================================================================
+   KỊCH BẢN MẶC ĐỊNH (lõi)
+   Mỗi kịch bản chỉ cần ghi những tham số khác với mặc định (SCENARIO_BASE).
+   Một module muốn thêm kịch bản của riêng mình thì gọi addScenario() trong ui.js của nó.
+   Mọi con số là giả định để minh họa; lưu lượng log thật của Blocky chưa được đo.
+   ====================================================================== */
+const SCENARIO_BASE = { ...P };       // chụp giá trị mặc định sau khi mọi module đã khai báo tham số
+addScenario('normal', 'Ngày thường — 2.000 dòng log/giây', {});
+addScenario('peak', 'Giờ cao điểm — 20.000/giây, tự co giãn', { eps: 20000, auto: true });
+addScenario('noisy', 'Một tenant bị tấn công dồn dập (thử đổi khóa partition)', { eps: 40000, hot: 60, cons: 6 });
+addScenario('storm', 'Bão log — 300.000/giây vào cụm nền', { eps: 300000 });
+addScenario('scaled', 'Bão log với cụm đã mở rộng và tự co giãn', { eps: 300000, brokers: 6, parts: 48, cons: 12, auto: true });
+// ── core/js/5-ui.js ──
+/* ======================================================================
+   GIAO DIỆN — LÕI: nút kịch bản, thanh trượt, ghép số liệu và lời diễn giải của các khối
+   Thanh trượt và công tắc KHÔNG cần viết JS: chỉ cần HTML có thuộc tính data-param ghi tên tham số trong P.
+     <b data-val="cons"></b>                          hiển thị giá trị (thêm data-unit="%" nếu cần đơn vị)
+     <input type="range" data-param="cons" …>         đổi P.cons
+     <input type="checkbox" data-param="auto">        đổi P.auto
+     thêm thuộc tính data-rebuild nếu đổi tham số này phải dựng lại các làn partition
+   ====================================================================== */
+const epsFromSlider = (s) => Math.round(Math.pow(10, 2 + (s / 1000) * 4.7) / 100) * 100;      // 100 → 5 triệu, thang log
+const sliderFromEps = (e) => Math.round((Math.log10(e) - 2) / 4.7 * 1000);
+let activePreset = '', viewReady = false;
+
+function syncInputs() {
+  $('eps').value = sliderFromEps(P.eps); $('vEps').textContent = fmt(P.eps);
+  document.querySelectorAll('[data-param]').forEach((el) => { if (el.type === 'checkbox') el.checked = !!P[el.dataset.param]; else el.value = P[el.dataset.param]; });
+  document.querySelectorAll('[data-val]').forEach((el) => { el.textContent = nf.format(P[el.dataset.val]) + (el.dataset.unit || ''); });
+  document.querySelectorAll('[data-preset]').forEach((b) => b.classList.toggle('active', b.dataset.preset === activePreset));
+}
+function rebuild() { resetState(); buildLanes(); if (viewReady) applyView(); }
+function apply(key) {
+  const sc = SCENARIOS.find((x) => x.key === key); if (!sc) return;
+  Object.assign(P, SCENARIO_BASE, sc.values); activePreset = key;
+  rebuild(); syncInputs();
+}
+SCENARIOS.forEach((sc, i) => {
+  const b = document.createElement('button'); b.dataset.preset = sc.key; b.textContent = `${i + 1}. ${sc.label}`;
+  b.addEventListener('click', () => apply(sc.key)); $('scenarios').append(b);
+});
+$('eps').addEventListener('input', (e) => { P.eps = epsFromSlider(+e.target.value); activePreset = ''; syncInputs(); });
+document.querySelectorAll('[data-param]').forEach((el) => el.addEventListener(el.type === 'checkbox' ? 'change' : 'input', () => {
+  P[el.dataset.param] = el.type === 'checkbox' ? el.checked : +el.value; activePreset = '';
+  if (el.dataset.rebuild !== undefined) rebuild();
+  syncInputs();
+}));
+$('reset').addEventListener('click', resetState);
+
+function story() {
+  const main = [], notes = [];
+  for (const fn of STORIES) for (const item of fn(S.r) || []) (item.level === 'note' ? notes : main).push(item.html);
+  if (!main.length) main.push(`<p><b class="ok">Hệ thống theo kịp tải.</b> ${fmt(S.r.inn)} dòng log/giây từ ${nf.format(P.sources)} tenant; Alloy rẽ ${P.keep}% (${fmt(S.r.kept)}/giây) sang Kafka, phần còn lại chỉ vào Loki như cũ. ${Math.min(P.cons, P.parts)} worker đọc ${P.parts} partition, ghi Elasticsearch và đánh giá rule. Độ trễ phát hiện: ${fmtWait(S.r.wait)}.</p>`);
+  $('storyText').innerHTML = main.concat(notes).join('');
+}
+function hud() {
+  const r = S.r;
+  $('sIn').textContent = fmt(r.inn);
+  $('sDrop').textContent = fmt(r.drop); cls($('sDrop'), r.drop > 1 ? 'bad' : '');
+  $('sProc').textContent = fmt(r.proc);
+  $('tProc').textContent = fmt(S.tot.proc); $('tDrop').textContent = fmt(S.tot.drop);
+  for (const fn of HUDS) fn(r);
+  $('scale').textContent = `Mỗi hạt ≈ ${fmt(Math.max(1, P.eps / spawnRate()))} dòng log. ${P.parts > MAX_LANES ? `Vẽ ${MAX_LANES} làn đại diện cho ${P.parts} partition.` : ''}`;
+}
+const spawnRate = () => Math.min(420, Math.max(12, Math.sqrt(P.eps) * 0.9));       // hạt/giây hiển thị
+// ── core/js/6-review.js ──
+/* ======================================================================
+   REVIEW THEO MODULE (lõi)
+   Mỗi module có một ô ghi chú riêng trong bảng chi tiết; phần giới thiệu chung có ô riêng ở cuối bảng giới thiệu.
+   Ghi chú lưu trong localStorage của trình duyệt. File HTML này không tự gọi được Claude:
+   nút "Sao chép prompt" tạo sẵn một prompt chỉ rõ thư mục module được phép sửa, để dán vào một phiên Claude.
+   ====================================================================== */
+const REVIEW_KEY = 'cybershield-sim-review';
+let REVIEWS = {};
+try { REVIEWS = JSON.parse(localStorage.getItem(REVIEW_KEY) || '{}') || {}; } catch { REVIEWS = {}; }
+const reviewTitle = (key) => key === 'overview' ? 'Giới thiệu chung' : INFO[key].title;
+const reviewDir = (key) => `docs/simulation/modules/${MODULE_DIRS[key]}/`;
+
+function saveReview(key, text) {
+  if (text.trim()) REVIEWS[key] = text; else delete REVIEWS[key];
+  try { localStorage.setItem(REVIEW_KEY, JSON.stringify(REVIEWS)); } catch { /* không lưu được thì ghi chú chỉ tồn tại trong lần mở này */ }
+  markReviews(); if (typeof cloudSaveReview === 'function') cloudSaveReview(key);
+}
+function markReviews() {
+  const n = Object.keys(REVIEWS).length;
+  $('rvAll').textContent = `Review: ${n}`; $('rvAll').disabled = n === 0;
+  document.querySelectorAll('#chips button').forEach((b) => b.classList.toggle('has-review', !!REVIEWS[b.dataset.key]));
+}
+// ---- Context của module: thư mục, các file, tham số, dữ liệu nó ghi và đọc. Dùng để hiển thị và để kèm vào prompt.
+const FILE_ROLE = {
+  'info.js': 'nội dung bảng chi tiết (SHORT, INFO)', 'io.js': 'đầu vào, đầu ra và ví dụ', 'scene.js': 'khối 3D và đường nối', 'model.js': 'tham số và tầng mô hình (STAGES, RESETS)',
+  'ui.js': 'số liệu, màu khối, lời diễn giải (HUDS, STORIES)', 'controls.html': 'thanh trượt và công tắc (data-param)', 'stats.html': 'các dòng số liệu',
+};
+const RULES = [
+  'Chỉ sửa trong thư mục của module. Cần sửa core/, index.html, build.mjs hoặc module khác thì dừng lại, nói rõ lý do, chờ đồng ý.',
+  'Không sửa trực tiếp docs/simulation-3d.html (file sinh ra). Sửa xong chạy: node docs/simulation/build.mjs',
+  'Đây là thiết kế đề xuất cho hạ tầng của Blocky (Kubernetes, Alloy, Kafka, Redis, PostgreSQL, Elasticsearch, Grafana), chưa triển khai; code hiện tại vẫn chạy in-memory. Không viết như thể đã chạy production hay đã đo được.',
+  'Mọi con số sức xử lý và lưu lượng là giả định; không bịa benchmark hay sự cố. Dữ liệu ví dụ là giả lập. Không đưa secret, tên miền nội bộ hay dữ liệu thật của tenant vào file.',
+  'Mọi event, bộ đếm, alert phải gắn tenant; không lưu user_email; dữ liệu của STACKIT không rời STACKIT.',
+  'Nội dung và giao diện viết bằng tiếng Việt; màu dùng biến CSS để đúng ở cả giao diện sáng và tối.',
+  'Không đổi tên hoặc bỏ trường của dòng chảy f mà module khác đang đọc nếu chưa hỏi.',
+];
+function moduleContext(key) {
+  const files = (MODULE_FILES[key] || []).map((f) => `${f}${FILE_ROLE[f] ? ' — ' + FILE_ROLE[f] : f.startsWith('intro/') ? ' — một mục trong bảng giới thiệu' : ''}`);
+  const params = [...document.querySelectorAll('[data-param]')].filter((el) => (MODULE_PARAMS[key] || []).includes(el.dataset.param)).map((el) => `P.${el.dataset.param} = ${P[el.dataset.param]}`);
+  return { title: reviewTitle(key), dir: reviewDir(key), files, params };
+}
+function contextText(key) {
+  const c = moduleContext(key);
+  return `Module: ${c.title} (khóa: ${key})
+Thư mục: ${c.dir}
+File trong module:
+${c.files.map((f) => '- ' + f).join('\n')}${c.params.length ? '\nTham số điều khiển của module (giá trị đang đặt): ' + c.params.join(', ') : ''}
+Quy tắc:
+${RULES.map((r) => '- ' + r).join('\n')}`;
+}
+function loadContext(key) {
+  const c = moduleContext(key), esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  $('ctxBody').innerHTML = `<p>Thư mục: <code>${c.dir}</code></p><ul>${c.files.map((f) => `<li><code>${esc(f.split(' — ')[0])}</code>${f.includes(' — ') ? ' — ' + esc(f.split(' — ')[1]) : ''}</li>`).join('')}</ul>
+    ${c.params.length ? `<p>Tham số điều khiển: <code>${c.params.join(', ')}</code></p>` : ''}<p class="muted">Quy tắc khi sửa:</p><ul>${RULES.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>
+    <p class="muted">Phần context này được kèm sẵn trong prompt khi bấm “Sao chép prompt”.</p>`;
+  $('ctxMd').textContent = CONTEXT_MD;
+}
+const fullContext = () => ($('rvFull').checked ? `\n\n===== Toàn bộ docs/simulation/CONTEXT.md =====\n${CONTEXT_MD}` : '');
+function reviewPrompt(key) {
+  return `Sửa module "${reviewTitle(key)}" (khóa: ${key}) của file mô phỏng 3D CyberShield.
+
+Context:
+${contextText(key)}
+
+Cách làm:
+1. Đọc docs/simulation/CONTEXT.md nếu cần chi tiết hơn phần context ở trên.
+2. Sửa theo yêu cầu bên dưới, chỉ trong ${reviewDir(key)}
+3. Chạy: node docs/simulation/build.mjs — lỗi thì sửa cho tới khi qua.
+4. Báo lại ngắn gọn: đã sửa file nào, kết quả build.
+
+Yêu cầu review của tôi:
+${REVIEWS[key].trim()}${fullContext()}`;
+}
+function allReviewsPrompt() {
+  const keys = ['overview', ...ORDER].filter((k) => REVIEWS[k]);
+  return `Sửa file mô phỏng 3D CyberShield theo các ghi chú review dưới đây, mỗi ghi chú thuộc một module độc lập.
+
+Quy tắc chung:
+${RULES.map((r) => '- ' + r).join('\n')}
+
+Cách làm: sửa lần lượt từng module trong thư mục của nó, rồi chạy node docs/simulation/build.mjs và báo lại theo từng module.
+
+${keys.map((k) => { const c = moduleContext(k); return `### ${c.title} (khóa: ${k})\nThư mục: ${c.dir}\nFile: ${c.files.map((f) => f.split(' — ')[0]).join(', ')}\nYêu cầu:\n${REVIEWS[k].trim()}`; }).join('\n\n')}${fullContext()}`;
+}
+async function copyText(text, statusEl) {
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch {
+    const t = document.createElement('textarea'); t.value = text; t.style.cssText = 'position:fixed;opacity:0'; document.body.append(t); t.select();
+    try { ok = document.execCommand('copy'); } catch { ok = false; }
+    t.remove();
+  }
+  statusEl.textContent = ok ? 'Đã sao chép. Dán vào phiên Claude.' : 'Trình duyệt chặn sao chép. Hãy chọn và sao chép thủ công.';
+  setTimeout(() => { statusEl.textContent = ''; }, 4000);
+}
+// Bảng chi tiết: showInfo() gọi loadReview(key) mỗi lần mở một module.
+function loadReview(key) {
+  $('rvText').value = REVIEWS[key] || ''; $('rvStatus').textContent = '';
+  $('rvPath').textContent = `Thư mục của module: ${reviewDir(key)}`;
+  $('rvCopy').disabled = !REVIEWS[key];
+}
+$('rvText').addEventListener('input', (e) => { if (openKey) { saveReview(openKey, e.target.value); $('rvCopy').disabled = !REVIEWS[openKey]; } });
+$('rvText').addEventListener('keydown', (e) => { if (e.key !== 'Escape') e.stopPropagation(); });      // gõ chữ không kích hoạt phím tắt
+$('rvCopy').addEventListener('click', () => copyText(reviewPrompt(openKey), $('rvStatus')));
+$('rvClear').addEventListener('click', () => { saveReview(openKey, ''); loadReview(openKey); });
+$('rvOvText').value = REVIEWS.overview || ''; $('rvOvCopy').disabled = !REVIEWS.overview;
+$('rvOvText').addEventListener('input', (e) => { saveReview('overview', e.target.value); $('rvOvCopy').disabled = !REVIEWS.overview; });
+$('rvOvText').addEventListener('keydown', (e) => { if (e.key !== 'Escape') e.stopPropagation(); });
+$('rvOvCopy').addEventListener('click', () => copyText(reviewPrompt('overview'), $('rvOvStatus')));
+$('rvAll').addEventListener('click', () => copyText(allReviewsPrompt(), $('rvAll')).then(() => setTimeout(markReviews, 1500)));
+// ── core/js/7-info-interact.js ──
+let openKey = null, glow = null;
+const li = (xs) => '<ul>' + xs.map((x) => `<li>${x}</li>`).join('') + '</ul>';
+function showInfo(key, mesh) {
+  const d = INFO[key]; if (!d) return;
+  openKey = key;
+  $('dTag').textContent = d.tag; $('dTitle').textContent = d.title;
+  $('dBody').innerHTML = `<p>${d.role}</p><div class="live" id="dLive"></div>
+    <h2 data-sec="d:in">Đầu vào</h2><dl class="io">${d.io.in.map(([n, t]) => `<dt>${n}</dt><dd>${t}</dd>`).join('')}</dl>
+    <h2 data-sec="d:out">Đầu ra</h2><dl class="io">${d.io.out.map(([n, t]) => `<dt>${n}</dt><dd>${t}</dd>`).join('')}</dl>
+    <h2 data-sec="d:ex">Ví dụ</h2><div>${d.io.examples.map((x) => `<div class="ex"><b>${escHtml(x.title)}</b><span class="exl">Vào</span><pre>${escHtml(x.in)}</pre><span class="exl">Ra</span><pre>${escHtml(x.out)}</pre></div>`).join('')}<p class="muted">Dữ liệu trong ví dụ là dữ liệu giả lập.</p></div>
+    <h2 data-sec="d:how">Hoạt động thế nào</h2>${li(d.how)}
+    <h2 data-sec="d:use">Use case hay gặp</h2>${li(d.use)}
+    <h2 data-sec="d:issues">Vấn đề thường xảy ra và cách giải quyết</h2>
+    <div>${d.issues.map(([name, why, fix]) => `<div class="issue"><b>${name}</b><span>${why}</span><br><em>Cách xử lý:</em> <span>${fix}</span></div>`).join('')}</div>
+    <h2 data-sec="d:stack">Công nghệ và triển khai</h2><p>${d.stack}</p>`;
+  $('dLive').textContent = d.live(S.r); loadReview(key); loadContext(key); if (viewReady) { detailSections(); foldLabel(); }
+  $('detail').classList.add('open'); document.body.classList.add('detail-open'); $('detail').scrollTop = 0; $('detail').focus();
+  if (glow) glow.material.emissive.setHex(0);
+  glow = mesh && mesh.material && mesh.material.emissive ? mesh : clickable.find((o) => o.userData.key === key && o.material.emissive) || laneClickable.find((o) => o.userData.key === key && o.material.emissive && o.material !== laneMat) || null;
+  if (glow) glow.material.emissive.setHex(0x335577);
+  document.querySelectorAll('#chips button').forEach((b) => b.classList.toggle('active', b.dataset.key === key));
+}
+function hideInfo() {
+  openKey = null; $('detail').classList.remove('open'); document.body.classList.remove('detail-open');
+  if (glow) { glow.material.emissive.setHex(0); glow = null; }
+  document.querySelectorAll('#chips button').forEach((b) => b.classList.remove('active'));
+}
+$('closeDetail').addEventListener('click', hideInfo);
+addEventListener('keydown', (e) => { if (e.key === 'Escape') hideInfo(); });
+for (const k of ORDER) { const b = document.createElement('button'); b.textContent = SHORT[k]; b.dataset.key = k; b.addEventListener('click', () => showInfo(k)); $('chips').append(b); }
+markReviews();
+
+// Bấm vào khối trong cảnh 3D (phân biệt với kéo để xoay)
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+function hit(ev) {
+  const r = renderer.domElement.getBoundingClientRect();
+  mouse.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(mouse, camera);
+  const h = ray.intersectObjects([...clickable, ...laneClickable], false)[0];
+  return h ? h.object : null;
+}
+let downAt = null;
+renderer.domElement.addEventListener('pointerdown', (e) => { downAt = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener('pointerup', (e) => {
+  if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 5) return;
+  const o = hit(e); if (o) showInfo(o.userData.key, o.isSprite ? null : o);
+});
+renderer.domElement.addEventListener('pointermove', (e) => { renderer.domElement.style.cursor = hit(e) ? 'pointer' : 'grab'; });
+
+
+// ── core/js/8-view.js ──
+/* ======================================================================
+   3c. ẨN / HIỆN TÙY CHỈNH — bảng, lớp hiển thị 3D, từng mục trong bảng
+   Lựa chọn được nhớ lại cho lần mở sau (localStorage, nếu trình duyệt cho phép).
+   ====================================================================== */
+const VIEW = { controls: true, stats: true, story: true, labels: true, particles: true, grid: true, running: true, closed: [] };
+const KEY = 'cybershield-sim-view';
+try { Object.assign(VIEW, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* không lưu được thì dùng mặc định */ }
+VIEW.running = true;      // luôn bắt đầu ở trạng thái chạy
+const saveView = () => { try { localStorage.setItem(KEY, JSON.stringify(VIEW)); } catch { /* bỏ qua */ } };
+function applyView() {
+  for (const k of ['controls', 'stats', 'story']) document.body.classList.toggle('no-' + k, !VIEW[k]);
+  scene.traverse((o) => { if (o.isSprite) o.visible = VIEW.labels; });
+  pMesh.visible = VIEW.particles; grid.visible = VIEW.grid;
+  document.querySelectorAll('[data-toggle]').forEach((b) => {
+    const k = b.dataset.toggle; b.setAttribute('aria-pressed', String(!!VIEW[k]));
+    if (k === 'running') b.textContent = VIEW.running ? 'Đang chạy' : 'Đã tạm dừng';
+  });
+  const allHidden = !VIEW.controls && !VIEW.stats && !VIEW.story;
+  $('hideAll').textContent = allHidden ? 'Hiện tất cả bảng' : 'Ẩn tất cả bảng';
+  saveView();
+}
+function toggleView(k) { VIEW[k] = !VIEW[k]; applyView(); }
+function toggleAll() {
+  const show = !VIEW.controls && !VIEW.stats && !VIEW.story;
+  VIEW.controls = VIEW.stats = VIEW.story = show;
+  if (!show) hideInfo();
+  applyView();
+}
+document.querySelectorAll('[data-toggle]').forEach((b) => b.addEventListener('click', () => toggleView(b.dataset.toggle)));
+$('hideAll').addEventListener('click', toggleAll);
+addEventListener('keydown', (e) => {
+  if (e.target.matches('input, textarea, select') || e.ctrlKey || e.metaKey || e.altKey || $('intro').classList.contains('open')) return;
+  const map = { 1: 'controls', 2: 'stats', 3: 'story', 4: 'labels', 5: 'particles', 6: 'grid' };
+  if (map[e.key]) toggleView(map[e.key]);
+  else if (e.key === ' ' && !e.target.matches('button')) { e.preventDefault(); toggleView('running'); }
+  else if (e.key === 'h' || e.key === 'H') toggleAll();
+});
+/* ---------- Giao diện sáng / tối ---------- */
+function applyTheme(name) {
+  theme = name === 'light' ? 'light' : 'dark';
+  const t = THEME[theme];
+  document.body.classList.toggle('light', theme === 'light');
+  scene.background.setHex(t.bg); scene.fog.color.setHex(t.bg);
+  scene.remove(grid); grid.geometry.dispose();
+  grid = new THREE.GridHelper(220, 44, t.grid1, t.grid2); grid.position.y = -6; grid.visible = VIEW.grid; scene.add(grid);
+  for (const hook of THEME_HOOKS) hook(t);
+  scene.traverse((o) => { if (o.isSprite && o.userData.text) drawLabel(o); });
+  $('themeBtn').textContent = theme === 'light' ? 'Giao diện: Sáng' : 'Giao diện: Tối';
+  $('themeBtn').setAttribute('aria-label', 'Đổi giao diện, hiện tại ' + (theme === 'light' ? 'sáng' : 'tối'));
+  VIEW.theme = theme; saveView();
+}
+// Các bảng luôn nằm dưới thanh công cụ, kể cả khi thanh công cụ xuống dòng trên màn hình hẹp
+new ResizeObserver(() => document.documentElement.style.setProperty('--top', ($('bar').offsetHeight + 24) + 'px')).observe($('bar'));
+$('themeBtn').addEventListener('click', () => applyTheme(theme === 'light' ? 'dark' : 'light'));
+addEventListener('keydown', (e) => {
+  if ((e.key === 't' || e.key === 'T') && !e.target.matches('input, textarea, select') && !e.ctrlKey && !e.metaKey && !e.altKey) applyTheme(theme === 'light' ? 'dark' : 'light');
+});
+// Thu gọn từng mục: bấm vào tiêu đề (h2). Dùng cho bảng Điều khiển, Chỉ số, bảng chi tiết module và bảng giới thiệu.
+// id phải ổn định để trạng thái đóng/mở được nhớ lại (lưu trong VIEW.closed).
+function collapsible(h, id) {
+  if (h.classList.contains('sec')) return;
+  const body = [];
+  for (let n = h.nextElementSibling; n && n.tagName !== 'H2'; n = n.nextElementSibling) body.push(n);
+  h.classList.add('sec'); h.tabIndex = 0; h.setAttribute('role', 'button'); h.dataset.sec = id;
+  const set = (closed) => { h.classList.toggle('closed', closed); h.setAttribute('aria-expanded', String(!closed)); body.forEach((n) => n.classList.toggle('sec-hidden', closed)); };
+  h.setClosed = (closed) => { set(closed); VIEW.closed = VIEW.closed.filter((x) => x !== id); if (closed) VIEW.closed.push(id); saveView(); };
+  const flip = () => h.setClosed(!h.classList.contains('closed'));
+  h.addEventListener('click', flip);
+  h.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); flip(); } });
+  set(VIEW.closed.includes(id));
+}
+document.querySelectorAll('#controls h2, #stats h2').forEach((h, i) => collapsible(h, 's' + i));
+// Bảng chi tiết: các mục cố định (Context, Review) gắn một lần; các mục nội dung gắn lại mỗi lần mở module (xem showInfo).
+// Trạng thái đóng/mở dùng chung cho mọi module: thu gọn "Use case" ở một module thì module khác cũng thu gọn.
+document.querySelectorAll('#detail section > h2[data-sec]').forEach((h) => collapsible(h, h.dataset.sec));
+function detailSections() { document.querySelectorAll('#dBody h2[data-sec]').forEach((h) => collapsible(h, h.dataset.sec)); }
+$('dFold').addEventListener('click', () => {
+  const hs = [...document.querySelectorAll('#detail h2.sec')], close = hs.some((h) => !h.classList.contains('closed'));
+  hs.forEach((h) => h.setClosed(close)); foldLabel();
+});
+function foldLabel() { $('dFold').textContent = [...document.querySelectorAll('#detail h2.sec')].some((h) => !h.classList.contains('closed')) ? 'Thu gọn tất cả' : 'Mở tất cả'; }
+$('detail').addEventListener('click', (e) => { if (e.target.closest('h2.sec')) foldLabel(); });
+document.querySelectorAll('#introText section > h2').forEach((h) => collapsible(h, 'i:' + h.parentElement.id));
+
+
+
+// Kéo mép trái bảng chi tiết để đổi chiều rộng (ô review rộng theo). Bấm đúp: về mặc định. Phím ← →: mỗi lần 24px.
+const DW_DEFAULT = 410, dwMax = () => Math.max(320, Math.min(1100, innerWidth - 340));
+function setDetailWidth(w, save = true) {
+  w = Math.round(Math.max(320, Math.min(dwMax(), w)));
+  document.documentElement.style.setProperty('--dw', w + 'px'); $('dGrip').setAttribute('aria-valuenow', w);
+  if (save) { VIEW.detailW = w; saveView(); }
+}
+if (Number.isFinite(VIEW.detailW)) setDetailWidth(VIEW.detailW, false);
+$('dGrip').addEventListener('pointerdown', (e) => {
+  e.preventDefault(); $('dGrip').setPointerCapture(e.pointerId); $('dGrip').classList.add('drag'); document.body.classList.add('resizing');
+  const move = (ev) => setDetailWidth(innerWidth - ev.clientX - 12 - 5, false);
+  const up = () => { $('dGrip').removeEventListener('pointermove', move); $('dGrip').classList.remove('drag'); document.body.classList.remove('resizing'); setDetailWidth($('detail').offsetWidth); };
+  $('dGrip').addEventListener('pointermove', move); $('dGrip').addEventListener('pointerup', up, { once: true }); $('dGrip').addEventListener('pointercancel', up, { once: true });
+});
+$('dGrip').addEventListener('dblclick', () => setDetailWidth(DW_DEFAULT));
+$('dGrip').addEventListener('keydown', (e) => {
+  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+  e.preventDefault(); e.stopPropagation(); setDetailWidth($('detail').offsetWidth + (e.key === 'ArrowLeft' ? 24 : -24));
+});
+addEventListener('resize', () => { if ($('detail').offsetWidth > dwMax()) setDetailWidth(dwMax(), false); });
+// ── core/js/9-intro.js ──
+/* ======================================================================
+   3d. GIỚI THIỆU DỰ ÁN — mở bằng nút trên thanh công cụ hoặc phím I
+   ====================================================================== */
+const intro = $('intro'), introText = $('introText');
+// Các mục được ghép từ modules/*/intro/*.html theo thứ tự tên file; số thứ tự được đánh tự động ở đây.
+introText.querySelectorAll('section:not(.review)').forEach((sec, n) => {
+  const h = sec.querySelector('h2'); h.textContent = `${n + 1}. ${h.textContent}`;
+  const a = document.createElement('a'); a.href = '#' + sec.id; a.textContent = sec.querySelector('h2').textContent;
+  a.addEventListener('click', (e) => { e.preventDefault(); sec.scrollIntoView({ block: 'start' }); });
+  $('introToc').append(a);
+});
+introText.addEventListener('scroll', () => {
+  let cur = null;
+  introText.querySelectorAll('section:not(.review)').forEach((sec) => { if (sec.offsetTop - introText.scrollTop < 140) cur = sec.id; });
+  $('introToc').querySelectorAll('a').forEach((a) => a.classList.toggle('on', a.getAttribute('href') === '#' + cur));
+});
+function openIntro() { intro.classList.add('open'); intro.focus(); introText.dispatchEvent(new Event('scroll')); }
+function closeIntro() { intro.classList.remove('open'); }
+$('openIntro').addEventListener('click', openIntro);
+$('closeIntro').addEventListener('click', closeIntro);
+intro.addEventListener('mousedown', (e) => { if (e.target === intro) closeIntro(); });
+introText.querySelectorAll('[data-goto]').forEach((b) => b.addEventListener('click', () => { closeIntro(); if (!VIEW.labels) toggleView('labels'); showInfo(b.dataset.goto); }));
+addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeIntro();
+  else if ((e.key === 'i' || e.key === 'I') && !e.target.matches('input, textarea, select') && !e.ctrlKey && !e.metaKey) (intro.classList.contains('open') ? closeIntro : openIntro)();
+});
+
+// ── core/js/10-loop.js ──
+/* ======================================================================
+   4. VÒNG LẶP
+   ====================================================================== */
+let last = performance.now(), carry = 0, uiTimer = 0;
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (VIEW.running) {
+    step(dt);
+    carry += spawnRate() * dt;
+    while (carry >= 1) { spawnRequest(); carry -= 1; }
+    moveParticles(dt); paintLanes();
+  }
+  if ((uiTimer += dt) > 0.25) { hud(); story(); if (openKey && $('dLive')) $('dLive').textContent = INFO[openKey].live(S.r); uiTimer = 0; }
+  orbit.update(); renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+apply('normal'); step(0.016); hud(); story(); viewReady = true; if (openKey) { detailSections(); foldLabel(); } applyView(); applyTheme(VIEW.theme || 'dark');
+try { if (!localStorage.getItem('cybershield-sim-intro')) { openIntro(); localStorage.setItem('cybershield-sim-intro', '1'); } } catch { /* bỏ qua */ }
+window.__sim = { P, S, apply, showInfo, INFO, VIEW };          // tiện kiểm tra trong console
+requestAnimationFrame(frame);
+// ── core/js/11-cloud.js ──
+/* ======================================================================
+   SỬA TRỰC TIẾP BẰNG CLAUDE (lõi) — chỉ hoạt động khi trang được mở trong Claude (artifact).
+   Mở file HTML trên máy thì window.claude không tồn tại: mọi thứ ở đây tự ẩn, cách "Sao chép prompt" vẫn dùng được.
+
+   Ba việc:
+   1. Ghi chú review lưu vào kho dữ liệu của trang (db: reviews/<khóa>) để phiên Claude đọc được mà không cần dán.
+   2. Nút "Sửa ngay bằng Claude": gửi nội dung chữ hiện tại của module + ghi chú cho Claude, nhận đề xuất,
+      người dùng xem rồi bấm "Áp dụng". Bản đã áp dụng lưu ở db: content/<khóa> và đè lên nội dung gốc khi trang mở.
+   3. Yêu cầu vượt ngoài phần chữ (khối 3D, mô hình, thanh điều khiển, phần giới thiệu) không sửa tại trang được:
+      ghi chú vẫn nằm trong db, phiên Claude sẽ sửa file nguồn rồi xuất bản lại.
+
+   Câu trả lời của Claude và dữ liệu trong db luôn được coi là CHỮ THƯỜNG: escape toàn bộ, chỉ `…` được hiển thị thành <code>.
+   ====================================================================== */
+const TEXT_FIELDS = ['title', 'tag', 'role', 'stack'], LIST_FIELDS = ['how', 'use'];
+const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+const toPlain = (html) => String(html).replace(/<code>(.*?)<\/code>/g, '`$1`').replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+const toHtml = (plain) => esc(plain).replace(/`([^`\n]+)`/g, '<code>$1</code>');
+const snapshotOf = (key) => ({ short: SHORT[key], ...Object.fromEntries(TEXT_FIELDS.map((f) => [f, INFO[key][f]])), ...Object.fromEntries(LIST_FIELDS.map((f) => [f, [...INFO[key][f]]])), issues: INFO[key].issues.map((x) => [...x]) });
+const ORIGINAL = Object.fromEntries(ORDER.map((k) => [k, snapshotOf(k)]));      // nội dung gốc (HTML tin cậy, do build sinh ra)
+const plainOf = (key) => { const c = snapshotOf(key), p = (v) => toPlain(v); return { short: p(c.short), title: p(c.title), tag: p(c.tag), role: p(c.role), how: c.how.map(p), use: c.use.map(p), issues: c.issues.map((x) => ({ name: p(x[0]), cause: p(x[1]), fix: p(x[2]) })), stack: p(c.stack) }; };
+
+const canon = (c) => JSON.stringify(['short', 'title', 'tag', 'role', 'how', 'use', 'issues', 'stack'].map((f) => c[f]));
+// Kiểm tra hình dạng dữ liệu (từ Claude hoặc từ db) trước khi dùng. Trả về bản sạch hoặc null.
+function cleanContent(v) {
+  const str = (x, max) => typeof x === 'string' && x.trim() && x.length <= max ? x.trim() : null;
+  if (!v || typeof v !== 'object') return null;
+  const out = { short: str(v.short, 40), title: str(v.title, 120), tag: str(v.tag, 120), role: str(v.role, 1500), stack: str(v.stack, 800) };
+  for (const f of LIST_FIELDS) out[f] = Array.isArray(v[f]) && v[f].length && v[f].length <= 12 && v[f].every((x) => str(x, 600)) ? v[f].map((x) => x.trim()) : null;
+  out.issues = Array.isArray(v.issues) && v.issues.length && v.issues.length <= 12 && v.issues.every((x) => x && str(x.name, 120) && str(x.cause, 600) && str(x.fix, 800)) ? v.issues.map((x) => ({ name: x.name.trim(), cause: x.cause.trim(), fix: x.fix.trim() })) : null;
+  return Object.values(out).every((x) => x !== null) ? out : null;
+}
+function applyContent(key, c) {      // c: bản chữ thường đã qua cleanContent, hoặc null để trả về nội dung gốc
+  const src = c ? { short: esc(c.short), title: c.title, tag: c.tag, role: toHtml(c.role), stack: toHtml(c.stack), how: c.how.map(toHtml), use: c.use.map(toHtml), issues: c.issues.map((x) => [esc(x.name), toHtml(x.cause), toHtml(x.fix)]) } : ORIGINAL[key];
+  SHORT[key] = c ? c.short : ORIGINAL[key].short;       // SHORT, title, tag được gán bằng textContent nên giữ chữ thường
+  Object.assign(INFO[key], { title: src.title, tag: src.tag, role: src.role, stack: src.stack, how: src.how, use: src.use, issues: src.issues });
+  const chip = document.querySelector(`#chips button[data-key="${key}"]`); if (chip) chip.textContent = SHORT[key];
+  if (openKey === key) { const top = $('detail').scrollTop; showInfo(key); $('detail').scrollTop = top; }
+}
+
+const CLOUD = { db: null, sample: null, edited: new Set(), timers: {}, busy: {}, ctl: null, proposal: null };
+const cloudNote = (el, text) => { el.textContent = text; el.hidden = !text; };
+
+// ---- 1. Ghi chú review ↔ db
+function cloudSaveReview(key) {
+  if (!CLOUD.db) return;
+  clearTimeout(CLOUD.timers[key]);
+  CLOUD.timers[key] = setTimeout(async () => {
+    CLOUD.timers[key] = null;
+    if (CLOUD.busy[key]) { cloudSaveReview(key); return; }           // mỗi lúc chỉ một lượt ghi cho một tài liệu
+    CLOUD.busy[key] = true;
+    try {
+      const ref = CLOUD.db.doc('reviews/' + key);
+      if (REVIEWS[key]) await ref.set({ key, module: reviewTitle(key), dir: reviewDir(key), text: REVIEWS[key], status: 'open', updatedAt: new Date().toISOString() });
+      else await ref.delete();
+      if ((openKey === key || key === 'overview') && REVIEWS[key] && !CLOUD.ctl && !CLOUD.proposal) cloudNote(key === 'overview' ? $('rvOvCloud') : $('rvCloud'), 'Ghi chú đã lưu vào trang. Phiên Claude đọc được, không cần dán.');
+    } catch (e) {
+      if (openKey === key) cloudNote($('rvCloud'), e && e.code === 'quota_exceeded' ? 'Kho dữ liệu của trang đã đầy; ghi chú chỉ lưu trong trình duyệt này.' : 'Chưa lưu được ghi chú vào trang; ghi chú vẫn nằm trong trình duyệt này.');
+    } finally { CLOUD.busy[key] = false; }
+  }, 900);
+}
+
+// ---- 2. Sửa ngay bằng Claude
+function fixPrompt(key) {
+  return `Bạn đang sửa NỘI DUNG CHỮ của một module trong trang mô phỏng 3D của dự án CyberShield (giám sát bảo mật và phát hiện tấn công cho Blocky). Người dùng đã review module này và ghi yêu cầu sửa.
+
+Quy tắc bắt buộc:
+- Viết bằng tiếng Việt, ngắn gọn, đúng kỹ thuật.
+- Đây là THIẾT KẾ ĐỀ XUẤT cho một dự án nội bộ của Blocky (nền tảng chatbot doanh nghiệp nhiều tenant): log của các dịch vụ đi qua Alloy, rẽ sang Kafka, worker Go chuẩn hóa và phát hiện tấn công, dùng Redis, Elasticsearch, PostgreSQL, xem trên Grafana; chạy trên Kubernetes. Chưa triển khai. Không viết như thể đang chạy production hay đã đo được. Con số là giả định. Không bịa benchmark, sự cố thật, tên miền nội bộ.
+- Mọi event, bộ đếm và alert gắn tenant; không lưu user_email.
+- Chỉ sửa những gì yêu cầu nói tới; giữ nguyên phần còn lại, kể cả thứ tự.
+- Chữ thường, không HTML, không Markdown. Riêng tên kỹ thuật (topic, lệnh, trường) có thể đặt giữa hai dấu \` để hiện dạng mã.
+- Bạn chỉ sửa được các trường chữ bên dưới. Nếu yêu cầu đòi sửa thứ khác (khối 3D, màu, vị trí, mô hình tính toán, thanh điều khiển, số liệu, phần giới thiệu dự án), hoặc yêu cầu không rõ, hãy trả về {"cannot": "lý do ngắn gọn bằng tiếng Việt"}.
+
+Module: ${reviewTitle(key)} (khóa: ${key})
+
+Nội dung hiện tại (JSON):
+${JSON.stringify(plainOf(key), null, 1)}
+
+Yêu cầu review của người dùng:
+${REVIEWS[key].trim()}
+
+Trả về DUY NHẤT một đối tượng JSON, không kèm lời giải thích, theo đúng dạng:
+{"summary": "một câu nói đã đổi gì", "content": {"short": "tên ngắn trên nút, tối đa 30 ký tự", "title": "…", "tag": "…", "role": "…", "how": ["…"], "use": ["…"], "issues": [{"name": "…", "cause": "…", "fix": "…"}], "stack": "…"}}
+hoặc {"cannot": "…"}.`;
+}
+function showProposal(key, summary, c) {
+  const cur = plainOf(key), same = (a, b) => JSON.stringify(a) === JSON.stringify(b), parts = [];
+  const names = { short: 'Tên ngắn', title: 'Tiêu đề', tag: 'Nhãn', role: 'Vai trò', how: 'Hoạt động thế nào', use: 'Use case hay gặp', issues: 'Vấn đề và cách giải quyết', stack: 'Công nghệ và triển khai' };
+  for (const f of Object.keys(names)) {
+    if (same(cur[f], c[f])) continue;
+    const body = f === 'issues' ? '<ul>' + c.issues.map((x) => `<li><b>${esc(x.name)}</b> — ${toHtml(x.cause)} <em>Cách xử lý:</em> ${toHtml(x.fix)}</li>`).join('') + '</ul>'
+      : Array.isArray(c[f]) ? '<ul>' + c[f].map((x) => `<li>${toHtml(x)}</li>`).join('') + '</ul>' : `<p>${toHtml(c[f])}</p>`;
+    parts.push(`<h4>${names[f]}</h4>${body}`);
+  }
+  if (!parts.length) { cloudNote($('rvCloud'), 'Claude không đổi gì so với nội dung hiện tại. Hãy ghi yêu cầu cụ thể hơn.'); return; }
+  CLOUD.proposal = { key, content: c };
+  $('rvPropNote').textContent = (summary ? summary + ' ' : '') + 'Dưới đây là các mục thay đổi; mục không liệt kê được giữ nguyên.';
+  $('rvPropBody').innerHTML = parts.join('');
+  $('rvProposal').hidden = false; $('rvProposal').scrollIntoView({ block: 'nearest' });
+}
+function hideProposal() { CLOUD.proposal = null; $('rvProposal').hidden = true; $('rvPropBody').innerHTML = ''; }
+const SAMPLE_COPY = {
+  not_granted: 'Bạn chưa cho phép trang này dùng Claude, nên không sửa trực tiếp được.', sampling_disabled: 'Tài khoản này không dùng được Claude trong trang.',
+  rate_limited: 'Đang bị giới hạn lượt gọi. Thử lại sau ít phút.', session_expired: 'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.',
+  refused: 'Claude từ chối yêu cầu này. Hãy viết lại ghi chú.', invalid_json: 'Claude trả lời sai định dạng. Bấm lại để thử lần nữa.', prompt_too_large: 'Ghi chú quá dài. Hãy rút gọn.',
+};
+async function fixNow() {
+  const key = openKey; if (!key || !REVIEWS[key] || !CLOUD.sample) return;
+  hideProposal(); CLOUD.ctl = new AbortController();
+  $('rvFix').disabled = true; $('rvStop').hidden = false; cloudNote($('rvCloud'), 'Claude đang đọc ghi chú và soạn lại nội dung…');
+  try {
+    const res = await CLOUD.sample.json(fixPrompt(key), { signal: CLOUD.ctl.signal, cache: false, onText: ({ text }) => cloudNote($('rvCloud'), `Claude đang soạn… (${text.length} ký tự)`) });
+    if (openKey !== key) return;      // người dùng đã chuyển sang module khác
+    if (res && typeof res.cannot === 'string') { cloudNote($('rvCloud'), `Không sửa tại trang được: ${res.cannot} Ghi chú vẫn được lưu; trong cuộc trò chuyện với Claude chỉ cần nhắn “xử lý review” để sửa vào file nguồn.`); return; }
+    const c = cleanContent(res && res.content);
+    if (!c) { cloudNote($('rvCloud'), 'Đề xuất của Claude thiếu trường hoặc quá dài nên không dùng được. Bấm lại để thử lần nữa.'); return; }
+    cloudNote($('rvCloud'), ''); showProposal(key, typeof res.summary === 'string' ? res.summary.slice(0, 300) : '', c);
+  } catch (e) {
+    const code = e && e.code;
+    if (code === 'cancelled') cloudNote($('rvCloud'), 'Đã dừng.');
+    else cloudNote($('rvCloud'), SAMPLE_COPY[code] || 'Không gọi được Claude lúc này. Thử lại sau.');
+    if (['not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled', 'capability_removed'].includes(code)) { CLOUD.sample = null; $('rvFix').hidden = true; }
+  } finally { $('rvFix').disabled = false; $('rvStop').hidden = true; CLOUD.ctl = null; }
+}
+async function applyProposal() {
+  const p = CLOUD.proposal; if (!p) return;
+  $('rvApply').disabled = true;
+  try {
+    if (CLOUD.db) await CLOUD.db.doc('content/' + p.key).set({ ...p.content, key: p.key, dir: reviewDir(p.key), request: (REVIEWS[p.key] || '').slice(0, 4000), updatedAt: new Date().toISOString() });
+    CLOUD.edited.add(p.key); applyContent(p.key, p.content); hideProposal();
+    saveReview(p.key, ''); loadReview(p.key); cloudExtras(p.key);
+    cloudNote($('rvCloud'), CLOUD.db ? 'Đã áp dụng và lưu vào trang. File nguồn trên máy chưa đổi; nhắn Claude “đồng bộ nội dung về file nguồn” khi cần.' : 'Đã áp dụng cho lần mở này (không lưu được vào trang).');
+  } catch { cloudNote($('rvCloud'), 'Chưa lưu được vào trang. Thử bấm “Áp dụng” lại.'); }
+  finally { $('rvApply').disabled = false; }
+}
+async function restoreOriginal() {
+  const key = openKey; if (!key) return;
+  $('rvRestore').disabled = true;
+  try { if (CLOUD.db) await CLOUD.db.doc('content/' + key).delete(); CLOUD.edited.delete(key); applyContent(key, null); cloudExtras(key); cloudNote($('rvCloud'), 'Đã trả về nội dung gốc của module.'); }
+  catch { cloudNote($('rvCloud'), 'Chưa khôi phục được. Thử lại.'); }
+  finally { $('rvRestore').disabled = false; }
+}
+// Trạng thái các nút phụ thuộc module đang mở; showInfo() gọi lại qua loadReview → ở đây bắt bằng sự kiện bấm chip/khối.
+function cloudExtras(key) {
+  $('rvFix').hidden = !CLOUD.sample; $('rvFix').disabled = !REVIEWS[key] || !!CLOUD.ctl;
+  $('rvRestore').hidden = !CLOUD.edited.has(key);
+}
+const loadReviewBase = loadReview;
+loadReview = function (key) { loadReviewBase(key); if (CLOUD.proposal && CLOUD.proposal.key !== key) hideProposal(); if (CLOUD.ctl) CLOUD.ctl.abort(); cloudNote($('rvCloud'), ''); cloudExtras(key); };
+$('rvText').addEventListener('input', () => { if (openKey) cloudExtras(openKey); });
+$('rvFix').addEventListener('click', fixNow);
+$('rvStop').addEventListener('click', () => CLOUD.ctl && CLOUD.ctl.abort());
+$('rvApply').addEventListener('click', applyProposal);
+$('rvDiscard').addEventListener('click', () => { hideProposal(); cloudNote($('rvCloud'), 'Đã bỏ đề xuất. Ghi chú vẫn còn.'); });
+$('rvRestore').addEventListener('click', restoreOriginal);
+
+// ---- Khởi động: chỉ khi trang chạy trong Claude
+(async () => {
+  if (!window.claude || typeof window.claude.use !== 'function') return;
+  const [db, sample] = await Promise.all([window.claude.use('db').catch(() => null), window.claude.use('sample').catch(() => null)]);
+  CLOUD.db = db; CLOUD.sample = sample;
+  if (openKey) cloudExtras(openKey);
+  if (sample || db) cloudNote($('rvOvCloud'), db ? 'Ghi chú ở đây được lưu vào trang. Phần giới thiệu không sửa tại trang được: trong cuộc trò chuyện với Claude chỉ cần nhắn “xử lý review”.' : '');
+  if (!db) return;
+  let first = true;
+  db.collection('reviews').onSnapshot((snap) => {
+    const remote = {};
+    for (const d of snap.docs) { const v = d.data(); if (v && typeof v.text === 'string' && (d.id === 'overview' || ORDER.includes(d.id))) remote[d.id] = v.text.slice(0, 8000); }
+    const editing = document.activeElement === $('rvText') ? openKey : document.activeElement === $('rvOvText') ? 'overview' : null;
+    if (first && !snap.metadata.fromCache) { first = false; for (const k of Object.keys(REVIEWS)) if (!(k in remote)) cloudSaveReview(k); }      // ghi chú cũ trong trình duyệt được đưa lên trang
+    else if (!first) for (const k of Object.keys(REVIEWS)) if (!(k in remote) && k !== editing && !CLOUD.timers[k]) delete REVIEWS[k];      // phiên Claude đã xử lý và xóa ghi chú
+    for (const [k, text] of Object.entries(remote)) if (k !== editing) REVIEWS[k] = text;
+    try { localStorage.setItem(REVIEW_KEY, JSON.stringify(REVIEWS)); } catch { /* bỏ qua */ }
+    markReviews();
+    if (openKey && openKey !== editing) { $('rvText').value = REVIEWS[openKey] || ''; $('rvCopy').disabled = !REVIEWS[openKey]; cloudExtras(openKey); }
+    if (editing !== 'overview') { $('rvOvText').value = REVIEWS.overview || ''; $('rvOvCopy').disabled = !REVIEWS.overview; }
+  }, () => { /* mất kết nối với kho dữ liệu: ghi chú vẫn nằm trong trình duyệt */ });
+  db.collection('content').onSnapshot((snap) => {
+    const seen = new Set();
+    for (const d of snap.docs) {
+      if (!ORDER.includes(d.id)) continue;
+      const c = cleanContent(d.data()); if (!c) continue;
+      seen.add(d.id);
+      if (canon(plainOf(d.id)) !== canon(c)) applyContent(d.id, c);
+    }
+    for (const k of [...CLOUD.edited]) if (!seen.has(k) && !snap.metadata.fromCache) applyContent(k, null);
+    if (!snap.metadata.fromCache || seen.size) CLOUD.edited = seen;
+    if (openKey) cloudExtras(openKey);
+  }, () => { /* không đọc được: trang hiện nội dung gốc */ });
+})();
+</script>
+</body>
+</html>

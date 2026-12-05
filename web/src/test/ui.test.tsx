@@ -7,7 +7,7 @@ import { AppShell } from '../components/layout/AppShell';
 import { SignIn } from '../pages/SignIn';
 import { ApiError, parseError } from '../lib/api';
 import { navFor } from '../nav';
-import type { Me } from '../lib/types';
+import type { Me, Permission } from '../lib/types';
 
 describe('SeverityBadge', () => {
   it('shows a text label, not only color', () => {
@@ -46,18 +46,17 @@ describe('parseError', () => {
   });
 });
 
-describe('navigation by role', () => {
-  it('hides admin screens from analysts and viewers', () => {
-    const labels = (r: Me['role']) => navFor(r).map((n) => n.label);
-    expect(labels('admin')).toContain('Audit Logs');
-    expect(labels('analyst')).not.toContain('Audit Logs');
-    expect(labels('analyst')).toContain('AI Copilot');
-    expect(labels('viewer')).not.toContain('AI Copilot');
-    expect(labels('viewer')).toContain('Alerts');
+describe('navigation by permission', () => {
+  const viewer: Permission[] = ['security:view', 'rules:view'];
+  it('hides screens the user has no permission for', () => {
+    const labels = (p: Permission[]) => navFor(p).map((n) => n.label);
+    expect(labels(viewer)).toEqual(['Overview', 'Event Explorer', 'Alerts', 'Incidents', 'Detection Rules']);
+    expect(labels([...viewer, 'ai:use'])).toContain('AI Copilot');
+    expect(labels([...viewer, 'audit:view'])).toContain('Audit Logs');
   });
 
   it('renders only permitted links in the shell', () => {
-    const me: Me = { id: '1', email: 'v@x.io', display_name: 'Vera', role: 'viewer', csrf_token: 't' };
+    const me: Me = { id: '1', email: 'v@x.io', display_name: 'Vera', role: 'viewer', csrf_token: 't', permissions: viewer };
     render(
       <MemoryRouter>
         <Routes>

@@ -1,0 +1,11 @@
+        <section id="i-problem"><h2>Bài toán của Blocky</h2>
+          <p>Log của Blocky hiện đi từ container qua Alloy vào Loki và được xem trên Grafana. Cách này tốt cho việc gỡ lỗi, nhưng có năm khoảng trống về bảo mật:</p>
+          <ul>
+            <li><b>Không ai được báo.</b> Loki lưu log; nó không tự nhận ra mười lần đăng nhập sai liên tiếp. Phải có người nghĩ ra câu truy vấn và ngồi xem.</li>
+            <li><b>Lọc theo tenant chậm.</b> <code>tenant</code> nằm trong thân JSON chứ không phải nhãn của Loki, nên mọi truy vấn theo tenant đều phải quét và phân tích từng dòng.</li>
+            <li><b>Không thấy tấn công xuyên tenant.</b> Một IP thử mật khẩu trên hai mươi tenant, mỗi nơi vài lần, trông bình thường nếu nhìn từng tenant một.</li>
+            <li><b>Cách ly tenant dựa vào quy ước.</b> Trên Postgres, blocky tách tenant bằng schema và đặt <code>search_path</code> ở từng request. Sai một đường code là đọc nhầm dữ liệu của tenant khác, và hiện không có gì canh việc đó.</li>
+            <li><b>Sự kiện bảo mật nằm rải rác.</b> Đăng nhập ở Zitadel, truy cập ở Tyk, lỗi quyền ở blocky, kết nối mạng ở Cilium / Calico.</li>
+          </ul>
+          <p>CyberShield trả lời từng điểm: rule chạy liên tục và tự báo; tenant là trường được đánh chỉ mục; có rule nhìn xuyên tenant; có rule canh lệch tenant; mọi nguồn về một schema chung.</p>
+        </section>

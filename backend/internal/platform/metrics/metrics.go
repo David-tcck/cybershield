@@ -237,3 +237,14 @@ func (m *HTTPMetrics) Observe(method, route string, status int, d time.Duration)
 	m.Requests.Inc(method, route, strconv.Itoa(status))
 	m.Latency.ObserveDuration(d, method, route)
 }
+
+// Sum returns the total across all label combinations.
+func (c *Counter) Sum() float64 {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	var t float64
+	for _, v := range c.vals {
+		t += v
+	}
+	return t
+}

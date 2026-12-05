@@ -1,0 +1,15 @@
+        <section id="i-overview"><h2>Tổng quan</h2>
+          <p><b>CyberShield</b> là một dự án nội bộ của Blocky: một đường ống phát hiện tấn công theo thời gian thực, dùng chính log mà các dịch vụ của Blocky đang ghi ra, cho toàn bộ tenant cùng lúc. Người dùng duy nhất là đội vận hành và bảo mật của Blocky.</p>
+          <p>Ý tưởng trong một câu: log đã có sẵn và đã mang tên tenant; chỉ cần rẽ phần liên quan bảo mật sang một đường ống riêng, đếm theo từng tenant, và báo cho đội vận hành khi có dấu hiệu tấn công.</p>
+          <div class="note"><b>Trạng thái.</b> Tài liệu này mô tả <b>thiết kế đề xuất</b>, chưa triển khai trên hạ tầng của Blocky. Mọi con số về lưu lượng và sức xử lý là giả định để minh họa, chưa đo. Mã nguồn hiện có là một bản chạy trong bộ nhớ, chưa nối Kafka, Redis, PostgreSQL hay Elasticsearch (xem mục “Hiện trạng mã nguồn”).</div>
+          <table>
+            <thead><tr><th>Câu hỏi</th><th>Trả lời</th></tr></thead>
+            <tbody>
+              <tr><td>Bảo vệ cái gì</td><td>Blocky, backend của nền tảng chatbot doanh nghiệp gắn knowledge base: người dùng của các công ty khách hàng tạo bot, nạp tài liệu, hỏi đáp.</td></tr>
+              <tr><td>Tenant là ai</td><td>Công ty khách hàng. Khoảng 800 tenant trên hai production (ước lượng gián tiếp từ tài liệu nội bộ, chưa phải số chính thức).</td></tr>
+              <tr><td>Ai dùng</td><td>Chỉ đội vận hành của Blocky, xem được mọi tenant. Tenant không truy cập hệ thống này.</td></tr>
+              <tr><td>Chạy ở đâu</td><td>Trong các cụm Kubernetes của Blocky; mỗi môi trường một bản riêng.</td></tr>
+              <tr><td>Công nghệ</td><td>Go, Kafka, Redis, PostgreSQL, Elasticsearch, Docker; giám sát bằng Prometheus và Grafana.</td></tr>
+            </tbody>
+          </table>
+        </section>

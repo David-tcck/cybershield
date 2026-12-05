@@ -22,3 +22,8 @@ imported without publishing packages. The boundaries are kept as packages.
 - + Ingestion and workers still scale and fail independently.
 - − A dependency upgrade affects all binaries at once.
 - Extraction path: any `internal/<x>` used by only one binary can move to its own module.
+
+## Update 2026-12-05
+The four binaries are still skeletons. The runnable MVP is the fifth binary,
+`cmd/cybershield`, which hosts all stages in one process on in-memory
+adapters (ADR-0005). The package boundaries described above are in place.

@@ -1,0 +1,16 @@
+        <section id="i-rules"><h2>Các rule phát hiện</h2>
+          <table>
+            <thead><tr><th>Rule</th><th>Điều kiện (ngưỡng là đề xuất ban đầu)</th><th>Nguồn log</th></tr></thead>
+            <tbody>
+              <tr><td>Brute-force đăng nhập</td><td>Từ 10 lần đăng nhập sai của cùng (tenant, IP) trong 5 phút</td><td>Zitadel</td></tr>
+              <tr><td>Dò mật khẩu trên nhiều tenant</td><td>Một IP đăng nhập sai trên từ 5 tenant khác nhau trong 10 phút</td><td>Zitadel</td></tr>
+              <tr><td>Quét đường dẫn API</td><td>Một IP nhận 404 / 403 trên từ 30 đường dẫn khác nhau trong 1 phút</td><td>Tyk</td></tr>
+              <tr><td>Quét cổng</td><td>Một nguồn bị chặn trên từ 20 cổng khác nhau trong 1 phút</td><td>Cilium / Calico (nếu bật log luồng mạng)</td></tr>
+              <tr><td>Lưu lượng bất thường</td><td>Một (tenant, user) hoặc một IP vượt ngưỡng request trong 1 phút</td><td>Tyk, blocky</td></tr>
+              <tr><td>Export hàng loạt</td><td>Từ 50 lần export của cùng (tenant, user) trong 5 phút</td><td>blocky</td></tr>
+              <tr><td>Lệch tenant</td><td>Tenant trong token khác tenant mà request chạm tới, dù chỉ một lần</td><td>blocky (cần ghi thêm trường)</td></tr>
+            </tbody>
+          </table>
+          <p>Ba rule đầu và rule lưu lượng bất thường đủ để bắt đầu. Rule lệch tenant có giá trị cao nhất với Blocky nhưng cần blocky ghi thêm schema / database thực sự được dùng trong mỗi request; đó là thay đổi phía blocky và cần đội đó đồng ý.</p>
+          <p>Mỗi rule tự mô tả bằng lời thường, và mỗi alert kèm giá trị đã khớp cùng các event bằng chứng. Xem <button data-goto="detector">Detection worker</button> và <button data-goto="windows">Redis</button>.</p>
+        </section>

@@ -17,7 +17,8 @@
 - No tool/function calling in MVP (FR-AI-007).
 - Secrets: values matching common key/token/password patterns are masked
   before leaving the process.
-- `AI_ENABLED=false` disables endpoints with `503 AI_DISABLED`.
+- `AI_ENABLED=false` (or the Settings toggle) disables endpoints with `503 AI_DISABLED`.
+- Retrieval is lexical over embedded, project-authored playbooks for now (ADR-0005).
 
 ## Consequences
 Deterministic tests; any OpenAI-compatible model can be swapped in. Structured

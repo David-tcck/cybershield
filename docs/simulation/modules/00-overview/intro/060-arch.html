@@ -1,0 +1,23 @@
+        <section id="i-arch"><h2>Kiến trúc</h2>
+          <table>
+            <thead><tr><th>Thành phần</th><th>Có sẵn hay mới</th><th>Vai trò</th></tr></thead>
+            <tbody>
+              <tr><td>blocky, Zitadel, Tyk, Cilium / Calico</td><td>Có sẵn</td><td>Sinh log</td></tr>
+              <tr><td>Alloy</td><td>Có sẵn, thêm một nhánh cấu hình</td><td>Thu log, lọc, ghi thêm sang Kafka</td></tr>
+              <tr><td>Loki, Grafana, Prometheus</td><td>Có sẵn</td><td>Log vận hành; hiển thị; metric</td></tr>
+              <tr><td>Kafka</td><td><b>Mới</b></td><td>Hàng đợi bền giữa thu và xử lý</td></tr>
+              <tr><td>Normalizer, detection worker, API</td><td><b>Mới</b>, viết bằng Go</td><td>Chuẩn hóa; phát hiện; thao tác trên alert</td></tr>
+              <tr><td>Redis</td><td>Có sẵn loại này; nên dùng bản riêng</td><td>Bộ đếm cửa sổ trượt, chống trùng</td></tr>
+              <tr><td>PostgreSQL</td><td>Có sẵn loại này; database riêng</td><td>Alert, rule</td></tr>
+              <tr><td>Elasticsearch</td><td><b>Mới</b></td><td>Kho event để tìm kiếm theo tenant</td></tr>
+            </tbody>
+          </table>
+          <h3>Bốn môi trường, bốn bản độc lập</h3>
+          <p>Blocky chạy trên Kubernetes ở bốn môi trường: htz-dev (Hetzner), staging và prod (AWS), stackit (prod chủ quyền EU trên STACKIT). CyberShield triển khai một bản đầy đủ trong mỗi môi trường. Không có thành phần nào dùng chung giữa prod và stackit, vì log của STACKIT không được rời STACKIT.</p>
+          <h3>Ba quyết định thiết kế chính</h3>
+          <ul>
+            <li><b>Lấy log từ Alloy, không bắt dịch vụ gửi.</b> Không phải sửa blocky, và bật / tắt được bằng cấu hình.</li>
+            <li><b>Tenant là khóa của mọi thứ.</b> Khóa partition, khóa bộ đếm, cột của alert. Một tenant ồn ào chỉ làm chậm chính nó.</li>
+            <li><b>Tách thu khỏi xử lý bằng Kafka.</b> Worker chậm hay đang triển khai lại thì log nằm chờ, không mất.</li>
+          </ul>
+        </section>

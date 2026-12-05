@@ -1,0 +1,16 @@
+        <section id="i-stack"><h2>Công nghệ và lý do chọn</h2>
+          <table>
+            <thead><tr><th>Công nghệ</th><th>Dùng cho</th><th>Vì sao</th></tr></thead>
+            <tbody>
+              <tr><td>Go</td><td>Normalizer, detection worker, API</td><td>Goroutine và channel hợp với việc đọc theo lô và xử lý song song; một file chạy, image nhỏ. Lưu ý: Blocky chủ yếu dùng Python và TypeScript, nên đây là một ngôn ngữ thêm cho đội.</td></tr>
+              <tr><td>Kafka</td><td>Hàng đợi</td><td>Giữ được log khi worker chậm, phát lại được, chia tải theo partition.</td></tr>
+              <tr><td>Redis</td><td>Bộ đếm cửa sổ trượt, chống trùng</td><td>Nhanh, có thời hạn cho từng khóa, dùng chung được giữa nhiều worker.</td></tr>
+              <tr><td>PostgreSQL</td><td>Alert, rule</td><td>Ràng buộc duy nhất và upsert để gộp alert chắc chắn.</td></tr>
+              <tr><td>Elasticsearch</td><td>Kho event</td><td>Tìm theo trường (tenant, user, IP) nhanh hơn lọc trong thân JSON của Loki.</td></tr>
+              <tr><td>Docker, Kubernetes, Helm, ArgoCD</td><td>Đóng gói và triển khai</td><td>Đúng cách Blocky đang triển khai mọi dịch vụ.</td></tr>
+              <tr><td>Prometheus, Grafana</td><td>Giám sát và hiển thị</td><td>Đã có sẵn; không phải xây giao diện riêng.</td></tr>
+            </tbody>
+          </table>
+          <h3>Câu hỏi chắc chắn sẽ bị hỏi: sao không dùng luôn Loki?</h3>
+          <p>Dùng được, với ruler của Loki để viết cảnh báo theo LogQL, và đó là phương án ít tốn công nhất. CyberShield chọn đường riêng vì ba lý do: rule có trạng thái theo cửa sổ và đếm giá trị khác nhau xuyên tenant khó viết bằng LogQL; alert cần được gộp, có trạng thái và có bằng chứng chứ không chỉ là một lần bắn cảnh báo; và tìm theo tenant trên Loki phải quét thân JSON. Đổi lại là ba hệ thống có trạng thái phải vận hành thêm. Nếu đội hạ tầng không chấp nhận chi phí đó thì phương án Loki là lựa chọn hợp lý.</p>
+        </section>

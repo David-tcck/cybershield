@@ -10,7 +10,7 @@ export function AppShell({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
   const [collapsed, setCollapsed] = useState(false);
   const [light, setLight] = useState(() => document.documentElement.classList.contains('light'));
   const { pathname } = useLocation();
-  const items = navFor(me.role);
+  const items = navFor(me.permissions);
   const current = NAV.find((n) => (n.path === '/' ? pathname === '/' : pathname.startsWith(n.path)));
 
   const toggleTheme = () => {

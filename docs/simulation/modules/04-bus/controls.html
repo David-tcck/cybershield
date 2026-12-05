@@ -1,0 +1,6 @@
+  <h2>Kafka</h2>
+  <label>Broker <b data-val="brokers"></b></label>
+  <input type="range" data-param="brokers" min="3" max="12" step="1" aria-label="Số broker Kafka">
+  <label>Partition mỗi topic <b data-val="parts"></b></label>
+  <input type="range" data-param="parts" data-rebuild min="3" max="96" step="1" aria-label="Số partition mỗi topic">
+  <label class="check"><input type="checkbox" data-param="subkey"> Khóa partition = tenant + IP (thay vì chỉ tenant)</label>

@@ -29,7 +29,9 @@ type App struct {
 	HTTP    *metrics.HTTPMetrics
 	Health  *health.Registry
 	Mux     *http.ServeMux
-	bodyMax int64
+	// Fallback handles requests no route matched (e.g. the SPA). Default: 404 envelope.
+	Fallback http.Handler
+	bodyMax  int64
 }
 
 // New loads config and builds the shared components.
@@ -54,6 +56,10 @@ func New(service, defaultAddr string) (*App, error) {
 	a.Mux.Handle("GET /ready", a.Health.ReadyHandler())
 	a.Mux.Handle("GET /metrics", reg.Handler())
 	a.Mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if a.Fallback != nil {
+			a.Fallback.ServeHTTP(w, r)
+			return
+		}
 		httpx.WriteError(w, r, httpx.NewError(http.StatusNotFound, httpx.CodeNotFound, "Route not found."))
 	})
 	return a, nil

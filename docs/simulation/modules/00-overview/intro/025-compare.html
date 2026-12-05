@@ -1,0 +1,26 @@
+        <section id="i-compare"><h2>Khác gì Grafana, Sentry và các công cụ log tập trung</h2>
+          <p>Câu trả lời ngắn: CyberShield <b>không phải</b> công cụ log tập trung và cũng không phải một module nhỏ của Grafana hay Sentry. Nó thuộc một nhóm sản phẩm khác, thường gọi là <b>SIEM</b> (Security Information and Event Management). Ba nhóm này cùng nhận log nên dễ nhầm, nhưng chúng trả lời ba câu hỏi khác nhau cho ba nhóm người dùng khác nhau.</p>
+          <table>
+            <thead><tr><th></th><th>Grafana (kèm Loki, Prometheus)</th><th>Sentry</th><th>CyberShield</th></tr></thead>
+            <tbody>
+              <tr><td><b>Câu hỏi chính</b></td><td>Hệ thống có khỏe không? Chậm ở đâu?</td><td>Code lỗi ở dòng nào, ảnh hưởng bao nhiêu người dùng?</td><td>Có ai đang tấn công không? Ai xử lý, xử lý tới đâu?</td></tr>
+              <tr><td><b>Người dùng</b></td><td>SRE, DevOps, kỹ sư vận hành</td><td>Lập trình viên</td><td>Đội bảo mật (SOC analyst, security engineer)</td></tr>
+              <tr><td><b>Dữ liệu vào</b></td><td>Metric, log, trace về hiệu năng</td><td>Exception, stack trace, dữ liệu hiệu năng do SDK trong ứng dụng gửi lên</td><td>Event bảo mật: đăng nhập, truy cập, firewall, thay đổi quyền, đã chuẩn hóa về một schema</td></tr>
+              <tr><td><b>Cách phát hiện</b></td><td>Ngưỡng trên metric hoặc truy vấn log</td><td>Gom các lỗi giống nhau thành một issue</td><td>Rule tương quan theo đối tượng và thời gian: ví dụ 10 lần đăng nhập sai từ một IP trong 5 phút</td></tr>
+              <tr><td><b>Kết quả</b></td><td>Dashboard và cảnh báo vận hành</td><td>Issue gán cho lập trình viên sửa code</td><td>Alert có bằng chứng, gắn tenant, có trạng thái và ghi chú xử lý</td></tr>
+              <tr><td><b>Giả định về dữ liệu</b></td><td>Hệ thống của mình tự báo cáo trung thực</td><td>Ứng dụng của mình tự báo lỗi</td><td>Có thể có kẻ cố ý che giấu; cần giữ bằng chứng và lịch sử ai đã làm gì</td></tr>
+            </tbody>
+          </table>
+          <h3>Vì sao không chỉ dùng Grafana hoặc Sentry</h3>
+          <ul>
+            <li><b>Thiếu ngữ cảnh bảo mật.</b> Hai công cụ đó không có khái niệm mức nghiêm trọng của mối đe dọa, đối tượng bị tấn công, hay ánh xạ kỹ thuật tấn công. Viết được cảnh báo "nhiều lần đăng nhập sai" trên Grafana, nhưng mỗi rule phải tự dựng và không có quy trình điều tra đi kèm.</li>
+            <li><b>Thiếu vòng đời xử lý sự cố.</b> Alert bảo mật cần được nhận, phân công, điều tra, đóng hoặc đánh dấu báo động giả, và mọi bước phải được ghi lại. Đây là thứ CyberShield có sẵn ở mức tối thiểu (trạng thái và ghi chú trên alert).</li>
+            <li><b>Thiếu chống bão alert theo đối tượng.</b> Một cuộc brute-force sinh hàng nghìn event; CyberShield gộp theo bộ (rule, tenant, đối tượng) và có thời gian chờ để chỉ ra một alert.</li>
+            <li><b>Thiếu giải thích.</b> Mỗi alert của CyberShield kèm rule đã khớp, giá trị đã vượt ngưỡng và các event bằng chứng.</li>
+          </ul>
+          <h3>Phần giống nhau</h3>
+          <p>Nửa đầu của đường ống thì giống: nhận log, đẩy qua hàng đợi, chuẩn hóa, lưu vào kho tìm kiếm được. Nếu dừng ở đó, CyberShield đúng là một hệ thống log tập trung. Phần khác biệt nằm ở nửa sau: detection-worker, bộ đếm theo tenant, và alert có bằng chứng.</p>
+          <h3>Vị trí thật của dự án</h3>
+          <p>Sản phẩm cùng nhóm là các SIEM như Splunk Enterprise Security, Elastic Security, Microsoft Sentinel hay Wazuh. So với chúng, CyberShield là một <b>công cụ nội bộ nhỏ</b>: vài rule viết riêng cho Blocky, không có agent, không có kho tích hợp, không tự động phản ứng. Lý do tự xây thay vì mua: nguồn log chỉ có bốn loại và đã có sẵn tenant, dữ liệu của STACKIT không được rời STACKIT, và các rule giá trị nhất (xuyên tenant, lệch tenant) là đặc thù của Blocky.</p>
+          <p>CyberShield không thay Loki và Grafana. Loki vẫn giữ toàn bộ log cho vận hành; CyberShield chỉ nhận phần liên quan bảo mật, và dùng chính Grafana đó để hiển thị (xem <button data-goto="console">API và Grafana</button>).</p>
+        </section>

@@ -7,7 +7,7 @@
 import http from 'k6/http';
 import { check } from 'k6';
 
-const BASE = __ENV.CS_INGEST_URL || 'http://localhost:8081';
+const BASE = __ENV.CS_INGEST_URL || 'http://localhost:8080';
 const TOKEN = __ENV.CS_TOKEN;
 const RATE = Number(__ENV.RATE || 1000);
 const BATCH = Number(__ENV.BATCH || 1);
